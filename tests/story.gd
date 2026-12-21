@@ -92,6 +92,7 @@ func go():
 	assert(g.story.finished and g.story.chests.size()==12 and g.story.bells.size()==12 and g.badges==2)
 	g.free()
 	for ext in ["",".bak"]:DirAccess.remove_absolute(ProjectSettings.globalize_path(file+ext))
+	await create_timer(0.3).timeout
 	print("PASS STORY")
 	quit()
 

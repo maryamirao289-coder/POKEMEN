@@ -95,5 +95,6 @@ func go():
 	g.free()
 	for ext in ["",".bak"]:
 		if FileAccess.file_exists(file+ext):DirAccess.remove_absolute(ProjectSettings.globalize_path(file+ext))
+	await create_timer(0.3).timeout
 	print("PASS V4")
 	quit()
