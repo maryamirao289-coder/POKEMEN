@@ -1,0 +1,134 @@
+extends RefCounted
+var fields=JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
+const KEY_ZONES=[2,7,11]
+const NOTES=["低","中","高"]
+const TUNES=["021","201","102","120","021","210","120","201","012","102","210","021"]
+const PEOPLE=["竹匠","窑工","拾贝人","观雷员","采石匠","磨坊主","守泉人","药师","矿工","守塔人的妹妹","巡林员","守塔人"]
+var bells=[]
+var chests=[]
+var finished=false
+var quiet=false
+var lines=[]
+var page=0
+var answer=""
+var start_fight=false
+var after=[]
+var heading=""
+func tile(zone,p):
+	if p.x<0 or p.x>29 or p.y<0 or p.y>16:return "#"
+	return fields[zone-2].grid[p.y][p.x]
+func goal(g):
+	if finished:return "风铃归湾  ·  探索其余遗迹"
+	if not g.badges:return "集齐三位伙伴，挑战村东暮星鸮" if g.units.size()<3 else "村庄东桥  ·  挑战暮星鸮"
+	if 2 not in bells:return "竹溪林  ·  奏响竹笛"
+	if 7 not in bells:return "风车岭  ·  重启风车"
+	if g.badges<2:return "月影湖  ·  挑战码头月辉鸮"
+	if 11 not in bells:return "晨曦庭  ·  校准日晷"
+	return "星落潭  ·  在星台迎战星龙"
+func ready():
+	for id in KEY_ZONES:
+		if id not in bells:return false
+	return true
+func talk(g,title,texts,fight=false):
+	g.mode="dialog"
+	g.moving=false
+	heading=title
+	lines=texts
+	page=0
+	start_fight=fight
+func intro(g):
+	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","去南边的草丛遇敌。体力降到一半后用星纹铃收服。按 L 可随时查看线索。"])
+func journal(g):
+	talk(g,"旅途手记   /   "+goal(g),["潮灯港  ·  从风铃湾红顶屋向南，在栈道牌前按 E。"+g.port.goal(),"已唤醒 %d / 12 处遗迹，找到 %d / 12 个补给箱。按 M 旅行，靠近标记按 E。红十字营地可治疗。"%[bells.size(),chests.size()],"问号是当地向导，感叹号是遗迹。记下向导的三个音，再去遗迹按顺序敲响。","唤醒遗迹后，本区每场战斗全队初始能量 +1。按 R 切换避敌，J 领取委托。","G 路网，T 休整，P 音乐。下雨时草丛遇敌率提高 5 个百分点，起雾时降低 5 个百分点。"])
+func melody(zone):
+	var a=[]
+	for n in TUNES[zone-2]:a.append(NOTES[int(n)])
+	return " → ".join(a)
+func near(g):
+	var found=""
+	var dist=2.1
+	for y in range(-2,3):
+		for x in range(-2,3):
+			var d=Vector2i(x,y)
+			var code=tile(g.zone,g.pos+d)
+			if code in ["H","L","N","B"] and d.length()<dist:
+				dist=d.length()
+				found=code
+	return found
+func interact(g):
+	var z=g.zone
+	var a=fields[z-2]
+	match near(g):
+		"H":
+			g.heal()
+			g.leave("营地休整完毕，全队体力已恢复。")
+		"N":
+			talk(g,PEOPLE[z-2],[a.lore,"记住 "+a.land+" 的旋律。  "+melody(z)+"   ·   找到带感叹号的遗迹。"])
+		"B":
+			if z in chests:g.msg("箱子空了。")
+			else:
+				chests.append(z)
+				g.bag[3]+=2
+				g.coins+=35
+				g.beep(830)
+				g.leave("找到行旅补给！琥珀铃 ×2，金币 +35。")
+		"L":
+			if z==13 and not ready():
+				talk(g,"星台",["石盘有三道凹槽，分别刻着竹叶、风车与太阳。先让三处遗迹重新响起。"])
+			elif z in bells:
+				if z==13:finale(g)
+				else:g.msg(a.land+" 的共鸣仍在。  "+goal(g))
+			else:
+				answer=""
+				g.choice=0
+				g.mode="tune"
+				g.note="按左右选音，空格敲击。向导知道曲调。Esc 离开"
+		_:g.msg("靠近 ? 向导、! 遗迹、宝箱或营地按 E。按 L 查看主线。")
+func finale(g):
+	talk(g,"终章   ·   守夜的星龙",["湖底传来一声长鸣。流火星龙正用身体挡住灯塔的光。","守塔人轻声说，它在等掉队的幼崽。让它听见三段回声，它才会让开航路。","流火星龙  Lv.11    空格迎战   /   Esc 暂离"],true)
+func input(g,k,ok,x):
+	if g.mode=="dialog":
+		if k==KEY_ESCAPE:
+			g.mode="map"
+			g.delay=0.2
+		elif ok:
+			page+=1
+			if page==lines.size():
+				if start_fight:g.encounter(102,11,true)
+				else:
+					g.mode="map"
+					g.delay=0.18
+					g.timer=0
+		return
+	if k==KEY_ESCAPE:
+		g.mode="map"
+		g.timer=0
+		return
+	g.choice=wrapi(g.choice+x,0,3)
+	if ok:
+		g.beep([392,494,587][g.choice])
+		answer+=str(g.choice)
+		if answer.length()<3:return
+		if answer!=TUNES[g.zone-2]:
+			answer=""
+			g.note="音序不对，再试一次。提示  "+melody(g.zone)
+			return
+		bells.append(g.zone)
+		g.coins+=65
+		g.bag[0]+=2
+		g.save_game()
+		if g.zone==13:finale(g)
+		else:
+			var echo={2:"竹管里落出一截铃绳。绳结上压着一片风车岭的麦穗。",7:"叶片又转起来了。湖上的月辉鸮听见声响，向码头飞去。",11:"日晷投下三道光，水面浮出通往星台的路。"}
+			talk(g,"遗迹共鸣   /   "+fields[g.zone-2].land,[echo.get(g.zone,"远处的星灵跟着唱了起来，回声传向灯塔。"),"获得 65 金币、回春果 ×2。    "+goal(g)])
+func victory(g):
+	if g.zone==13:
+		finished=true
+		after=["星龙收起双翼。三只小小的身影跟着铃声，从雾里一前一后钻出来。","灯塔重新照亮了湾口。铃医师把旧铃绳系在你的背包上。","风铃归湾   ·   主线完结。还可以继续寻找遗迹、收集伙伴或重战星龙。"]
+	elif g.badges<=g.zone:
+		g.badges=g.zone+1
+		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。按 M 前往竹溪林，先向带问号的竹匠打听曲调。"] if g.zone==0 else ["月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。全部调查区现已开放。"]
+func follow(g):
+	if after.size():
+		talk(g,"旅途见闻",after)
+		after=[]

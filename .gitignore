@@ -1,0 +1,31 @@
+# Godot editor and export credentials
+.godot/
+.import/
+.mono/
+export_credentials.cfg
+*.translation
+# Local exports and historical snapshots
+/Play/*
+!/Play/.gdignore
+/local-archive/
+/build/
+/dist/
+/outputs/
+*.exe
+*.pck
+*.zip
+*.log
+*.tmp
+*.bak
+windbell*.json
+# Local tooling
+.vscode/
+.idea/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+Thumbs.db
+Desktop.ini
+.DS_Store
