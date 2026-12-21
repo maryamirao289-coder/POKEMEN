@@ -99,7 +99,7 @@ func tick(g,dt):
 		if minutes>=1440:
 			minutes-=1440
 			day+=1
-	var wanted="duel" if g.mode=="battle" else "home" if room in [1,2] else "night" if room in [4,5,8] else "night" if night() else "bay"
+	var wanted="duel" if g.mode=="battle" else "home" if room in [1,2,9,10] else "night" if room in [4,5,8] else "night" if night() else "bay"
 	var level=-80.0 if muted or track!=wanted else -14.0
 	music.volume_db=move_toward(music.volume_db,level,dt*125)
 	if track!=wanted and music.volume_db<=-72 and tunes.has(wanted):

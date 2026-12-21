@@ -387,7 +387,7 @@ func lake():
 
 func hud():
 	box(354,29,121,16,INK)
-	label("第%d天  %s  %s"%[g.realm.day,g.realm.clock_text(),g.realm.weather(g.zone) if g.realm.room in [0,3,6,7] else "地下" if g.realm.room>=4 else "室内"],414,40,8,PAPER,true)
+	label("第%d天  %s  %s"%[g.realm.day,g.realm.clock_text(),g.realm.weather(g.zone) if g.realm.room in [0,3,6,7] else "地下" if g.realm.room in [4,5,8] else "室内"],414,40,8,PAPER,true)
 	if g.story.quiet:
 		box(224,5,44,23,GOLD)
 		label("避敌",246,20,9,INK,true)
@@ -401,6 +401,7 @@ func hud():
 		box(6,29,172,16,INK)
 		label("L  "+(g.port.goal() if g.realm.room>=3 else g.story.goal(g)),12,40,8,PAPER)
 	var prompt=g.port.hint(g) if g.realm.room>=3 else "E  前往潮灯港" if g.zone==0 and not g.realm.room and g.pos.distance_to(g.port.ENTRY)<=1 else ""
+	if prompt=="" and g.realm.room in [4,5]:prompt="R 切换避敌   ·   "+("上层  晶砂鼹 / 铜铃蝠  Lv.2–3" if g.realm.room==4 else "深层  铜铃蝠 / 石鳃螈  Lv.3–5")
 	label("存档失败" if g.save_error else g.note if g.timer>0 else prompt if prompt!="" else "E 互动  G 路网  M 旅行  L 手记  Q 队伍  K 配招  I 图鉴  B 商店  J 委托  T 休整",240,259,9,PAPER,true)
 
 const PALETTE={"草":"65be62","火":"fa7148","水":"43baf3","雷":"ffbf32","岩":"be8658","风":"58d8b6","冰":"8cdbed","毒":"ba74de","钢":"95a9c2","光":"ffd167","影":"7966ad","星":"9d8cff"}
@@ -509,7 +510,9 @@ func stats(u,x,y):
 func battle():
 	var u=g.lead()
 	var v=g.enemy
-	if g.zone in [1,12,13]:
+	var underground=g.realm.room in [4,5]
+	if underground:grotto_battle()
+	elif g.zone in [1,12,13]:
 		for j in 32:r(0,j*5,480,5,Color("1a2051").lerp(Color("9868ae"),j/32.0))
 		for i in 50:
 			var sx=i*103%479
@@ -524,13 +527,13 @@ func battle():
 		for i in 7:r(230+sin(i+g.t)*7,125+i*5,32-i*3,2,"f9daaf")
 		for i in [0,1,2,12,13,14]:grove(i*35,146)
 	elif g.zone:r(0,0,480,200,Color(PALETTE[g.db.d.zones[g.zone].element],0.23))
-	oval(354,117,91,16,"639e72")
-	oval(354,114,91,15,"d9eb88")
-	oval(354,112,42,6,"95c461")
+	oval(354,117,91,16,"38415e" if underground else "639e72")
+	oval(354,114,91,15,"889dc0" if underground else "d9eb88")
+	oval(354,112,42,6,"526c94" if underground else "95c461")
 	if v.boss and v.id!=102:pet(3,354,112,5,true)
 	else:creature(v.id,354,112,5,g.db.evolved(v),true)
-	oval(108,173,114,18,"e7ed8e")
-	oval(108,169,50,7,"95c461")
+	oval(108,173,114,18,"8497bc" if underground else "e7ed8e")
+	oval(108,169,50,7,"526c94" if underground else "95c461")
 	creature(u.id,108,168,5,g.db.evolved(u))
 	stats(v,14,11)
 	if g.zone in g.story.bells:
@@ -628,6 +631,8 @@ func panel():
 			var zones=[]
 			for link in d.encounters:
 				if link.species==id:zones.append(d.zones[link.zone].name)
+			for link in d.caves:
+				if link.species==id:zones.append("回声洞上层" if link.room==4 else "回声洞深层")
 			label("分布 "+"  ".join(zones),297,123)
 			label("种族值   /   可学 %d 招"%g.db.pools[id].size(),297,140)
 		for i in 6:
@@ -896,6 +901,9 @@ func landscape():
 	var w=g.realm
 	var feet=Vector2(g.pos)*16+Vector2(8,15)
 	if g.moving:feet-=Vector2(g.face)*roundf(16*maxf(0,g.delay)/0.145)
+	if w.room in [9,10]:
+		harbor_interior(feet)
+		return
 	if w.room>=3:
 		district(feet)
 		return
@@ -1271,6 +1279,22 @@ func district(feet):
 					box(x-8,y-11,16,13,"805351" if claimed or id==3 else "bf603b")
 					r(x-6,y-6,12,2,GOLD)
 					if id!=3 and not claimed:glow(x,y-12,GOLD)
+				"O","P":
+					if not (g.port.survey & (64 if c=="O" else 128)):
+						for k in 3:
+							var h=7+6*(k%2)
+							r(x-6+k*5,y-h,4,h,"ffcc64" if c=="O" else "69ddff")
+							r(x-5+k*5,y-h-2,2,5,PAPER)
+						glow(x,y-15,GOLD)
+					else:r(x-5,y-3,10,3,INK)
+				"U","W":
+					r(x-6,y-3,12,4,INK)
+					for k in 5:r(x-2,y-22+k*4,5,4,PAPER if k%2 else "e14643")
+					r(x,y-22,11,7,"78e9b4" if g.port.survey&(256 if c=="U" else 512) else "ee5238")
+				"Y":
+					box(x-8,y-15,17,17,"986047")
+					for k in 3:r(x-5+k*5,y-13,2,12,INK)
+					marker(x,y-17,"升",GOLD if g.port.survey&2 else PAPER)
 				"r","a":
 					box(x-6,y-13,13,14,"dad2ae")
 					for k in 3:r(x-3,y-10+k*3,7,1,INK)
@@ -1293,3 +1317,121 @@ func district(feet):
 	if id==3 and g.port.has(16):
 		glow(232,220+lift,GOLD)
 		for i in 48:r(238+i*5,219+lift+sin(g.t)*i,5,2+i*0.26,"fffba833")
+
+func harbor_interior(feet):
+	var forge=g.realm.room==9
+	var trim="b94c35" if forge else "23778a"
+	var shade="573347" if forge else "263960"
+	r(0,0,480,270,"152235")
+	box(72,44,336,186,shade)
+	r(78,49,324,173,"cf8454" if forge else "88b1b5")
+	for j in range(6,14):
+		for i in range(5,25):
+			var x=i*16
+			var y=j*16
+			r(x,y,16,16,"7c4541" if forge else "396477")
+			r(x,y,15,15,["d88e58","df995e"][(i+j)%2] if forge else ["77a4a9","7faeb1"][(i+j)%2])
+			r(x+1,y+1,14,1,"ffffff40")
+			r(x+3,y+11,8,1,"39345130")
+	for x in [82,147,326,393]:
+		r(x,48,6,48,shade)
+		r(x,48,2,48,"ffdb98")
+	for x in [97,343]:
+		box(x,54,42,36,"243a60" if g.realm.night() else "7bd3df")
+		if g.realm.night():star(x+10,64,GOLD)
+		else:r(x+3,75,36,11,"419bb9")
+		r(x+19,56,3,31,PAPER)
+		r(x+2,70,38,3,PAPER)
+		r(x-2,88,46,4,shade)
+		lamp(x-6,95)
+	for x in [161,270]:
+		box(x,53,49,42,shade)
+		for k in 2:
+			for j in 5:
+				var xx=x+4+j*8
+				var yy=57+k*18
+				if forge:
+					r(xx+2,yy,2,4,"c79b56")
+					r(xx,yy+3,6,8,"f5aa4c")
+					r(xx+2,yy+4,2,5,"fff5aa")
+				else:
+					r(xx,yy+2-j%3,6,11+j%3,[GOLD,"67b3be","de7066","85c698"][(k+j)%4])
+					r(xx+1,yy+4,4,2,PAPER)
+			r(x+2,70+k*18,45,3,"b1744d")
+	box(209,49,62,20,trim)
+	label(g.port.NAMES[g.realm.room],240,63,10,PAPER,true)
+	person(232,100,true,trim)
+	box(160,96,160,32,shade)
+	r(162,98,156,12,"efb774")
+	for i in 9:r(165+i*17,113,15,11,"b06c45")
+	for x in [176,292]:
+		if forge:
+			oval(x,103,10,4,"855048")
+			for i in 3:r(x-5+i*4,95+i%2*3,4,8,GOLD)
+		else:
+			r(x-12,98,24,9,PAPER)
+			r(x-9,100,14,2,"4b9a89")
+			star(x+6,103,"e3544b")
+	box(209,131,47,94,trim)
+	for x in [213,250]:r(x,134,2,86,GOLD)
+	for y in [148,196]:
+		oval(232,y,10,8,GOLD)
+		oval(232,y,8,6,trim)
+		star(232,y,PAPER)
+	for x in [112,304]:
+		box(x,160,64,32,shade)
+		r(x+2,162,60,21,"da965d")
+		r(x+5,186,54,3,"9e5f42")
+	if forge:
+		box(118,145,52,39,"834644")
+		r(124,152,40,26,INK)
+		for i in 8:
+			var h=10+roundi(7*sin(i*3+g.t*6))
+			r(128+i*4,176-h,4,h,"f2693c")
+			r(128+i*4,178-h/2,4,h/2,GOLD)
+		glow(144,166,"ffcf65")
+		for i in 6:r(124+i*7,147-posmod(int(g.t*15)+i*13,20),2,2,GOLD)
+		box(313,156,43,24,"507499")
+		for j in 5:r(317,159+j*4,32,1,"7399b8")
+		r(330,159,9,17,"9bdfe5")
+		r(326,165,17,4,"dcfffe")
+	else:
+		for i in 3:
+			var x=126+i*18
+			r(x,154,2,20,INK)
+			r(x-6,172,14,4,"703e3b")
+			oval(x,160,7,10,["ffd55c","bf8aff","6ae5cf"][i])
+			r(x-3,154,2,7,PAPER)
+		r(312,160,48,20,PAPER)
+		for i in 3:oval(319+i*13,170+i%2*4,6,4,"51a897")
+		oval(342,163,10,10,INK)
+		oval(342,163,8,8,GOLD)
+		r(341,156,2,12,"c7453e")
+	for a in [[232,124,"委托"],[144,190,"暖炉" if forge else "调查"],[336,190,"图纸" if forge else "潮汐"]]:
+		box(a[0]-15,a[1]-10,30,13,PAPER)
+		label(a[2],a[0],a[1],8,INK,true)
+	label("↓ 出口",232,220,9,PAPER,true)
+	person(feet.x,feet.y)
+
+func grotto_battle():
+	var deep=g.realm.room==5
+	var color="ca99ff" if deep else "6bf5f3"
+	for j in 36:r(0,j*5,480,5,Color("131631").lerp(Color("664776" if deep else "346186"),j/35.0))
+	for i in 32:
+		var h=22+(i*73)%59
+		for j in 8:
+			r(i*16+j,j*h/8,18-j*2,h/8+2,"292544")
+	for i in 12:
+		var x=i*43
+		var y=126+i*53%23
+		oval(x,y,43,28,"24213d")
+		if i%3==1:
+			for k in 3:
+				var h=34+(i*19+k*17)%48
+				r(x+k*12,y-h,11,h,"646ca5")
+				r(x+k*12,y-h,5,h,color)
+				r(x+2+k*12,y-h-4,6,10,color)
+			glow(x+13,y-42,color)
+	r(0,141,480,38,"29405e")
+	for i in 58:r(i*79%480,143+i*37%36,9+sin(g.t*2+i)*5,1,"4f8ba4")
+	for i in 21:star(12+i*67%460,27+i*43%102+sin(g.t+i)*4,color)

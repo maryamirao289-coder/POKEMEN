@@ -25,7 +25,7 @@ func go():
 	press(KEY_SPACE)
 	var db=g.db
 	await shot("v4map")
-	for i in 108:
+	for i in db.d.spirits.size():
 		g.encounter(i,7)
 		g.enemy.hp=1
 		g.bag[2]+=1
@@ -80,13 +80,13 @@ func go():
 	g.save_game()
 	g.free()
 	start()
-	assert(g.units.size()==109 and g.lead().id==35 and g.coins==n)
+	assert(g.units.size()==db.d.spirits.size()+1 and g.lead().id==35 and g.coins==n)
 	g.free()
 	var f=FileAccess.open(file,FileAccess.WRITE)
 	f.store_string("bad")
 	f.close()
 	start()
-	assert(g.units.size()==109)
+	assert(g.units.size()==db.d.spirits.size()+1)
 	g.free()
 	for ext in ["",".bak"]:DirAccess.remove_absolute(ProjectSettings.globalize_path(file+ext))
 	start()

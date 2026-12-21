@@ -29,7 +29,7 @@ func go():
 		print("Guardian ",i," passed in ",g.turn-1)
 	for s in g.db.d.spirits:
 		var u=g.db.create(s.id,15,999)
-		var v=g.db.create((s.id+1)%108,15,1000)
+		var v=g.db.create((s.id+1)%g.db.d.spirits.size(),15,1000)
 		assert(g.db.known(u).size()>=12)
 		for m in g.db.known(u):
 			g.db.reset(u)
@@ -48,8 +48,8 @@ func go():
 	b.left=1
 	C.action(g.db,b,a,b.moves[0])
 	assert(b.state=="" and b.awake==2)
-	await create_timer(0.2).timeout
 	g.free()
+	await create_timer(0.3).timeout
 	for ext in ["",".bak"]:
 		if FileAccess.file_exists(gpath+ext):DirAccess.remove_absolute(ProjectSettings.globalize_path(gpath+ext))
 	print("PASS all moves + guardian checks")

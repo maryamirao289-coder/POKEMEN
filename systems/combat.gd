@@ -139,6 +139,8 @@ static func act(g):
 		if g.cycle():g.note+="   "+db.title(g.lead())+"接替"
 		else:
 			g.zone=0
+			g.realm.room=0
+			g.steps=0
 			g.pos=Vector2i(10,9)
 			g.heal()
 			g.leave("全队倒下，已由铃医师救回村庄。")

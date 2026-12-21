@@ -10,7 +10,7 @@ var sprite_cache={}
 var story=preload("res://systems/story.gd").new()
 var port=preload("res://systems/harbor.gd").new()
 var realm=preload("res://systems/realm.gd").new()
-var path="user://windbell7.json"
+var path="user://windbell8.json"
 var save_error=false
 var t=0.0
 var delay=0.0
@@ -159,7 +159,8 @@ func _input(e):
 		elif k==KEY_L:story.journal(self)
 		elif k==KEY_R:
 			story.quiet=not story.quiet
-			msg("避敌已开启，草丛可自由通行。" if story.quiet else "避敌已关闭，恢复正常遇敌。")
+			save_game()
+			msg("避敌已开启，草丛与洞穴可自由通行。" if story.quiet else "避敌已关闭，恢复正常遇敌。")
 		elif menus.has(k):menu(menus[k])
 		elif k==KEY_TAB:
 			cycle()
@@ -184,6 +185,8 @@ func _input(e):
 				turn+=1
 				if not lead().hp and not cycle():
 					zone=0
+					realm.room=0
+					steps=0
 					pos=Vector2i(10,9)
 					heal()
 					leave("铃医师已救回队伍")

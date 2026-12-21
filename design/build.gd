@@ -6,6 +6,7 @@ const SCHEMA={
   "matrix": "id,source,target,percent",
   "zones": "id,name,element,rate,badges",
   "encounters": "id,zone,species,weight,low,high",
+  "caves": "id,room,species,weight,low,high",
   "growth": "id,xp,hp,stat",
   "items": "id,name,price,sell,effect,value",
   "quests": "id,npc,condition,goal,coins,item,amount,text,intro,ending",
@@ -42,8 +43,8 @@ func build():
 		for i in rows.size():
 			if rows[i].id!=i+int(key=="growth"):return key+" ID 不连续或重复"
 		db[key]=rows
-	for k in {"spirits":108,"skills":132,"zones":14,"growth":15,"rules":1,"matrix":144,"items":8,"quests":7}:
-		if db[k].size()!={"spirits":108,"skills":132,"zones":14,"growth":15,"rules":1,"matrix":144,"items":8,"quests":7}[k]:return k+" 记录数不符"
+	for k in {"spirits":111,"skills":132,"zones":14,"growth":15,"rules":1,"matrix":144,"items":8,"quests":7}:
+		if db[k].size()!={"spirits":111,"skills":132,"zones":14,"growth":15,"rules":1,"matrix":144,"items":8,"quests":7}[k]:return k+" 记录数不符"
 	var types="草火水雷岩风冰毒钢光影星"
 	var r=db.rules[0]
 	if r.energy_max<1 or r.start>r.energy_max or r.max_party<1 or r.max_party>6 or r.critical>100:return "rules"
@@ -79,6 +80,14 @@ func build():
 		if a.species>=db.spirits.size() or a.zone>=db.zones.size() or not a.weight or a.low<1 or a.high>15 or a.low>a.high:return "encounters "+str(a.id)
 		seen[a.species]=1
 		zones[a.zone]=1
+	var totals={4:0,5:0}
+	for a in db.caves:
+		if a.room not in totals or a.species>=db.spirits.size() or a.species<108 or not a.weight or a.low<1 or a.high>15 or a.low>a.high:return "caves "+str(a.id)
+		totals[a.room]+=a.weight
+		seen[a.species]=1
+	for a in db.encounters:
+		if a.species>=108:return "洞穴精灵不能出现在地表"
+	if totals[4]!=100 or totals[5]!=100:return "洞穴权重"
 	if seen.size()!=db.spirits.size() or zones.size()!=db.zones.size():return "分布缺失"
 	for z in db.zones:
 		if not z.rate or z.rate>100 or z.badges>2:return z.name

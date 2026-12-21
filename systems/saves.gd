@@ -2,7 +2,7 @@ extends RefCounted
 static func save_game(g):
 	if not g.units.size():return
 	var data={"bells":g.story.bells,"chests":g.story.chests,"finished":g.story.finished,"version":4,"units":g.units,"coins":g.coins,"bag":g.bag,"active":g.active,"next_uid":g.next_uid,"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y]}
-	data.realm={"harbor":g.port.flags}
+	data.realm={"harbor":g.port.flags,"survey":g.port.survey,"quiet":g.story.quiet}
 	for k in ["room","day","minutes","delivered","defeated","muted"]:data.realm[k]=g.realm.get(k)
 	g.save_error=true
 	var file=ProjectSettings.globalize_path(g.path)
@@ -44,7 +44,7 @@ static func read(g,file):
 		if not u is Dictionary:return null
 		for k in ["id","lv","xp","gear","hp","uid"]:
 			if not u.get(k) is int:return null
-		if u.uid<1 or u.uid>=a.next_uid or seen.has(u.uid) or u.id<0 or u.id>=108 or u.lv<1 or u.lv>15 or u.gear not in [-1,4,5,6,7] or u.hp<0 or u.xp<0:return null
+		if u.uid<1 or u.uid>=a.next_uid or seen.has(u.uid) or u.id<0 or u.id>=g.db.d.spirits.size() or u.lv<1 or u.lv>15 or u.gear not in [-1,4,5,6,7] or u.hp<0 or u.xp<0:return null
 		seen[u.uid]=1
 		if not ints(u.get("iv"),6,3) or not ints(u.get("moves"),4,131):return null
 		g.db.reset(u)
@@ -60,7 +60,9 @@ static func read(g,file):
 	for k in ["room","day","minutes","delivered"]:
 		if not info.get(k,0) is int:return null
 	if not info.get("harbor",0) is int or info.get("harbor",0)<0 or info.get("harbor",0)>511:return null
-	if info.get("room",0) not in [0,1,2,3,4,5,6,7,8] or (info.get("room",0) and a.zone!=0):return null
+	if not info.get("quiet",false) is bool:return null
+	if not info.get("survey",0) is int or info.get("survey",0)<0 or info.get("survey",0)>1023:return null
+	if info.get("room",0) not in [0,1,2,3,4,5,6,7,8,9,10] or (info.get("room",0) and a.zone!=0):return null
 	if info.get("minutes",480)<0 or info.get("minutes",480)>=1440 or info.get("day",1)<1:return null
 	if info.get("delivered",0) not in [0,1,2,3] or not info.get("muted",false) is bool:return null
 	var stamps=info.get("defeated",[])
@@ -92,8 +94,10 @@ static func read(g,file):
 static func resume_game(g):
 	var a=read(g,g.path)
 	if a==null:a=read(g,g.path+".bak")
-	if a==null and g.path=="user://windbell7.json":
-		a=read(g,"user://windbell6.json")
+	if a==null and g.path=="user://windbell8.json":
+		a=read(g,"user://windbell7.json")
+		if a==null:a=read(g,"user://windbell7.json.bak")
+		if a==null:a=read(g,"user://windbell6.json")
 		if a==null:a=read(g,"user://windbell6.json.bak")
 		if a==null:a=read(g,"user://windbell5.json")
 		if a==null:a=read(g,"user://windbell5.json.bak")
@@ -108,10 +112,12 @@ static func resume_game(g):
 		for k in ["units","coins","bag","active","next_uid","claimed","zone","badges"]:g.set(k,a[k])
 		g.pos=Vector2i(a.pos[0],a.pos[1])
 		g.port.flags=a.get("realm",{}).get("harbor",0)
+		g.port.survey=a.get("realm",{}).get("survey",0)
+		g.story.quiet=a.get("realm",{}).get("quiet",false)
 		g.port.settle(g)
 		g.mode="map"
 		g.msg("进度已恢复   ·   风铃湾红顶屋向南走，按 E 前往潮灯港")
-	elif g.path=="user://windbell7.json":
+	elif g.path=="user://windbell8.json":
 		migrate(g,parse("user://windbell2.json"))
 static func migrate(g,a):
 	if not a is Array or a.size()!=12 or a[0]!=2:return

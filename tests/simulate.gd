@@ -7,9 +7,9 @@ func _initialize():
 	var duration=0
 	var draws=0
 	var games=0
-	for i in 108:wins.append(0.0)
-	for i in 108:
-		for j in range(i+1,108):
+	for i in db.d.spirits.size():wins.append(0.0)
+	for i in db.d.spirits.size():
+		for j in range(i+1,db.d.spirits.size()):
 			for rep in 2:
 				var a=db.create(i,7,1)
 				var b=db.create(j,7,2)
@@ -30,14 +30,18 @@ func _initialize():
 	var file=FileAccess.open("res://design/preview.csv",FileAccess.WRITE)
 	file.store_string("\ufeff")
 	file.store_csv_line(["编号","物种","进化","属性","定位","学招数","进化等级","七级胜率%"])
-	for i in 108:
+	for i in db.d.spirits.size():
 		var s=db.d.spirits[i]
 		if not roles.has(s.role):roles[s.role]=[]
 		roles[s.role].append(wins[i])
-		file.store_csv_line(PackedStringArray([str(i),s.name,s.evolved,db.types(i),s.role,str(db.pools[i].size()),str(s.evolve),"%.1f"%(wins[i]/2.14)]))
+		file.store_csv_line(PackedStringArray([str(i),s.name,s.evolved,db.types(i),s.role,str(db.pools[i].size()),str(s.evolve),"%.1f"%(wins[i]/((db.d.spirits.size()-1)*0.02))]))
 	for k in roles:print(k," ",mean(roles[k]))
-	for i in 12:print(db.d.spirits[i*9].primary," ",mean(wins.slice(i*9,i*9+9)))
-	print("MIN ",wins.min()/2.14," ",db.d.spirits[wins.find(wins.min())].name," MAX ",wins.max()/2.14," ",db.d.spirits[wins.find(wins.max())].name)
+	for element in "草火水雷岩风冰毒钢光影星":
+		var values=[]
+		for s in db.d.spirits:
+			if s.primary==element:values.append(wins[s.id])
+		print(element," ",mean(values))
+	print("MIN ",wins.min()/((db.d.spirits.size()-1)*0.02)," ",db.d.spirits[wins.find(wins.min())].name," MAX ",wins.max()/((db.d.spirits.size()-1)*0.02)," ",db.d.spirits[wins.find(wins.max())].name)
 	quit()
 func mean(arr):
-	return arr.reduce(func(a,b):return a+b,0.0)/arr.size()/2.14
+	return arr.reduce(func(a,b):return a+b,0.0)/arr.size()/((db.d.spirits.size()-1)*0.02)

@@ -27,9 +27,16 @@ static func walk(g,v):
 	var p=g.pos+v
 	var world=g.realm
 	if world.room>=3:
+		if world.room in [9,10] and p.y==14 and abs(p.x-14)<=1:
+			g.port.go(g,3,6 if world.room==9 else 19,7)
+			return
+		if world.room==3 and v==Vector2i.UP and p.y==6 and p.x in [6,19]:
+			g.port.go(g,9 if p.x==6 else 10,14,11)
+			return
 		if not g.blocked(p):
 			g.pos=p
 			g.moving=true
+			g.port.cave_step(g)
 		return
 	if world.room:
 		if p.y==14 and abs(p.x-15)<=1:

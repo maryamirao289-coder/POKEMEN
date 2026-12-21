@@ -3,6 +3,7 @@ var d
 var pools={}
 var chart={}
 var areas={}
+var caves={4:[],5:[]}
 var rules
 func _init():
 	d=JSON.parse_string(FileAccess.get_file_as_string("res://data/balance.json"))
@@ -19,8 +20,9 @@ func _init():
 	for e in d.encounters:
 		if not areas.has(e.zone):areas[e.zone]=[]
 		areas[e.zone].append(e)
-func roll(zone):
-	var pool=areas[zone]
+	for e in d.caves:caves[e.room].append(e)
+func roll(zone):return weighted(areas[zone])
+func weighted(pool):
 	var sum=0
 	for row in pool:sum+=row.weight
 	var target=randi_range(1,sum)
