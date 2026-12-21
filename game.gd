@@ -10,6 +10,7 @@ var sprite_cache={}
 var story=preload("res://systems/story.gd").new()
 var port=preload("res://systems/harbor.gd").new()
 var realm=preload("res://systems/realm.gd").new()
+var ui=preload("res://systems/interface.gd").new()
 var sea=preload("res://systems/ocean.gd").new()
 var path="user://windbell9.json"
 var save_error=false
@@ -38,6 +39,7 @@ var slot=0
 var events=[]
 var starters=[0,9,18]
 func beep(hz):
+	if not ui.effects:return
 	var wav=AudioStreamWAV.new()
 	wav.mix_rate=22050
 	wav.format=AudioStreamWAV.FORMAT_8_BITS
@@ -54,6 +56,7 @@ func _ready():
 	add_child(sound)
 	realm.setup(self)
 	Saves.resume_game(self)
+	ui.setup(self)
 func grass(p):return World.grass(self,p)
 func blocked(p):return World.blocked(self,p)
 func forest(p):return World.forest(self,p)
@@ -71,6 +74,7 @@ func msg(s):
 	note=s
 	timer=3.6
 func leave(s):
+	ui.cancel()
 	realm.trainer=-1
 	realm.pending=-1
 	mode="map"
@@ -111,6 +115,8 @@ func use_item(id):
 	bag[id]-=1
 	return true
 func menu(key):
+	ui.cancel()
+	ui.evolved=false
 	mode=key
 	note=""
 	choice=active if key=="team" else zone if key=="travel" else 0
@@ -123,7 +129,7 @@ func size_of():
 		"quests":return db.d.quests.size()
 		"travel":return db.d.zones.size()
 		"dex":return db.d.spirits.size()
-		"shop":return db.d.items.size()
+		"bag","shop":return db.d.items.size()
 		"pick":return 3
 	return 8
 func select_member():
@@ -144,18 +150,23 @@ func _input(e):
 			if Rect2(7+i%4*117,211+i/4*27,114,25).has_point(e.position):choice=i
 		return
 	var k=0
-	if e is InputEventMouseButton and e.pressed:k=sea.mouse(self,e)
+	if e is InputEventMouseButton and e.pressed:k=ui.mouse(self,e)
 	elif e is InputEventKey and e.pressed and not e.echo:k=e.keycode
 	if not k:return
+	ui.cancel()
 	var ok=k in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_Z]
 	var x=int(k in [KEY_D,KEY_RIGHT])-int(k in [KEY_A,KEY_LEFT])
 	var y=int(k in [KEY_S,KEY_DOWN])-int(k in [KEY_W,KEY_UP])
-	var menus={KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
+	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
+	if mode in ["title","options"]:ui.front(self,k,ok,y);return
 	if mode=="slots":sea.manage(self,k,ok,y);return
 	if mode in ["cast","fish"]:sea.fish(self,k,ok);return
 	if mode in ["map","pick"] and k==KEY_F6:sea.slots(self);return
 	if k==KEY_P:
 		realm.muted=not realm.muted
+		if ui.production:
+			ui.config.set_value("audio","mute",realm.muted)
+			ui.config.save("user://preferences.cfg")
 		if mode=="map":msg("音乐关闭" if realm.muted else "音乐开启")
 		return
 	if mode in ["dialog","tune"]:
@@ -170,7 +181,8 @@ func _input(e):
 		story.input(self,k,ok,x)
 		return
 	if mode=="map":
-		if k==KEY_T:realm.rest(self)
+		if k==KEY_ESCAPE:ui.settings(self)
+		elif k==KEY_T:realm.rest(self)
 		elif k==KEY_L:story.journal(self)
 		elif k==KEY_R:
 			story.quiet=not story.quiet
@@ -210,8 +222,10 @@ func _input(e):
 		else:choice=wrapi(choice+x+y*4,0,8)
 		return
 	if mode=="pick":
+		if k==KEY_ESCAPE:ui.title(self);return
 		choice=wrapi(choice+x+y,0,3)
 		if ok:
+			ui.reset(self)
 			units.append(db.create(starters[choice],1,next_uid))
 			next_uid+=1
 			leave("南侧草丛可收服伙伴。I 图鉴   K 配招   M 地图   J 委托")
@@ -221,6 +235,8 @@ func _input(e):
 		leave("")
 		timer=0
 		return
+	if mode=="dex" and (x or y):ui.evolved=false
+	if mode=="dex" and ok:ui.evolved=not ui.evolved;return
 	if mode=="team" and k==KEY_K:
 		var index=choice
 		menu("skills")
@@ -245,9 +261,9 @@ func _input(e):
 					note="已配备到第 %d 格"%(slot+1)
 					save_game()
 				else:note="请至少保留一招零消耗攻击"
-		"shop":
-			if ok or k==KEY_X:note=Progress.trade(self,k==KEY_X)
-			elif k==KEY_U:
+		"bag","shop":
+			if mode=="shop" and (ok or k==KEY_X):note=Progress.trade(self,k==KEY_X)
+			elif k==KEY_U or (mode=="bag" and ok):
 				note="已使用或装备" if use_item(choice) else "无法使用。捕捉铃仅限战斗。"
 				save_game()
 			elif k==KEY_R and lead().gear>=4:
@@ -262,16 +278,32 @@ func _input(e):
 		"quests":
 			if ok:note=Progress.claim(self)
 func _process(dt):
+	ui.transition=maxf(0,ui.transition-dt)
+	if ui.last_room!=realm.room or ui.last_zone!=zone:
+		if ui.last_room>=0:
+			ui.transition=db.d.exploration[0].fade_ms/1000.0
+			ui.wait_release=true
+		ui.last_room=realm.room
+		ui.last_zone=zone
 	realm.tick(self,dt)
 	port.tick(self,dt)
 	t+=dt
 	if mode=="fish" and t>sea.until+sea.window/1000.0:leave("鱼儿溜走了。")
 	timer-=dt
 	delay-=dt
+	if mode!="map" and ui.busy:ui.cancel()
 	if mode=="map" and delay<=0:
 		moving=false
+		if ui.busy:
+			ui.advance(self)
+			canvas.queue_redraw()
+			return
+		if ui.wait_release:
+			ui.wait_release=false
+			for key in [KEY_UP,KEY_W,KEY_DOWN,KEY_S,KEY_LEFT,KEY_A,KEY_RIGHT,KEY_D]:
+				if Input.is_key_pressed(key):ui.wait_release=true
 		for pair in [[KEY_UP,KEY_W,Vector2i.UP],[KEY_DOWN,KEY_S,Vector2i.DOWN],[KEY_LEFT,KEY_A,Vector2i.LEFT],[KEY_RIGHT,KEY_D,Vector2i.RIGHT]]:
-			if Input.is_key_pressed(pair[0]) or Input.is_key_pressed(pair[1]):
+			if not ui.wait_release and (Input.is_key_pressed(pair[0]) or Input.is_key_pressed(pair[1])):
 				World.walk(self,pair[2])
 				break
 	canvas.queue_redraw()

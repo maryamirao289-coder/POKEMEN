@@ -23,7 +23,7 @@ static func blocked(g,p):
 
 static func walk(g,v):
 	g.face=v
-	g.delay=0.145
+	g.delay=g.db.d.exploration[0].step_ms/1000.0
 	var p=g.pos+v
 	var world=g.realm
 	if world.room>=3:
@@ -65,13 +65,12 @@ static func walk(g,v):
 	g.pos=p
 	g.moving=true
 	if world.room:return
-	var a=g.db.d.zones[g.zone]
-	if g.grass(p) and not g.story.quiet:
-		g.steps+=1
-		if g.steps>=8 or randi()%100<a.rate+{"雨":5,"雾":-5}.get(world.weather(g.zone),0):
-			g.steps=0
-			var row=g.db.roll(g.zone)
-			g.encounter(row.species,randi_range(row.low,row.high))
+	if g.grass(p) and not g.story.quiet and randi_range(1,100)<=rate(g,g.zone):
+		var row=g.db.roll(g.zone)
+		g.encounter(row.species,randi_range(row.low,row.high))
+static func rate(g,z):
+	var cfg=g.db.d.exploration[0]
+	return clampi(g.db.d.zones[z].rate+{"雨":cfg.rain,"雾":-cfg.fog}.get(g.realm.weather(z),0),0,100)
 static func interact(g):
 	if g.realm.room>=3:
 		g.port.interact(g)

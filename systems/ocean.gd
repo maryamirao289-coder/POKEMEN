@@ -76,7 +76,7 @@ func slots(g):
 func manage(g,k,ok,y):
 	if k==KEY_ESCAPE:
 		if pending!="":pending=""
-		else:g.mode=origin;g.timer=0
+		else:g.mode=origin;g.timer=0;g.choice=0;g.note=""
 		return
 	if pending=="":
 		g.choice=wrapi(g.choice+y,0,rows.size())

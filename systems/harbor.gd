@@ -30,6 +30,7 @@ func at(i,delta=0):
 func feet(i):
 	return Vector2(at(i)).lerp(Vector2(at(i,-1)),slide[i]/0.32)*16+Vector2(8,15)
 func tick(g,dt):
+	if g.ui.busy:return
 	if g.mode!="map" or g.zone!=0 or g.realm.room not in [0,3]:return
 	var start=4 if g.realm.room==3 else 0
 	for i in range(start,start+4):
@@ -72,6 +73,7 @@ func talk(g,title,lines):
 	g.save_game()
 	g.story.talk(g,title,lines)
 func nearest(g):
+	if g.ui.targeted:return tile(g.realm.room,g.ui.target) if g.ui.local<0 else ""
 	var room=g.realm.room
 	if room in [9,10]:
 		if g.pos.y in [8,9] and g.pos.x in range(12,18):return "J" if room==9 else "N"
@@ -92,7 +94,7 @@ func hint(g):
 	if c in HINTS:return "E  "+HINTS[c]
 	if g.realm.room==3:
 		for i in range(4,8):
-			if at(i).distance_to(g.pos)<1.5:return "E  "+FOLK[i-4][0]
+			if at(i).distance_to(g.pos)<1.5 and (not g.ui.targeted or g.ui.local==i):return "E  "+FOLK[i-4][0]
 	return ""
 func interact(g):
 	var room=g.realm.room
@@ -100,7 +102,7 @@ func interact(g):
 	if room>=11 or c=="S":g.sea.interact(g,c);return
 	if c in ["","b"] and room==3:
 		for i in range(4,8):
-			if at(i).distance_to(g.pos)<1.5:
+			if at(i).distance_to(g.pos)<1.5 and (not g.ui.targeted or g.ui.local==i):
 				var a=FOLK[i-4]
 				var s=a[2 if g.realm.night() else 1]
 				if has(16) and i in [4,6]:s="今早回来的船给我们带了满筐银鱼。杏子终于能把锅还给厨房啦。"

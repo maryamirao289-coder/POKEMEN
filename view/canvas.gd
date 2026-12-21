@@ -266,6 +266,10 @@ func world():
 	r(199,103,3,10,"ed5652")
 	r(195,107,11,3,"ed5652")
 	oval(408,157,15,5,"896953")
+	for x in [49,79,258,280,365,426]:
+		r(x,176,4,12,"8c5540")
+		r(x,176,4,3,"ffe4a1")
+		if x in [49,258,365]:r(x,180,24,3,"c78e54")
 	if g.zone<2:pet(3,408,155,2)
 	else:person(408,155,true)
 	star(408,117,GOLD)
@@ -402,7 +406,20 @@ func hud():
 		label("L  "+("双岛航程  ·  南侧返航" if g.realm.room>=11 else g.port.goal() if g.realm.room>=3 else g.story.goal(g)),12,40,8,PAPER)
 	var prompt=g.port.hint(g) if g.realm.room>=3 else "E  前往潮灯港" if g.zone==0 and not g.realm.room and g.pos.distance_to(g.port.ENTRY)<=1 else ""
 	if prompt=="" and g.realm.room in [4,5]:prompt="R 切换避敌   ·   "+("上层  晶砂鼹 / 铜铃蝠  Lv.2–3" if g.realm.room==4 else "深层  铜铃蝠 / 石鳃螈  Lv.3–5")
-	label("存档失败" if g.save_error else g.note if g.timer>0 else prompt if prompt!="" else "F6 存档  G 路网  M 旅行  L 手记  Q 队伍  K 配招  I 图鉴  B 商店  J 委托  T 休整",240,259,9,PAPER,true)
+	if g.ui.busy:
+		var p=g.pos
+		for step in g.ui.route:
+			p+=step
+			var at=Vector2(p*16)+Vector2(8,8)+g.ui.camera
+			r(at.x-2,at.y-2,5,5,INK)
+			r(at.x-1,at.y-1,3,3,GOLD)
+	var hint="存档失败" if g.save_error else g.note if g.timer>0 else prompt
+	if hint!="":
+		box(50,222,380,19,INK)
+		label(hint,240,235,9,PAPER,true)
+	for i in 8:
+		box(i*60,244,59,25,"255269" if i%2 else INK)
+		label(g.ui.LABELS[i],30+i*60,261,10,PAPER,true)
 
 const PALETTE={"草":"65be62","火":"fa7148","水":"43baf3","雷":"ffbf32","岩":"be8658","风":"58d8b6","冰":"8cdbed","毒":"ba74de","钢":"95a9c2","光":"ffd167","影":"7966ad","星":"9d8cff"}
 func creature(id,x,y,z,evo=false,back=false):
@@ -580,6 +597,7 @@ func battle():
 			var tip=g.db.description(m)+"   属性 ×%.2f"%g.db.factor(m.element,v) if i<4 else tips[i-4]
 			label("第 %d 回合    "%g.turn+tip,240,205,9,GOLD,true)
 func _draw():
+	if g.mode in ["title","options"]:front_page();return
 	if g.mode=="slots":slots_ui();return
 	if g.mode in ["cast","fish"]:landscape();fishing_ui();return
 	if g.mode=="pick":
@@ -603,7 +621,9 @@ func _draw():
 			atlas()
 			return
 		landscape()
-		if g.mode=="map":hud()
+		if g.mode=="map":
+			hud()
+			if g.ui.transition>0:r(0,0,480,270,Color(0.08,0.15,0.23,0.6*g.ui.transition*1000/g.db.d.exploration[0].fade_ms))
 		elif g.mode in ["dialog","tune"]:narrative()
 		else:panel()
 func panel():
@@ -611,13 +631,14 @@ func panel():
 	var mode=g.mode
 	var c=g.choice
 	var n=g.size_of()
-	var headings={"team":"伙伴与仓库","skills":"技能配置","shop":"行旅商店","quests":"调查委托","travel":"调查地图","dex":"星灵图鉴"}
-	var helps={"team":"确认设首发或换入仓库伙伴    K 配招","skills":"左右选槽   上下选招   确认装入或换位","shop":"确认买   X 卖   U 使用或装备   R 卸下","quests":"确认领取已完成的委托","travel":"确认前往   ·   在深草中移动遇敌","dex":"左右翻页    上下选择"}
+	var headings={"bag":"旅行背包","team":"伙伴与仓库","skills":"技能配置","shop":"行旅商店","quests":"调查委托","travel":"调查地图","dex":"星灵图鉴"}
+	var helps={"bag":"确认使用或装备   R 卸下   B 去商店","team":"确认设首发或换入仓库伙伴    K 配招","skills":"左右选槽   上下选招   确认装入或换位","shop":"确认买   X 卖   U 使用或装备   R 卸下","quests":"确认领取已完成的委托","travel":"确认前往   ·   在深草中移动遇敌","dex":"点击右侧切换形态   滚轮选择   左右翻页"}
 	r(0,0,480,270,"11244188")
 	box(10,9,460,253)
 	label(headings[mode],24,33,14)
 	label("%d / %d     金币 %d    徽章 %d/2"%[c+1,n,g.coins,g.badges],349,32,10,INK,true)
 	box(21,44,156,180,"e1ecdb")
+	r(181,48,2,170,"c1cfb3")
 	var base=clampi(c-3,0,maxi(0,n-7))
 	for i in range(base,mini(base+7,n)):
 		var y=51+(i-base)*24
@@ -628,11 +649,12 @@ func panel():
 				var u=g.units[g.member]
 				var id=g.db.known(u)[i]
 				txt=("[%d] "%(1+u.moves.find(id)) if id in u.moves else "      ")+d.skills[id].name
-			"shop":txt=d.items[i].name+"    ×"+str(g.bag[i])
+			"shop","bag":txt=d.items[i].name+"    ×"+str(g.bag[i])
 			"quests":txt=d.quests[i].npc+("  已领" if i in g.claimed else "")
 			"travel":txt=("♪ " if i in g.story.bells else "")+d.zones[i].name+("   锁" if d.zones[i].badges>g.badges else "")
 			"dex":txt="%03d   %s"%[i+1,d.spirits[i].name]
 		if i==c:box(25,y,148,23,GOLD)
+		elif i%2:r(25,y,148,23,"f5f4dc")
 		label(txt,36,y+16,10)
 	if mode in ["dex","team"]:
 		var team=mode=="team"
@@ -640,17 +662,19 @@ func panel():
 		var id=u.id if team else c
 		var a=d.spirits[id]
 		oval(236,97,45,42,Color(PALETTE[a.primary]).lerp(Color(PAPER),0.6))
-		creature(id,236,127,4,team and g.db.evolved(u))
-		label(g.db.title(u) if team else a.name,297,68,14)
+		creature(id,236,127,4,g.db.evolved(u) if team else g.ui.evolved)
+		label(g.db.title(u) if team else a.evolved if g.ui.evolved else a.name,297,68,14)
 		label(g.db.types(id)+"   /   "+a.role+"型",297,87)
 		label("Lv.%d → %s"%[a.evolve,a.evolved],297,105)
 		if team:
 			label("HP %d/%d    XP %d/%d"%[u.hp,g.db.stat(u,0),u.xp,g.db.needed(u)],297,123)
+			r(194,135,85,5,"d5d1c0")
+			r(194,135,85*u.hp/g.db.stat(u,0),5,"45a881")
 			label("装备 "+(d.items[u.gear].name if u.gear>=0 else "无")+"   No."+str(u.uid),297,140)
 		else:
 			var zones=[]
 			for link in d.encounters:
-				if link.species==id:zones.append(d.zones[link.zone].name)
+				if link.species==id:zones.append(d.zones[link.zone].name+"·"+tier(link.weight))
 			for link in d.caves:
 				if link.species==id:zones.append("回声洞上层" if link.room==4 else "回声洞深层")
 			for link in d.ocean:
@@ -669,7 +693,8 @@ func panel():
 			for mid in u.moves:names.append(d.skills[mid].name)
 		else:
 			for row in g.db.pools[id].slice(0,4):names.append(d.skills[row.move].name)
-		label("  ".join(names),321,212,9,INK,true)
+		if team:actions("设为首发","配置技能")
+		else:label("  ".join(names),321,212,9,INK,true)
 	elif mode=="skills":
 		var u=g.units[g.member]
 		var m=d.skills[g.db.known(u)[c]]
@@ -685,17 +710,21 @@ func panel():
 	elif mode=="travel":
 		var z=d.zones[c]
 		label(z.name+"  /  "+z.element,192,65,14)
-		label("遇敌 %d%%  ·  Lv.%d–%d  ·  需要 %d 枚徽章"%[z.rate,g.db.areas[c].map(func(link):return link.low).min(),g.db.areas[c].map(func(link):return link.high).max(),z.badges],192,86,9)
+		label("遇敌 %d%%  ·  Lv.%d–%d  ·  需要 %d 枚徽章"%[g.World.rate(g,c),g.db.areas[c].map(func(link):return link.low).min(),g.db.areas[c].map(func(link):return link.high).max(),z.badges],192,86,9)
 		for j in g.db.areas[c].size():
 			var a=g.db.areas[c][j]
-			label(d.spirits[a.species].name+"  Lv.%d–%d"%[a.low,a.high],193+j%2*131,111+floori(j/2.0)*22)
-	elif mode=="shop":
+			label("%s  %s %d%%"%[d.spirits[a.species].name,tier(a.weight),a.weight],190+j%2*134,111+floori(j/2.0)*22,9,"a54042" if tier(a.weight) in ["稀有","珍稀"] else INK)
+	elif mode in ["shop","bag"]:
 		var a=d.items[c]
-		for i in 3:
+		if mode=="bag":
+			actions("使用 / 装备","卸下装备")
+		for i in (3 if mode=="shop" else 0):
 			box(190+i*86,194,82,26,"a9ded0")
 			label(["买入","出售","使用"][i],231+i*86,211,10,INK,true)
 		label(a.name,193,72,15)
-		label("买入 %d     卖出 %d"%[a.price,a.sell],193,98,11)
+		label(("买入 %d     卖出 %d"%[a.price,a.sell]) if mode=="shop" else "持有 %d 件    ·    %s"%[g.bag[c],a.effect],193,98,11)
+		box(377,53,65,30,"aedcca")
+		label(a.effect,409,73,10,INK,true)
 		label(["回复 %d 体力"%a.value,"战斗中按 C 解除异常","体力 ≤%d%% 可收服"%a.value,"体力 ≤%d%% 可收服"%a.value,"物攻 +%d"%a.value,"特攻 +%d"%a.value,"双防 +%d"%a.value,"速度 +%d"%a.value,"咬钩窗口延长 %d 毫秒，钓鱼时按 B"%a.value,"恢复出战队伍各 %d 体力"%a.value][c],193,124)
 		label("首发  /  "+g.db.title(g.lead()),193,162,11)
 		label("装备  /  "+(d.items[g.lead().gear].name if g.lead().gear>=0 else "无"),193,187)
@@ -923,9 +952,14 @@ func narrative():
 		label(g.note,240,201,9,INK,true)
 var focus_zone=0
 func landscape():
+	g.ui.signs=[]
 	var w=g.realm
 	var feet=Vector2(g.pos)*16+Vector2(8,15)
-	if g.moving:feet-=Vector2(g.face)*roundf(16*maxf(0,g.delay)/0.145)
+	if g.moving:feet-=Vector2(g.face)*roundf(16*maxf(0,g.delay)*1000/g.db.d.exploration[0].step_ms)
+	g.ui.camera=Vector2.ZERO
+	if not w.room:g.ui.camera=Vector2(240,145)-feet
+	elif w.room>=11:g.ui.camera.y=clampf(155-feet.y,-40,94)
+	elif w.room in range(3,9):g.ui.camera.y=clampf(143-feet.y,-34,34)
 	if w.room>=11:sea_map(feet,w.room);return
 	if w.room in [9,10]:
 		harbor_interior(feet)
@@ -991,9 +1025,11 @@ func roads(id):
 			r(x+2+(p.x*3+p.y*7)%9,y+4,4,2,sand.darkened(0.09))
 			r(x+9,y+11,3,2,sand.lightened(0.15))
 	for a in [[0,204,24,"↑"],[1,206,251,"↓"],[2,32,149,"←"],[3,448,149,"→"]]:
+		if not g.ui.markers or Vector2(g.pos*16).distance_to(Vector2(a[1],a[2]))>80:continue
 		if id!=focus_zone or offset.y+a[2]<56 or offset.y+a[2]>238:continue
 		var to=w.neighbor(id,w.DIRS[a[0]])
 		if to<0:continue
+		g.ui.signs.append([Rect2(offset+Vector2(a[1]-28,a[2]-11),Vector2(56,18)),[Vector2i(10,-1),Vector2i(10,17),Vector2i(-1,10),Vector2i(30,10)][a[0]]])
 		var info=g.db.d.zones[to]
 		var lock=info.badges>g.badges
 		r(a[1]-2,a[2],5,12,"754434")
@@ -1119,6 +1155,14 @@ func skiff(x,y):
 	for i in 4:r(x-22+i*11,y+11+i%2*3,6,1,"80fff0")
 
 func pier_sign(x,y,title):
+	if title=="潮灯港" and g.zone!=focus_zone:return
+	if not g.ui.markers or Vector2(g.pos*16).distance_to(Vector2(x,y))>105:
+		r(x-2,y-7,4,12,"774d38")
+		r(x-5,y-9,10,5,GOLD)
+		return
+	var dest={"潮灯港":Vector2i(5,13),"回村":Vector2i(14,2),"出海":Vector2i(17,12),"回声洞":Vector2i(25,4),"帆羽岛":Vector2i(4,8),"雷礁岛":Vector2i(25,8),"返航":Vector2i(14,14)}
+	if dest.has(title) and (title!="潮灯港" or g.zone==focus_zone):
+		g.ui.signs.append([Rect2(offset+Vector2(x-21,y-19),Vector2(42,20)),dest[title]])
 	r(x-2,y-5,4,10,"784439")
 	box(x-21,y-19,42,15,"ffe6a3")
 	label(title,x,y-8,8,INK,true)
@@ -1563,3 +1607,39 @@ func fishing_ui():
 		r(90,211,300,9,"40627a")
 		if bite:r(90,211,300*clampf(1-(g.t-g.sea.until)*1000/g.sea.window,0,1),9,GOLD)
 		else:r(230+sin(g.t*6)*100,207,12,16,"ff7357")
+
+func tier(weight):
+	for row in g.db.d.rarity:
+		if weight<=row.weight:return row.name
+	return ""
+func actions(left,right):
+	for i in 2:
+		box(191+i*130,195,126,25,GOLD if i==0 else "92d6cf")
+		label(right if i else left,254+i*130,212,10,INK,true)
+func front_page():
+	sky()
+	r(0,137,480,133,"288db4")
+	for i in 90:r(fmod(i*57+g.t*9,480),140+i*71%130,14,2,"60cbd2")
+	skiff(35,170)
+	oval(119,244,150,55,"ffda90")
+	oval(112,236,149,48,"82c569")
+	for x in [5,224]:tree(x,199)
+	for x in [14,50,100,147,191]:flowers(x,237)
+	for i in 3:
+		oval(47+i*70,214,26,5,"589354")
+		creature(g.starters[i],47+i*70,213+roundi(sin(g.t*2+i)*2),4)
+	label("星 灵 物 语",119,67,27,PAPER,true)
+	label("星 灵 物 语",119,64,27,INK,true)
+	box(50,79,137,24,INK)
+	label("风 铃 归 湾    /    1.0",118,95,10,GOLD,true)
+	for i in 4:star(45+i*53,117+sin(i+g.t)*6,GOLD)
+	box(244,39,216,204,INK)
+	var options=g.mode=="options"
+	label("游戏设置" if options else "双帆海峡   ·   冒险手记",352,63,12,PAPER,true)
+	var names=["继续游戏","新游戏","读取存档","设置"]
+	if options:names=["背景音乐    "+("关" if g.realm.muted else "开"),"音效    "+("开" if g.ui.effects else "关"),"近处路牌    "+("开" if g.ui.markers else "关"),"返回"]
+	for i in 4:
+		box(256,76+i*35,192,30,GOLD if i==g.choice else "cce7d6")
+		if i==g.choice:label("▶",269,96+i*35,10)
+		label(names[i],352,96+i*35,12,"7e938e" if i==0 and not options and g.units.is_empty() else INK,true)
+	label("T  保存并回到标题" if options and g.ui.origin=="map" else g.note if g.note else "鼠标选择  /  ↑ ↓  Enter",352,231,9,PAPER,true)

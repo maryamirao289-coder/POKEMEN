@@ -37,14 +37,15 @@ func talk(g,title,texts,fight=false):
 	page=0
 	start_fight=fight
 func intro(g):
-	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","去南边的草丛遇敌。体力降到一半后用星纹铃收服。按 L 可随时查看线索。"])
+	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","南边的草丛里有幼崽的脚印。点击地面行走，点击居民交谈。","每走一步草丛都有机会遇敌。体力降到一半后用星纹铃收服。按 M 查分布，L 查线索。"])
 func journal(g):
-	talk(g,"旅途手记   /   "+goal(g),[g.sea.journal(g),"潮灯港  ·  从风铃湾红顶屋向南，在栈道牌前按 E。"+g.port.goal(),g.port.summary(g,0)+"。"+g.port.JOBS[0][2],g.port.summary(g,1)+"。"+g.port.JOBS[1][2],g.port.summary(g,2)+"。"+g.port.JOBS[2][2],"已唤醒 %d / 12 处遗迹，找到 %d / 12 个补给箱。按 M 旅行，靠近标记按 E。红十字营地可治疗。"%[bells.size(),chests.size()],"问号是当地向导，感叹号是遗迹。记下向导的三个音，再去遗迹按顺序敲响。","唤醒遗迹后，本区每场战斗全队初始能量 +1。按 R 切换避敌，J 领取委托。","G 路网，T 休整，P 音乐。下雨时草丛遇敌率提高 5 个百分点，起雾时降低 5 个百分点。"])
+	talk(g,"旅途手记   /   "+goal(g),[g.sea.journal(g),"潮灯港  ·  从风铃湾红顶屋向南，在栈道牌前按 E。"+g.port.goal(),g.port.summary(g,0)+"。"+g.port.JOBS[0][2],g.port.summary(g,1)+"。"+g.port.JOBS[1][2],g.port.summary(g,2)+"。"+g.port.JOBS[2][2],"已唤醒 %d / 12 处遗迹，找到 %d / 12 个补给箱。按 M 旅行，靠近标记按 E。红十字营地可治疗。"%[bells.size(),chests.size()],"问号是当地向导，感叹号是遗迹。记下向导的三个音，再去遗迹按顺序敲响。","唤醒遗迹后，本区每场战斗全队初始能量 +1。按 R 切换避敌，J 领取委托。","G 路网，T 休整，P 音乐。雨天草丛更活跃，雾天更安静。M 查看实时概率，每一步独立判定。"])
 func melody(zone):
 	var a=[]
 	for n in TUNES[zone-2]:a.append(NOTES[int(n)])
 	return " → ".join(a)
 func near(g):
+	if g.ui.targeted and tile(g.zone,g.ui.target) in ["H","L","N","B"]:return tile(g.zone,g.ui.target)
 	var found=""
 	var dist=2.1
 	for y in range(-2,3):

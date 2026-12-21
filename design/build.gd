@@ -1,5 +1,7 @@
 extends SceneTree
 const SCHEMA={
+  "exploration":"id,rain,fog,step_ms,coins,fade_ms",
+  "rarity":"id,name,weight",
   "spirits": "id,name,evolved,primary,secondary,shape,role,hp,atk,defense,magic,resist,speed,growth,evolve",
   "skills": "id,name,element,kind,power,accuracy,priority,cost,effect,chance",
   "learn": "id,species,move,level",
@@ -101,7 +103,17 @@ func build():
 	for a in db.voyage:
 		if a.item>=db.items.size() or not a.amount or a.goal not in [1,2]:return "航海参数"
 	if seen.size()!=db.spirits.size() or zones.size()!=db.zones.size():return "分布缺失"
+	if db.exploration.size()!=1 or not db.exploration[0].fade_ms or not db.exploration[0].step_ms or db.rarity.size()!=4:return "探索配置"
+	var last=0
+	for tier in db.rarity:
+		if tier.weight<=last:return "稀有度必须递增"
+		last=tier.weight
+	if last!=100:return "稀有度上限"
 	for z in db.zones:
+		var total=0
+		for row in db.encounters:
+			if row.zone==z.id:total+=row.weight
+		if total!=100:return z.name+"权重和必须为100"
 		if not z.rate or z.rate>100 or z.badges>2:return z.name
 	for a in db.items:
 		if a.sell>=a.price or a.value<=0:return a.name

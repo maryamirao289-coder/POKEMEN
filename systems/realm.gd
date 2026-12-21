@@ -142,13 +142,17 @@ func interact(g):
 		return true
 	if g.zone==0:
 		for i in 2:
-			if p==Vector2i(6+8*i,7):
+			if p==Vector2i(6+8*i,7) and g.ui.local<0:
 				enter(g,i+1)
 				return true
 		for i in 4:
 			var a=LOCALS[i]
-			if p.distance_to(g.port.at(i))<=1.45:
+			if p.distance_to(g.port.at(i))<=1.45 and (not g.ui.targeted or g.ui.local==i):
 				var line=a[4 if night() else 3]
+				if i==1 and g.sea.flags&16:line="昨夜两座岛灯隔海对望。我把旧航图收起来了，明天教杏子认星。"
+				elif i==1 and g.story.finished:line="铃绳上那半张图，是我年轻时画的。潮灯港的船还在等你。"
+				elif i==2 and g.port.has(16):line="昨晚我没数萤火虫。我在数回家的船，一艘也没少。"
+				elif i==3 and g.badges>0:line="带着风铃徽章往东走吧。风车停了，磨坊主还在等那包齿轮。" if g.realm.delivered<2 else "你听，风车又转起来了。连这里的麦子都跟着打拍子。"
 				if a[2]=="阿棠":
 					if delivered==0 and not night():
 						delivered=1
@@ -163,12 +167,12 @@ func interact(g):
 				g.save_game()
 				g.story.talk(g,a[2],[line])
 				return true
-	if g.zone==7 and delivered==1 and g.story.near(g)=="N":
+	if g.zone==7 and delivered==1 and g.story.near(g)=="N" and (not g.ui.targeted or g.story.tile(7,g.ui.target)=="N"):
 		delivered=2
 		g.save_game()
 		g.story.talk(g,"磨坊主",["齿轮刚好合适！把这封回信带给村里红顶屋旁的阿棠。","风车的曲调是 "+g.story.melody(7)])
 		return true
-	if trainers.has(g.zone) and p.distance_to(trainers[g.zone])<=1.45:
+	if trainers.has(g.zone) and (not g.ui.targeted or g.ui.target==trainers[g.zone]) and p.distance_to(trainers[g.zone])<=1.45:
 		var a=TRAINERS[g.zone]
 		if g.zone in defeated:g.story.talk(g,a[0],["这枚胜印是你的了。去找其他训练师切磋吧！"])
 		else:

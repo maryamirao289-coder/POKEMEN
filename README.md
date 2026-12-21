@@ -1,8 +1,10 @@
 # 星灵物语 · 风铃湾
 
-原创 2D 像素精灵 RPG。当前版本 **V0.9 双帆海峡**。主线覆盖 14 个地区，港口支线包含两层洞穴、两个室内场景和三个隐藏地点。113 个物种可学习 132 种招式，回声洞里有三种独有伙伴。
+原创 2D 像素精灵 RPG。当前版本 **V1.0 风铃归湾**。主线覆盖 14 个地区，港口支线包含两层洞穴、两个室内场景和三个隐藏地点。113 个物种可学习 132 种招式，回声洞里有三种独有伙伴。
 
-![双帆海峡](docs/screenshots/ocean9.png)
+![标题画面](docs/screenshots/title10.png)
+
+[鼠标寻路、背包与稀有度](docs/旅行指南.md) · [地区分布](docs/screenshots/travel10.png)
 
 [出海、钓鱼、存档与鼠标操作](docs/双帆海峡.md)
 
@@ -12,9 +14,9 @@
 
 使用支持 SHA-256 仓库的 Git 克隆本项目，在 Godot 4.7.1 中导入根目录的 `project.godot`，等资源导入完成后按 F5 运行。游戏所需像素图、音乐和数据库都已纳入版本管理。
 
-在 Windows 上导出时，安装与编辑器匹配的导出模板，选择已有的 Windows 预设。默认导出到 `Play/Windbell-v09.exe`。本地构建不随源码提交。
+在 Windows 上导出时，安装与编辑器匹配的导出模板，选择已有的 Windows 预设。默认导出到 `Play/Windbell-v10.exe`。本地构建不随源码提交。
 
-方向键或 WASD 移动，E 互动，空格确认，Esc 返回，L 查看手记，G 查看路网，M 快速旅行。前往风铃湾红顶杂货铺南边的栈道，按 E 开始港口支线。
+点击地面寻路，点击居民自动接近并交谈，右键停止。H 背包，Q 队伍，I 图鉴，B 商店。方向键或 WASD 移动，E 互动，空格确认，Esc 返回，L 查看手记，G 查看路网，M 快速旅行。前往风铃湾红顶杂货铺南边的栈道，按 E 开始港口支线。
 
 [潮灯港手册](docs/潮灯港手册.md) · [探索手册](docs/探索手册.md) · [主线指南](docs/风铃归湾.md) · [数值设计手册](docs/开发手册.md)
 
@@ -48,9 +50,10 @@ godot --headless --path . --script tests/realm.gd
 godot --headless --path . --script tests/harbor.gd
 godot --headless --path . --script tests/cave.gd
 godot --headless --path . --script tests/ocean.gd
+godot --headless --path . --script tests/interface.gd
 ```
 
-`tests/simulate.gd` 会重写平衡报告，单独运行。运行 `node tools/refresh-guides.cjs` 同步两本离线图鉴。旧版本手册仅供参考。运行存档位于 Godot 的 `user://`，V0.9 使用 `windbell9.json`，启动时兼容 V0.8 及更早版本的进度。
+`tests/simulate.gd` 会重写平衡报告，单独运行。运行 `node tools/refresh-guides.cjs` 同步两本离线图鉴。旧版本手册仅供参考。运行存档位于 Godot 的 `user://`，V1.0 沿用 V0.9 的 `windbell9.json`，启动时兼容 V0.8 及更早版本的进度。
 
 ## 版本管理
 
