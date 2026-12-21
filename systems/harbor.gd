@@ -1,5 +1,5 @@
 extends RefCounted
-const NAMES=["风铃湾","杂货铺","会馆","潮灯港","回声洞 · 上层","回声洞 · 深层","萤火花庭","月牙沙洲","封存铃库","修灯铺","航海馆"]
+const NAMES=["风铃湾","杂货铺","会馆","潮灯港","回声洞 · 上层","回声洞 · 深层","萤火花庭","月牙沙洲","封存铃库","修灯铺","航海馆","双帆海峡","帆羽岛","雷礁岛"]
 const ENTRY=Vector2i(5,13)
 const PATHS=[
 	[[4,8],[3,8],[3,7],[4,7]],
@@ -16,7 +16,7 @@ const FOLK=[
 	["领航员 · 柳川","白天潮高，东边的短栈桥只能停船。","退潮了！去东栈桥尽头找蓝色贝壳，能踩着沙脊去月牙沙洲。"],
 	["学徒 · 杏子","师父总说，灯给船看，铃给雾里的船听。要是两样都坏了呢？","昨晚我敲了一夜的锅。船长说，隔着两里海都听得见。"],
 	["花农 · 榆婆婆","顺着西墙找一簇白花，扒开藤蔓就能看见花庭。","那些绿光是萤火虫。别举灯，它们自己就能照亮路。"]]
-const HINTS={"J":"修灯师","Z":"暖炉休整","G":"灯塔图纸","N":"测绘员","I":"洞穴调查","M":"潮汐表","O":"采集晶砂","P":"采集蓝晶","U":"花庭测标","W":"沙洲测标","Y":"矿车升降机","X":"返回","A":"修灯铺","B":"航海馆","C":"回声洞","D":"下层","L":"雾灯","K":"透镜","1":"引路灯","2":"引路灯","3":"引路灯","H":"调查","b":"补给","a":"旧纸页","r":"石刻"}
+const HINTS={"S":"出海 / 交付","J":"修灯师","Z":"暖炉休整","G":"灯塔图纸","N":"测绘员","I":"洞穴调查","M":"潮汐表","O":"采集晶砂","P":"采集蓝晶","U":"花庭测标","W":"沙洲测标","Y":"矿车升降机","X":"返回","A":"修灯铺","B":"航海馆","C":"回声洞","D":"下层","L":"雾灯","K":"透镜","1":"引路灯","2":"引路灯","3":"引路灯","H":"调查","b":"补给","a":"旧纸页","r":"石刻"}
 var maps=JSON.parse_string(FileAccess.get_file_as_string("res://data/harbor.json"))
 var flags=0
 var survey=0
@@ -49,6 +49,7 @@ func tile(room,p):
 	if not Rect2i(0,0,30,17).has_point(p):return "#"
 	return maps[str(room)][p.y][p.x]
 func wall(room,p):
+	if room==11:return tile(room,p) not in ["~","A","B","X","F"]
 	return tile(room,p) in ["#","~","s","h","f","A","B","C"]
 func blocked(room,p):
 	if room==3:
@@ -79,10 +80,14 @@ func nearest(g):
 			if g.pos.x in range(18,24):return "G" if room==9 else "M"
 	for d in [Vector2i.ZERO,g.face,Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
 		var c=tile(room,g.pos+d)
+		if room>=11:
+			if c in ["A","B","X","F","Q","L"]:return c
+			continue
 		if c in HINTS or c in ["T","V","F"]:return c
 	return ""
 func hint(g):
 	var c=nearest(g)
+	if g.realm.room>=11:return "E  "+{"A":"登帆羽岛","B":"登雷礁岛","X":"返航","F":"钓鱼","Q":"取信","L":"点灯"}.get(c,"探索   /   南侧返航   /   L 航程")
 	if c in ["T","V","F"]:return "E  调查微光"
 	if c in HINTS:return "E  "+HINTS[c]
 	if g.realm.room==3:
@@ -92,6 +97,7 @@ func hint(g):
 func interact(g):
 	var room=g.realm.room
 	var c=nearest(g)
+	if room>=11 or c=="S":g.sea.interact(g,c);return
 	if c in ["","b"] and room==3:
 		for i in range(4,8):
 			if at(i).distance_to(g.pos)<1.5:

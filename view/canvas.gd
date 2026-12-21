@@ -387,7 +387,7 @@ func lake():
 
 func hud():
 	box(354,29,121,16,INK)
-	label("第%d天  %s  %s"%[g.realm.day,g.realm.clock_text(),g.realm.weather(g.zone) if g.realm.room in [0,3,6,7] else "地下" if g.realm.room in [4,5,8] else "室内"],414,40,8,PAPER,true)
+	label("第%d天  %s  %s"%[g.realm.day,g.realm.clock_text(),g.realm.weather(g.zone) if g.realm.room in [0,3,6,7,11,12,13] else "地下" if g.realm.room in [4,5,8] else "室内"],414,40,8,PAPER,true)
 	if g.story.quiet:
 		box(224,5,44,23,GOLD)
 		label("避敌",246,20,9,INK,true)
@@ -399,10 +399,10 @@ func hud():
 	box(6,244,468,22,INK)
 	if g.timer<=0:
 		box(6,29,172,16,INK)
-		label("L  "+(g.port.goal() if g.realm.room>=3 else g.story.goal(g)),12,40,8,PAPER)
+		label("L  "+("双岛航程  ·  南侧返航" if g.realm.room>=11 else g.port.goal() if g.realm.room>=3 else g.story.goal(g)),12,40,8,PAPER)
 	var prompt=g.port.hint(g) if g.realm.room>=3 else "E  前往潮灯港" if g.zone==0 and not g.realm.room and g.pos.distance_to(g.port.ENTRY)<=1 else ""
 	if prompt=="" and g.realm.room in [4,5]:prompt="R 切换避敌   ·   "+("上层  晶砂鼹 / 铜铃蝠  Lv.2–3" if g.realm.room==4 else "深层  铜铃蝠 / 石鳃螈  Lv.3–5")
-	label("存档失败" if g.save_error else g.note if g.timer>0 else prompt if prompt!="" else "E 互动  G 路网  M 旅行  L 手记  Q 队伍  K 配招  I 图鉴  B 商店  J 委托  T 休整",240,259,9,PAPER,true)
+	label("存档失败" if g.save_error else g.note if g.timer>0 else prompt if prompt!="" else "F6 存档  G 路网  M 旅行  L 手记  Q 队伍  K 配招  I 图鉴  B 商店  J 委托  T 休整",240,259,9,PAPER,true)
 
 const PALETTE={"草":"65be62","火":"fa7148","水":"43baf3","雷":"ffbf32","岩":"be8658","风":"58d8b6","冰":"8cdbed","毒":"ba74de","钢":"95a9c2","光":"ffd167","影":"7966ad","星":"9d8cff"}
 func creature(id,x,y,z,evo=false,back=false):
@@ -511,7 +511,15 @@ func battle():
 	var u=g.lead()
 	var v=g.enemy
 	var underground=g.realm.room in [4,5]
-	if underground:grotto_battle()
+	if g.realm.room>=11:
+		r(0,82,480,100,"2186ab")
+		for j in 120:r(j*101%480,84+j*57%95,8+sin(j+g.t)*5,2,"65cad1")
+		for j in [45,220,456]:
+			oval(j,84,42,9,"f8d294")
+			tree(j,82)
+			tree(j+14,80)
+		skiff(247,130)
+	elif underground:grotto_battle()
 	elif g.zone in [1,12,13]:
 		for j in 32:r(0,j*5,480,5,Color("1a2051").lerp(Color("9868ae"),j/32.0))
 		for i in 50:
@@ -556,16 +564,28 @@ func battle():
 		var x=7+i%4*117
 		var y=211+floori(i/4.0)*27
 		var m=g.db.d.skills[u.moves[i]] if i<4 else {}
-		var txt=m.name+"  "+str(m.cost) if i<4 else labels[i-4]
-		box(x,y,115,26,GOLD if g.choice==i else PAPER)
-		label(txt,x+57,y+17,10,"957668" if i<4 and u.energy<m.cost else INK,true)
-		if g.choice==i:
+		var selected=g.choice==i
+		var color=PALETTE.get(m.element,"aac2d8") if i<4 else "82b8c4"
+		var dim=i<4 and u.energy<m.cost
+		r(x,y,114,25,GOLD if selected else "405e76")
+		r(x+2,y+2,110,21,"fff0c1" if selected else "223e57")
+		r(x+3,y+3,4,19,color)
+		var ink=INK if selected else PAPER
+		if i<4:
+			label(m.element,x+12,y+17,10,INK if selected else color)
+			label(m.name,x+29,y+17,10,ink)
+			label("%d能"%m.cost,x+98,y+17,8,"d56c53" if dim else ink,true)
+		else:label(labels[i-4],x+58,y+17,10,ink,true)
+		if selected:
 			var tip=g.db.description(m)+"   属性 ×%.2f"%g.db.factor(m.element,v) if i<4 else tips[i-4]
 			label("第 %d 回合    "%g.turn+tip,240,205,9,GOLD,true)
 func _draw():
+	if g.mode=="slots":slots_ui();return
+	if g.mode in ["cast","fish"]:landscape();fishing_ui();return
 	if g.mode=="pick":
 		sky()
 		pick()
+		label("F6 存档",10,17,9,INK)
 	elif g.mode=="battle":
 		sky()
 		battle()
@@ -633,6 +653,8 @@ func panel():
 				if link.species==id:zones.append(d.zones[link.zone].name)
 			for link in d.caves:
 				if link.species==id:zones.append("回声洞上层" if link.room==4 else "回声洞深层")
+			for link in d.ocean:
+				if link.species==id:zones.append(g.port.NAMES[link.room])
 			label("分布 "+"  ".join(zones),297,123)
 			label("种族值   /   可学 %d 招"%g.db.pools[id].size(),297,140)
 		for i in 6:
@@ -669,9 +691,12 @@ func panel():
 			label(d.spirits[a.species].name+"  Lv.%d–%d"%[a.low,a.high],193+j%2*131,111+floori(j/2.0)*22)
 	elif mode=="shop":
 		var a=d.items[c]
+		for i in 3:
+			box(190+i*86,194,82,26,"a9ded0")
+			label(["买入","出售","使用"][i],231+i*86,211,10,INK,true)
 		label(a.name,193,72,15)
 		label("买入 %d     卖出 %d"%[a.price,a.sell],193,98,11)
-		label(["回复 %d 体力"%a.value,"战斗中按 C 解除异常","体力 ≤%d%% 可收服"%a.value,"体力 ≤%d%% 可收服"%a.value,"物攻 +%d"%a.value,"特攻 +%d"%a.value,"双防 +%d"%a.value,"速度 +%d"%a.value][c],193,124)
+		label(["回复 %d 体力"%a.value,"战斗中按 C 解除异常","体力 ≤%d%% 可收服"%a.value,"体力 ≤%d%% 可收服"%a.value,"物攻 +%d"%a.value,"特攻 +%d"%a.value,"双防 +%d"%a.value,"速度 +%d"%a.value,"咬钩窗口延长 %d 毫秒，钓鱼时按 B"%a.value,"恢复出战队伍各 %d 体力"%a.value][c],193,124)
 		label("首发  /  "+g.db.title(g.lead()),193,162,11)
 		label("装备  /  "+(d.items[g.lead().gear].name if g.lead().gear>=0 else "无"),193,187)
 	else:
@@ -901,6 +926,7 @@ func landscape():
 	var w=g.realm
 	var feet=Vector2(g.pos)*16+Vector2(8,15)
 	if g.moving:feet-=Vector2(g.face)*roundf(16*maxf(0,g.delay)/0.145)
+	if w.room>=11:sea_map(feet,w.room);return
 	if w.room in [9,10]:
 		harbor_interior(feet)
 		return
@@ -1213,6 +1239,7 @@ func district(feet):
 			r(x-6,66,13,3,"b56039")
 			star(x,70,PAPER)
 	if id==3:
+		pier_sign(280,200,"出海")
 		house(64,48,false)
 		house(272,48,true)
 		for a in [[104,"修灯铺"],[312,"航海馆"]]:
@@ -1435,3 +1462,104 @@ func grotto_battle():
 	r(0,141,480,38,"29405e")
 	for i in 58:r(i*79%480,143+i*37%36,9+sin(g.t*2+i)*5,1,"4f8ba4")
 	for i in 21:star(12+i*67%460,27+i*43%102+sin(g.t+i)*4,color)
+
+func sea_map(feet,id):
+	var lift=clampf(155-feet.y,-40,94)
+	offset=Vector2(0,lift)
+	var grid=g.port.maps[str(id)]
+	for j in range(-5,20):
+		for i in 30:
+			var c=grid[j][i] if j>=0 and j<17 else "~"
+			var x=i*16
+			var y=j*16
+			var n=posmod(i*47+j*31+i*j*7,89)
+			if c=="~" or (id==11 and c!="f"):
+				var coast=false
+				if id!=11:
+					for d in g.realm.DIRS:
+						if g.port.tile(id,Vector2i(i,j)+d) in [".","=","X"]:coast=true
+				r(x,y,16,16,"50d4cf" if coast else Color("2265ae").lerp(Color("20adb9"),0.5+sin(j*0.75+i*0.18)*0.32))
+				r(x+3,y+4+n%9,6+sin(g.t*2+n)*3,1,"9beee6")
+				if coast or n%11==1:r(x+2,y+3,8,2,"c7fff0")
+				if n%17==4:star(x+9,y+sin(g.t*3+n)*3,PAPER)
+			else:
+				r(x,y,16,16,"f5d48f" if id!=13 else "e6b0a2")
+				r(x+2+n%6,y+6,5,2,"bf83584a")
+				if n%5==0:star(x+6,y+8,PAPER)
+				if id!=11 and c=="." and i>=9 and i<=20 and j>=6 and j<=10:
+					r(x,y,16,16,"a0d771" if id==12 else "9699ce")
+					if n%3==0:flowers(x,y+6)
+			if c in ["=","X","A","B"]:
+				for k in 4:r(x,y+k*4,16,3,"c78954")
+			if c=="#":
+				oval(x+8,y+11,10,6,"294268")
+				oval(x+8,y+8,8,5,"7382a2")
+				r(x+4,y+5,8,2,"afc9df")
+			if c=="f" and n%2==0:
+				if id==13 or (id==11 and i>15):rocky(x,y,n,true)
+				else:
+					for k in 6:r(x+6+k/2,y+10-k*4,6,3,"925443")
+					for side in [-1,1]:
+						for k in 5:
+							r(x+6+k*side*4,y-13+k*k/2,7,6,"26725a")
+							r(x+6+k*side*4,y-15+k*k/2,6,4,"78cf57")
+					oval(x+8,y-8,4,4,"bb683e")
+			match c:
+				"A","B","X":pier_sign(x+8,y+5,"帆羽岛" if c=="A" else "雷礁岛" if c=="B" else "返航")
+				"F":
+					oval(x+8,y+9,17,7,"80f2ec")
+					oval(x+8,y+9,15,5,"2e93b7")
+					oval(x+8+sin(g.t*3)*6,y+9,5,2,INK)
+					marker(x+8,y,"钓")
+				"L":
+					for k in 6:r(x-2+k,y+10-k*5,20-k*2,5,PAPER if k%2 else "d95c45")
+					box(x,y-29,16,14,GOLD if g.sea.flags&(1<<(id-12)) else INK)
+					if g.sea.flags&(1<<(id-12)):glow(x+8,y-21,GOLD)
+					r(x-3,y-31,22,4,INK)
+				"Q":
+					r(x+6,y-6,4,19,"774447")
+					box(x,y-11,17,15,"73ba91" if g.sea.flags&(4<<(id-12)) else "ef5948")
+					r(x+3,y-6,11,2,PAPER)
+	if id>=12:
+		for a in [[120,84],[311,92],[265,172],[352,179]]:
+			r(a[0],a[1],4,3,"ef9c68")
+			r(a[0]+1,a[1]-1,2,2,PAPER)
+		for x in [197,264]:lamp(x,212)
+		for j in 7:
+			r(225+j%2*9,95+j*13,6,3,"dbb178")
+			r(242-j%2*7,102+j*13,5,2,"fbe9b3")
+	if id==11:skiff(feet.x,feet.y-3)
+	else:person(feet.x,feet.y)
+	offset=Vector2.ZERO
+	climate(g.realm.weather(0))
+
+func slots_ui():
+	r(0,0,480,270,"162d45")
+	label("航行记录   /   手动存档",42,32,14,GOLD)
+	label("↑ ↓ 选择    Esc 返回    手动档与自动档独立",43,49,9,PAPER)
+	for i in g.sea.rows.size():
+		var y=60+i*40
+		box(40,y,400,36,GOLD if g.choice==i else PAPER)
+		label("0%d     "%(i+1)+g.sea.rows[i],54,y+22,11)
+	if g.sea.pending!="":
+		label("确认"+g.sea.pending+"？   Esc 取消",240,201,11,GOLD,true)
+		box(165,215,150,30,"f6ad83")
+		label("确认  Enter",240,235,11,INK,true)
+	else:
+		label(g.note,240,200,10,PAPER,true)
+		for i in 3:
+			box(44+i*132,210,124,32,"e99783" if i==2 else "9edccd")
+			label(["F5  保存","F9  读取","Del  删除"][i],106+i*132,231,11,INK,true)
+func fishing_ui():
+	box(66,162,348,84,INK)
+	if g.mode=="cast":
+		label("选择鱼饵    ·    右键取消",240,184,11,PAPER,true)
+		for i in 2:
+			box(77+i*166,198,158,34,GOLD if i else PAPER)
+			label("B  磷虾饵 ×%d"%g.bag[g.db.d.navigation[0].bait] if i else "E  普通拟饵 · 免费",156+i*166,220,10,INK,true)
+	else:
+		var bite=g.t>=g.sea.until
+		label("咬钩！点击或按 E 收竿" if bite else "浮标还没沉下去……",240,194,13,GOLD if bite else PAPER,true)
+		r(90,211,300,9,"40627a")
+		if bite:r(90,211,300*clampf(1-(g.t-g.sea.until)*1000/g.sea.window,0,1),9,GOLD)
+		else:r(230+sin(g.t*6)*100,207,12,16,"ff7357")

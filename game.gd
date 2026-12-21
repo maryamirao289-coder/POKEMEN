@@ -10,7 +10,8 @@ var sprite_cache={}
 var story=preload("res://systems/story.gd").new()
 var port=preload("res://systems/harbor.gd").new()
 var realm=preload("res://systems/realm.gd").new()
-var path="user://windbell8.json"
+var sea=preload("res://systems/ocean.gd").new()
+var path="user://windbell9.json"
 var save_error=false
 var t=0.0
 var delay=0.0
@@ -26,7 +27,7 @@ var units=[]
 var badges=0
 var next_uid=1
 var coins=120
-var bag=[4,2,8,2,0,0,0,0]
+var bag=[4,2,8,2,0,0,0,0,0,0]
 var claimed=[]
 var enemy={}
 var turn=1
@@ -99,7 +100,11 @@ func use_item(id):
 	elif id==1 and u.state!="":
 		u.state=""
 		u.left=0
-	elif id>=4:
+	elif id==db.d.navigation[0].stew:
+		if not party().any(func(a):return a.hp>0 and a.hp<db.stat(a,0)):return false
+		for a in party():
+			if a.hp:a.hp=mini(db.stat(a,0),a.hp+db.d.items[id].value)
+	elif id in [4,5,6,7]:
 		if u.gear>=4:bag[u.gear]+=1
 		u.gear=id
 	else:return false
@@ -118,6 +123,7 @@ func size_of():
 		"quests":return db.d.quests.size()
 		"travel":return db.d.zones.size()
 		"dex":return db.d.spirits.size()
+		"shop":return db.d.items.size()
 		"pick":return 3
 	return 8
 func select_member():
@@ -133,12 +139,21 @@ func select_member():
 	note=db.title(lead())+" 已设为首发"
 	save_game()
 func _input(e):
-	if not e is InputEventKey or not e.pressed or e.echo:return
-	var k=e.keycode
+	if e is InputEventMouseMotion and mode=="battle":
+		for i in 8:
+			if Rect2(7+i%4*117,211+i/4*27,114,25).has_point(e.position):choice=i
+		return
+	var k=0
+	if e is InputEventMouseButton and e.pressed:k=sea.mouse(self,e)
+	elif e is InputEventKey and e.pressed and not e.echo:k=e.keycode
+	if not k:return
 	var ok=k in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_Z]
 	var x=int(k in [KEY_D,KEY_RIGHT])-int(k in [KEY_A,KEY_LEFT])
 	var y=int(k in [KEY_S,KEY_DOWN])-int(k in [KEY_W,KEY_UP])
 	var menus={KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
+	if mode=="slots":sea.manage(self,k,ok,y);return
+	if mode in ["cast","fish"]:sea.fish(self,k,ok);return
+	if mode in ["map","pick"] and k==KEY_F6:sea.slots(self);return
 	if k==KEY_P:
 		realm.muted=not realm.muted
 		if mode=="map":msg("音乐关闭" if realm.muted else "音乐开启")
@@ -250,6 +265,7 @@ func _process(dt):
 	realm.tick(self,dt)
 	port.tick(self,dt)
 	t+=dt
+	if mode=="fish" and t>sea.until+sea.window/1000.0:leave("鱼儿溜走了。")
 	timer-=dt
 	delay-=dt
 	if mode=="map" and delay<=0:

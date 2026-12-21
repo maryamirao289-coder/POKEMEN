@@ -18,7 +18,7 @@ func tile(zone,p):
 	if p.x<0 or p.x>29 or p.y<0 or p.y>16:return "#"
 	return fields[zone-2].grid[p.y][p.x]
 func goal(g):
-	if finished:return "风铃归湾  ·  探索其余遗迹"
+	if finished:return "双岛点灯后回潮灯港" if not g.sea.flags&16 else "双岛归航  ·  探索其余遗迹"
 	if not g.badges:return "集齐三位伙伴，挑战村东暮星鸮" if g.units.size()<3 else "村庄东桥  ·  挑战暮星鸮"
 	if 2 not in bells:return "竹溪林  ·  奏响竹笛"
 	if 7 not in bells:return "风车岭  ·  重启风车"
@@ -39,7 +39,7 @@ func talk(g,title,texts,fight=false):
 func intro(g):
 	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","去南边的草丛遇敌。体力降到一半后用星纹铃收服。按 L 可随时查看线索。"])
 func journal(g):
-	talk(g,"旅途手记   /   "+goal(g),["潮灯港  ·  从风铃湾红顶屋向南，在栈道牌前按 E。"+g.port.goal(),g.port.summary(g,0)+"。"+g.port.JOBS[0][2],g.port.summary(g,1)+"。"+g.port.JOBS[1][2],g.port.summary(g,2)+"。"+g.port.JOBS[2][2],"已唤醒 %d / 12 处遗迹，找到 %d / 12 个补给箱。按 M 旅行，靠近标记按 E。红十字营地可治疗。"%[bells.size(),chests.size()],"问号是当地向导，感叹号是遗迹。记下向导的三个音，再去遗迹按顺序敲响。","唤醒遗迹后，本区每场战斗全队初始能量 +1。按 R 切换避敌，J 领取委托。","G 路网，T 休整，P 音乐。下雨时草丛遇敌率提高 5 个百分点，起雾时降低 5 个百分点。"])
+	talk(g,"旅途手记   /   "+goal(g),[g.sea.journal(g),"潮灯港  ·  从风铃湾红顶屋向南，在栈道牌前按 E。"+g.port.goal(),g.port.summary(g,0)+"。"+g.port.JOBS[0][2],g.port.summary(g,1)+"。"+g.port.JOBS[1][2],g.port.summary(g,2)+"。"+g.port.JOBS[2][2],"已唤醒 %d / 12 处遗迹，找到 %d / 12 个补给箱。按 M 旅行，靠近标记按 E。红十字营地可治疗。"%[bells.size(),chests.size()],"问号是当地向导，感叹号是遗迹。记下向导的三个音，再去遗迹按顺序敲响。","唤醒遗迹后，本区每场战斗全队初始能量 +1。按 R 切换避敌，J 领取委托。","G 路网，T 休整，P 音乐。下雨时草丛遇敌率提高 5 个百分点，起雾时降低 5 个百分点。"])
 func melody(zone):
 	var a=[]
 	for n in TUNES[zone-2]:a.append(NOTES[int(n)])
@@ -124,7 +124,7 @@ func input(g,k,ok,x):
 func victory(g):
 	if g.zone==13:
 		finished=true
-		after=["星龙收起双翼。三只小小的身影跟着铃声，从雾里一前一后钻出来。","灯塔重新照亮了湾口。铃医师把旧铃绳系在你的背包上。","风铃归湾   ·   主线完结。还可以继续寻找遗迹、收集伙伴或重战星龙。"]
+		after=["星龙收起双翼。三只小小的身影跟着铃声，从雾里一前一后钻出来。","灯塔重新照亮了湾口。铃医师把旧铃绳系在你的背包上。","铃绳上还系着半张海图。领航员说，海峡的两座灯已经很久没有一同亮过了。","终章 · 到潮灯港登船，点亮两岛北灯，再回码头与领航员会合。"]
 	elif g.badges<=g.zone:
 		g.badges=g.zone+1
 		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。按 M 前往竹溪林，先向带问号的竹匠打听曲调。"] if g.zone==0 else ["月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。全部调查区现已开放。"]
