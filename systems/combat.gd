@@ -143,4 +143,5 @@ static func act(g):
 			g.steps=0
 			g.pos=Vector2i(10,9)
 			g.heal()
+			g.guide.stop()
 			g.leave("全队倒下，已由铃医师救回村庄。")

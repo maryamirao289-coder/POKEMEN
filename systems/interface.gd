@@ -82,6 +82,7 @@ func front(g,k,ok,y):
 		3:settings(g)
 func reset(g):
 	g.guide=preload("res://systems/guide.gd").new()
+	g.guide.setup(g)
 	g.units=[]
 	g.active=0
 	g.badges=0
@@ -205,7 +206,8 @@ func advance(g):
 	if route.size():
 		var before=g.pos
 		g.World.walk(g,route.pop_front())
-		if g.mode!="map":cancel()
+		if g.mode in ["battle","dialog"]:g.guide.suspend(g)
+		elif g.mode!="map":cancel()
 		elif before==g.pos:
 			route=[]
 			find_path(g,target)
@@ -220,8 +222,12 @@ func advance(g):
 	g.guide.finish(g,old)
 func mouse(g,e):
 	var p=e.position
+	if g.mode=="atlas" and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		g.guide.scale_map(g,1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -1,p)
+		return 0
 	if e.button_index==MOUSE_BUTTON_RIGHT:
-		if busy:cancel();g.guide.destination=[];return 0
+		if g.guide.waiting:g.guide.stop();return 0
+		if busy:cancel();g.guide.stop();return 0
 		return KEY_ESCAPE
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 		if g.mode in ["tracking","team","bag","shop","skills","dex","quests","travel"]:return KEY_UP if e.button_index==MOUSE_BUTTON_WHEEL_UP else KEY_DOWN
@@ -241,11 +247,11 @@ func mouse(g,e):
 			if Rect2(42+i*136,70,124,150).has_point(p):g.choice=i;return KEY_ENTER
 		return 0
 	if g.mode=="tracking":
-		for i in 7:
-			if Rect2(30,48+i*26,420,25).has_point(p):g.guide.track(g,i);return 0
+		for i in 3+g.guide.stages.size():
+			if Rect2(24,36+i*20,432,20).has_point(p):g.guide.track(g,i);return 0
 		return KEY_ESCAPE
 	if g.mode=="map":
-		g.guide.destination=[]
+		g.guide.stop()
 		if Rect2(5,29,165,21).has_point(p):g.guide.track(g,g.guide.tracked);return 0
 		if Rect2(170,29,40,21).has_point(p):return KEY_V
 		if Rect2(354,29,121,16).has_point(p):return KEY_G
@@ -262,12 +268,24 @@ func mouse(g,e):
 			if Rect2(99+i*96,95,89,49).has_point(p):g.choice=i;return KEY_ENTER
 		return 0
 	if g.mode=="atlas":
+		if p.y<42:
+			if p.x>=430:return KEY_ESCAPE
+			if p.x>=382:g.guide.scale_map(g,1)
+			elif p.x>=332:g.guide.scale_map(g,-1)
+			elif p.x>=250:g.guide.zoom=100;g.guide.pan=Vector2.ZERO
+			return 0
+		for i in 4:
+			if Rect2(11+i*116,202,110,22).has_point(p):
+				g.guide.start(g,[[-3,-11,-12,-13][i],g.guide.data.harbors[i]])
+				return 0
 		for id in g.realm.coords.size():
-			if Rect2(Vector2(g.realm.coords[id])*Vector2(88,52)+Vector2(25,47),Vector2(78,40)).has_point(p):
+			if p.y<197 and g.guide.cell(g,id).has_point(p):
 				var cfg=g.db.d.guidance[0]
 				g.guide.start(g,[id,[cfg.field_x,cfg.field_y] if id>=2 else [cfg.hub_x,cfg.hub_y]])
 				return 0
-		return KEY_ESCAPE
+		g.guide.drag=true
+		g.guide.anchor=p
+		return 0
 	if g.mode in ["team","bag","shop","skills","dex","quests","travel"]:
 		if p.y>=230:return KEY_ESCAPE
 		if p.x<180:

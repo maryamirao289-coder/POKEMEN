@@ -22,8 +22,10 @@ func interact(g,c):
 					n=int(bool(mask&1))+int(bool(mask&2))
 				if n>=job.goal:
 					flags|=16<<i
-					g.coins+=job.coin
-					g.bag[job.item]+=job.amount
+					if i<2:g.guide.payout(g,0 if i==0 else 2)
+					else:
+						g.coins+=job.coin
+						g.bag[job.item]+=job.amount
 					g.port.talk(g,["终章 · 归航的第三声","漂流邮袋","海洋名册"][i],[["两座岛灯依次亮起，星龙送回的幼崽第一次跟着父母飞过海峡。守塔人终于放下了望远镜。","两封家书，一封写着平安，一封夹着晒干的海花。杏子跑去敲响报信钟。","一只借风，一只蓄电。领航员把两种鱼的迁游路线添进了潮图。"][i],"获得 %d 金币和%s ×%d。再按 E 可办理其他委托或出海。"%[job.coin,g.db.d.items[job.item].name,job.amount]])
 					return
 			g.port.go(g,11,14,13)

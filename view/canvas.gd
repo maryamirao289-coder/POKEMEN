@@ -261,6 +261,15 @@ func world():
 					r(a+3,b,2,2,"dbf56c")
 	house(64,48,false)
 	house(192,48,true)
+	for base in [64,192]:
+		for j in 9:
+			var yy=75+roundi(sin(j*PI/8)*5)
+			r(base+j*8,yy,8,1,"69444a")
+			r(base+j*8+1,yy+1,5,4,["ffe286","f37169","82f3d3"][j%3])
+			r(base+j*8+2,yy+5,3,2,PAPER)
+		for xx in [base+2,base+66]:
+			r(xx,97,12,6,"894938")
+			for h in 3:star(xx+2+h*4,95+h%2*2,"fff49d")
 	person(200,143,true)
 	box(192,100,16,16)
 	r(199,103,3,10,"ed5652")
@@ -350,6 +359,13 @@ func lake():
 	oval(283,68,34,34,"95cafe33")
 	oval(283,68,24,24,"ffeac1")
 	oval(293,61,20,20,"304d81")
+	for i in 7:
+		var x=207+i*22+sin(g.t+i)*2
+		var y=103+i*17%32
+		oval(x,y+4,7,2,"508c94")
+		oval(x,y,7,3,"42806a")
+		r(x-3,y-4,6,4,"ff99ad")
+		r(x-1,y-6,2,5,PAPER)
 	for i in 85:
 		r(198+i*83%270,32+(i*67)%106,7+int(sin(g.t+i)*4),1,"92deec")
 	for i in 12:r(260+i*13%29,96+i*3,16+int(7*sin(g.t+i)),2,"ffe5ad")
@@ -405,7 +421,7 @@ func hud():
 	label("◆ "+g.guide.summary(g,g.guide.tracked),12,42,9,GOLD)
 	box(170,29,40,20,GOLD)
 	label("V 任务",190,42,9,INK,true)
-	if g.guide.mini:radar()
+
 	var prompt=g.port.hint(g) if g.realm.room>=3 else "E  前往潮灯港" if g.zone==0 and not g.realm.room and g.pos.distance_to(g.port.ENTRY)<=1 else ""
 	if prompt=="" and g.realm.room in [4,5]:prompt="R 切换避敌   ·   "+("上层  晶砂鼹 / 铜铃蝠  Lv.2–3" if g.realm.room==4 else "深层  铜铃蝠 / 石鳃螈  Lv.3–5")
 	if g.ui.busy:
@@ -415,6 +431,13 @@ func hud():
 			var at=Vector2(p*16)+Vector2(8,8)+g.ui.camera
 			r(at.x-2,at.y-2,5,5,INK)
 			r(at.x-1,at.y-1,3,3,GOLD)
+	if g.guide.mini:radar()
+	if g.guide.receipt.size():
+		var id=g.guide.receipt.front()
+		box(10,172,202,44,INK)
+		label("◆ 已到账   "+g.guide.title(g,id),19,189,10,GOLD)
+		label(g.guide.loot(g,id),19,205,10,PAPER)
+		r(14,211,194*g.guide.left*1000/g.db.d.atlas[0].receipt_ms,2,GOLD)
 	var hint="存档失败" if g.save_error else g.note if g.timer>0 else prompt
 	if hint!="":
 		box(50,222,380,19,INK)
@@ -911,6 +934,10 @@ func field():
 					r(x,y,16,16,road)
 					r(x+seed_value%11,y+seed_value%13,4,2,road.darkened(0.12))
 					if code!="p":objects.append([code,x+8,y+12])
+			if code=="=" and (i+j)%2==0:
+				r(x,y+1,3,14,"75493c")
+				r(x,y+2,3,2,"ffe395")
+				r(x+12,y+11,2,2,"795644")
 			if code=="#" and seed_value%3==1:
 				var tint=g.guide.data.colors[z]
 				if z in [2,7,9,12]:
@@ -1137,20 +1164,49 @@ func indoors():
 
 func atlas():
 	var w=g.realm
-	r(0,0,480,270,"132b41")
-	label("风铃群岛    /    旅途地图",26,29,14,PAPER)
-	label("胜印  %d / 13     第 %d 天  %s"%[w.defeated.size(),w.day,w.clock_text()],290,28,10,GOLD)
-	for id in 14:
-		var p=w.coords[id]*Vector2i(88,52)+Vector2i(25,47)
+	var nav=g.guide
+	var a=nav.next(g,nav.tracked)
+	r(0,0,480,270,"214c64")
+	for i in 120:r(i*79%480,i*67%270,8,1,"33617a")
+	var trail=[g.zone]
+	if a.size():
+		for edge in nav.chain(g,g.zone,a[0]):trail.append(edge[0])
+	for id in w.coords.size():
+		var p=nav.cell(g,id).get_center()
+		for d in [Vector2i.RIGHT,Vector2i.DOWN]:
+			var other=w.neighbor(id,d)
+			if other<0:continue
+			var q=nav.cell(g,other).get_center()
+			var active=id in trail and other in trail and abs(trail.find(id)-trail.find(other))==1
+			r(p.x-2,p.y-2,q.x-p.x+4,q.y-p.y+4,GOLD if active else "79acae")
+	for id in w.coords.size():
+		var bounds=nav.cell(g,id)
+		var p=bounds.position
+		var size=bounds.size
+		var mid=bounds.get_center()
 		var z=g.db.d.zones[id]
 		var lock=z.badges>g.badges
-		if w.neighbor(id,Vector2i.RIGHT)>=0:r(p.x+76,p.y+17,14,4,"77a9a4")
-		if w.neighbor(id,Vector2i.DOWN)>=0:r(p.x+38,p.y+38,4,16,"77a9a4")
-		box(p.x,p.y,78,40,GOLD if id==g.zone else "54708a" if lock else "abe2c9")
-		label(("◆ " if id==g.zone else "")+z.name,p.x+39,p.y+17,11,PAPER if lock else INK,true)
-		label("需 %d 徽章"%z.badges if lock else w.weather(id)+("  ·  胜" if id in w.defeated else "  ·  战" if id in w.trainers else "  ·  湖心"),p.x+39,p.y+31,8,PAPER if lock else INK,true)
-	label(["白天去红顶屋西边找阿棠","送齿轮给风车岭的磨坊主","把回信带给阿棠","风车岭的来信  ·  已完成"][w.delivered],25,220,10,GOLD)
-	label("点击地区步行    G 返回    M 快旅    T 休整    P 音乐"+("关" if w.muted else "开")+"     R 避敌",25,248,10,PAPER)
+		if id in trail:r(p.x-2,p.y-2,size.x+4,size.y+4,GOLD)
+		box(p.x,p.y,size.x,size.y,GOLD if id==g.zone else "42617a" if lock else PAPER)
+		r(p.x+4,p.y+4,4,size.y-8,nav.data.colors[id])
+		label(("◆" if id==g.zone else "")+z.name,mid.x+3,mid.y-3,11 if nav.zoom==100 else 13,PAPER if lock else INK,true)
+		label("需 %d 徽章"%z.badges if lock else w.weather(id)+(" · 已胜" if id in w.defeated else " · "+z.element),mid.x+3,mid.y+11,9,PAPER if lock else INK,true)
+		if size.y>=60:
+			label("胜印已取得" if id in w.defeated else "训练师待战" if id in w.trainers else "湖心码头",mid.x+3,mid.y+24,8,PAPER if lock else INK,true)
+	r(0,0,480,42,INK)
+	label("群岛航图",15,26,14,PAPER)
+	label("第%d日  %s    %d%%"%[w.day,w.clock_text(),nav.zoom],104,25,10,GOLD)
+	for b in [[250,78,"全景"],[332,46,"－"],[382,44,"＋"],[430,46,"返回"]]:
+		box(b[0],7,b[1],27,"aeddd3")
+		label(b[2],b[0]+b[1]/2,25,11,INK,true)
+	r(0,197,480,73,INK)
+	for i in 4:
+		var id=[-3,-11,-12,-13][i]
+		box(11+i*116,202,110,22,GOLD if id==nav.node(g) else "93d6dc")
+		label(nav.place(g,id),66+i*116,217,10,INK,true)
+	label("◆ "+nav.summary(g,nav.tracked),16,242,10,GOLD)
+	label("点击地区出发    滚轮缩放    拖动海面平移    G 返回",16,260,9,PAPER)
+
 func glow(x,y,col):
 	for k in [18,12,7]:
 		oval(x,y,k,k,Color(Color(col),0.13))
@@ -1190,7 +1246,7 @@ func dock_entry():
 		r(x,196,3,42,"7a4342")
 		lamp(x,204)
 	pier_sign(88,227,"潮灯港")
-	
+
 func rocky(x,y,n,deep):
 	var base=Color("483b69" if deep else "344b65").lightened((n%4)*0.038)
 	r(x,y,16,16,"1b1d3b")
@@ -1227,6 +1283,11 @@ func district(feet):
 				if j>0 and j<17 and grid[j-1][i]!="~":
 					r(x,y,16,4,"7be5d3")
 					r(x,y,16,2,"e6f6cd")
+				if id==3 and n%13==1:
+					var yy=y+7+roundi(sin(g.t*2+n))
+					r(x+5,yy,6,6,"f16b51")
+					r(x+5,yy+2,6,2,PAPER)
+					r(x+3,yy+7,10,1,"b4fcff")
 				if n%11==0:star(x+7,y+8+sin(g.t+n)*2,"a1f4eb")
 			elif c=="#":
 				if cave:rocky(x,y,n,id!=4)
@@ -1644,7 +1705,7 @@ func front_page():
 	label("星 灵 物 语",119,67,27,PAPER,true)
 	label("星 灵 物 语",119,64,27,INK,true)
 	box(50,79,137,24,INK)
-	label("风 铃 归 湾    /    1.1",118,95,10,GOLD,true)
+	label("风 铃 归 湾    /    1.2",118,95,10,GOLD,true)
 	for i in 4:star(45+i*53,117+sin(i+g.t)*6,GOLD)
 	box(244,39,216,204,INK)
 	var options=g.mode=="options"
@@ -1658,21 +1719,24 @@ func front_page():
 	label("T  保存并回到标题" if options and g.ui.origin=="map" else g.note if g.note else "鼠标选择  /  ↑ ↓  Enter",352,231,9,PAPER,true)
 
 func tracker():
+	var nav=g.guide
 	r(0,0,480,270,"132b41")
-	label("旅途手记",30,31,15,PAPER)
-	label("选择目标出发    /    右键返回",445-138,30,10,GOLD)
-	for i in 7:
-		var y=48+i*26
-		var a=g.guide.next(g,i)
-		var title=g.guide.names[i] if i<3 else g.db.d.trails[i-3].name
-		box(30,y,420,25,GOLD if i==g.choice else "c2dfd6" if a.is_empty() else PAPER)
-		label(("◆ " if i==g.guide.tracked else "   ")+title,39,y+16,10,INK)
-		label(g.guide.summary(g,i),191,y+16,10,INK)
-		var status="前往" if i<3 else "%d / 3"%g.guide.stages[i-3]
-		if a.is_empty():status="完成"
+	label("旅途手记",24,24,14,PAPER)
+	label("点击追踪并出发    /    右键返回",301,23,10,GOLD)
+	for i in 3+nav.stages.size():
+		var y=36+i*20
+		var a=nav.next(g,i)
+		box(24,y,432,20,GOLD if i==g.choice else "9ecbc0" if a.is_empty() else PAPER)
+		label(("◆ " if i==nav.tracked else "   ")+nav.title(g,i),32,y+14,10,INK)
+		label(nav.summary(g,i),175,y+14,9,INK)
+		var status="前往" if i<3 else "%d / 3"%nav.stages[i-3]
+		if a.is_empty():status="已领取"
 		elif a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:status="需%d徽章"%g.db.d.zones[a[0]].badges
-		label(status,414,y+16,9,INK,true)
-	label("点击左上目标继续寻路    ·    G 路网    ·    N 收起小地图",240,251,10,PAPER,true)
+		label(status,416,y+14,9,INK,true)
+	box(24,222,432,39,"255269")
+	var done=nav.next(g,g.choice).is_empty()
+	label(("已到账" if done else "终章奖励" if not g.choice else "委托奖励")+"    "+nav.loot(g,g.choice),37,239,11,GOLD)
+	label("已完成，奖励已存入背包" if done else "途中遇敌或对话后自动续走    ·    右键停止",37,253,9,PAPER)
 
 func radar():
 	var z=g.guide.node(g)
@@ -1684,14 +1748,20 @@ func radar():
 			var col="86bf98"
 			if z>=0 and g.realm.routes[z].has(p):col="ead5a4"
 			elif c=="~" or (z==0 and x in [19,20,21] and y!=9) or (z==1 and x>=12 and y<=8 and g.blocked(p)):col="4281b2"
+			elif c in ["X","D","C","A","B"] or (z==0 and p==g.port.ENTRY):col="86f8ff"
 			elif c in ["N","S","Q","L","K"] or (z>=0 and g.realm.resident(g,z,p)):col="ff8775"
 			elif g.blocked(p):col="365464"
 			elif g.grass(p):col="3f9362"
 			elif c in ["p","="]:col="ead5a4"
 			r(380+x*3,48+y*3,3,3,col)
+	var cursor=g.pos
+	for d in g.ui.route:
+		cursor+=d
+		r(381+cursor.x*3,49+cursor.y*3,2,2,"ffe791")
 	var a=g.guide.next(g,g.guide.tracked)
 	if g.ui.busy or (a.size() and a[0]==z):
 		var goal=g.ui.target if g.ui.busy else g.guide.point(g,z,a[1])
+		if sin(g.t*5)>0:r(378+goal.x*3,46+goal.y*3,7,7,PAPER)
 		r(379+goal.x*3,47+goal.y*3,5,5,GOLD)
 	r(379+g.pos.x*3,47+g.pos.y*3,5,5,INK)
 	r(380+g.pos.x*3,48+g.pos.y*3,3,3,PAPER)

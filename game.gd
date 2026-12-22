@@ -56,6 +56,7 @@ func _ready():
 	canvas.font.font_weight=650
 	add_child(sound)
 	realm.setup(self)
+	guide.setup(self)
 	Saves.resume_game(self)
 	ui.setup(self)
 func grass(p):return World.grass(self,p)
@@ -119,6 +120,7 @@ func menu(key):
 	ui.cancel()
 	ui.evolved=false
 	mode=key
+	guide.drag=false
 	note=""
 	choice=active if key=="team" else zone if key=="travel" else 0
 	slot=0
@@ -146,6 +148,17 @@ func select_member():
 	note=db.title(lead())+" 已设为首发"
 	save_game()
 func _input(e):
+	if mode=="atlas":
+		if e is InputEventMouseMotion and guide.drag:
+			guide.shift(e.position-guide.anchor)
+			guide.anchor=e.position
+			return
+		if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+			guide.drag=false
+			return
+	if mode=="tracking" and e is InputEventMouseMotion:
+		if Rect2(24,36,432,180).has_point(e.position):choice=int((e.position.y-36)/20)
+		return
 	if e is InputEventMouseMotion and mode=="battle":
 		for i in 8:
 			if Rect2(7+i%4*117,211+i/4*27,114,25).has_point(e.position):choice=i
@@ -154,16 +167,20 @@ func _input(e):
 	if e is InputEventMouseButton and e.pressed:k=ui.mouse(self,e)
 	elif e is InputEventKey and e.pressed and not e.echo:k=e.keycode
 	if not k:return
-	if mode=="map":guide.destination=[];guide.waiting=false
+	if mode=="map":guide.stop()
 	ui.cancel()
 	var ok=k in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_Z]
 	var x=int(k in [KEY_D,KEY_RIGHT])-int(k in [KEY_A,KEY_LEFT])
 	var y=int(k in [KEY_S,KEY_DOWN])-int(k in [KEY_W,KEY_UP])
 	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
+	if mode=="atlas":
+		if k in [KEY_EQUAL,KEY_PLUS,KEY_KP_ADD]:guide.scale_map(self,1);return
+		if k in [KEY_MINUS,KEY_KP_SUBTRACT]:guide.scale_map(self,-1);return
+		if x or y:guide.shift(-Vector2(x,y)*db.d.atlas[0].pan_step);return
 	if mode=="tracking":
 		if k in [KEY_V,KEY_ESCAPE]:mode="map"
 		elif ok:guide.track(self,choice)
-		else:choice=wrapi(choice+y,0,7)
+		else:choice=wrapi(choice+y,0,3+guide.stages.size())
 		return
 	if mode in ["title","options"]:ui.front(self,k,ok,y);return
 	if mode=="slots":sea.manage(self,k,ok,y);return
@@ -225,6 +242,7 @@ func _input(e):
 					steps=0
 					pos=Vector2i(10,9)
 					heal()
+					guide.stop()
 					leave("铃医师已救回队伍")
 			else:note="没有净露或无需净化"
 		elif ok and delay<=0:Combat.act(self)
@@ -300,10 +318,16 @@ func _process(dt):
 	if mode=="fish" and t>sea.until+sea.window/1000.0:leave("鱼儿溜走了。")
 	timer-=dt
 	delay-=dt
-	if mode!="map" and ui.busy:ui.cancel()
+	if mode=="map" and guide.receipt.size():
+		guide.left-=dt
+		if guide.left<=0:
+			guide.receipt.pop_front()
+			guide.left=db.d.atlas[0].receipt_ms/1000.0
+	if mode!="map" and ui.busy:
+		if mode in ["battle","dialog"]:guide.suspend(self)
+		else:ui.cancel()
 	if mode=="map" and guide.waiting:
-		guide.waiting=false
-		if guide.destination.size():guide.segment(self)
+		guide.resume(self)
 	if mode=="map" and delay<=0:
 		moving=false
 		if ui.busy:

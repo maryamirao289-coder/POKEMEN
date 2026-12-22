@@ -62,7 +62,11 @@ static func read(g,file):
 		if not info.get(k,0) is int:return null
 	if not info.get("harbor",0) is int or info.get("harbor",0)<0 or info.get("harbor",0)>511:return null
 	if not info.get("quiet",false) is bool:return null
-	if not ints(info.get("trails",[0,0,0,0]),g.db.d.trails.size(),3) or not info.get("track",0) is int or info.get("track",0) not in range(7):return null
+	var trail=info.get("trails",[])
+	if not trail is Array or trail.size()>g.db.d.trails.size():return null
+	while trail.size()<g.db.d.trails.size():trail.append(0)
+	info.trails=trail
+	if not ints(trail,g.db.d.trails.size(),3) or not info.get("track",0) is int or info.get("track",0) not in range(3+g.db.d.trails.size()):return null
 	if not info.get("sea",0) is int or info.get("sea",0)<0 or info.get("sea",0)>127:return null
 	if not info.get("survey",0) is int or info.get("survey",0)<0 or info.get("survey",0)>1023:return null
 	if info.get("room",0) not in [0,1,2,3,4,5,6,7,8,9,10,11,12,13] or (info.get("room",0) and a.zone!=0):return null
@@ -111,10 +115,11 @@ static func resume_game(g):
 	restore(g,a)
 static func restore(g,a):
 	if a!=null:
-		g.guide.stages=a.get("realm",{}).get("trails",[0,0,0,0])
+		g.guide.setup(g)
+		g.guide.stages=a.get("realm",{}).get("trails",g.guide.stages)
 		g.guide.tracked=a.get("realm",{}).get("track",0)
-		g.guide.destination=[]
-		g.guide.waiting=false
+		g.guide.stop()
+		g.guide.receipt=[]
 		g.sea.flags=a.get("realm",{}).get("sea",0)
 		for key in ["room","day","minutes","delivered","defeated","muted"]:
 			if a.get("realm",{}).has(key):g.realm.set(key,a.realm[key])

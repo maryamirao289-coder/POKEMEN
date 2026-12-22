@@ -1,6 +1,74 @@
 extends RefCounted
 var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/waypoints.json"))
-var stages=[0,0,0,0]
+var stages=[]
+var arrived=false
+var paused=[]
+var receipt=[]
+var left=0.0
+var follow_id=-1
+var zoom=100
+var pan=Vector2.ZERO
+var drag=false
+var anchor=Vector2.ZERO
+func setup(g):
+	stages.resize(g.db.d.trails.size())
+	stages.fill(0)
+func stop():
+	arrived=false
+	destination=[]
+	paused=[]
+	waiting=false
+	follow_id=-1
+func suspend(g):
+	var u=g.ui
+	if destination.is_empty():paused=[node(g),u.target,u.interact,u.exit_dir,u.local]
+	waiting=true
+	u.cancel()
+func resume(g):
+	waiting=false
+	if paused.size():
+		var a=paused
+		paused=[]
+		if a[0]!=node(g):return
+		g.ui.target=a[1]
+		g.ui.interact=a[2]
+		g.ui.exit_dir=a[3]
+		g.ui.local=a[4]
+		g.ui.find_path(g,a[1])
+	elif destination.size():
+		if follow_id>=0 and arrived:
+			var a=next(g,follow_id)
+			if a.is_empty() or a==destination:stop();return
+			start(g,a,follow_id)
+		else:segment(g)
+func prize(g,i):
+	if i==1:return g.db.d.atlas[0]
+	if i>=3:return g.db.d.trails[i-3]
+	var a=g.db.d.voyage[0 if i==0 else 1]
+	return {"coins":a.coin,"item":a.item,"amount":a.amount}
+func payout(g,i):
+	var a=prize(g,i)
+	g.coins+=a.coins
+	g.bag[a.item]+=a.amount
+	receipt.append(i)
+	left=g.db.d.atlas[0].receipt_ms/1000.0
+func title(g,i):return names[i] if i<3 else g.db.d.trails[i-3].name
+func loot(g,i):
+	var a=prize(g,i)
+	return "%d 金币   %s ×%d"%[a.coins,g.db.d.items[a.item].name,a.amount]
+func cell(g,id):
+	var center=Vector2(g.realm.coords[id])*Vector2(88,52)+Vector2(64,67)
+	var size=Vector2(78,40)*zoom/100.0
+	return Rect2(Vector2(240,119)+(center-Vector2(240,119))*zoom/100.0+pan-size*0.5,size)
+func shift(delta):
+	var limit=Vector2(215,72)*(zoom-100)/100.0
+	pan=(pan+delta).clamp(-limit,limit)
+func scale_map(g,d,p=Vector2(240,119)):
+	var cfg=g.db.d.atlas[0]
+	var old=zoom
+	zoom=clampi(zoom+d*cfg.zoom_step,100,cfg.zoom_max)
+	shift((p-Vector2(240,119)-pan)*(1.0-float(zoom)/old))
+
 var tracked=0
 var mini=true
 var destination=[]
@@ -49,24 +117,26 @@ func summary(g,i):
 	return "已完成" if not a.size() else place(g,a[0])+" · "+a[2]
 func record(g):
 	for job in g.db.d.trails:
+		if follow_id>=3 and follow_id!=job.id+3:continue
 		var stage=stages[job.id]
 		if stage>=3 or [job.first,job.second,job.third][stage]!=g.zone:continue
 		stages[job.id]+=1
 		g.story.lines.append(job.name+" · "+[job.intro,job.text,job.ending][stage])
 		if stage==2:
-			g.coins+=job.coins
-			g.bag[job.item]+=job.amount
+			payout(g,job.id+3)
 			g.story.lines.append("委托完成，获得 %d 金币、%s ×%d。"%[job.coins,g.db.d.items[job.item].name,job.amount])
 			if tracked==job.id+3:tracked=0
 		g.save_game()
 func track(g,i):
+	if next(g,i).is_empty():g.choice=i;return
 	tracked=i
 	g.mode="map"
 	g.save_game()
 	var a=next(g,i)
-	if a.is_empty():g.msg("这段旅程已经完成。");return
-	start(g,a)
-func start(g,a):
+	start(g,a,i)
+func start(g,a,task=-1):
+	stop()
+	follow_id=task
 	g.ui.cancel()
 	g.mode="map"
 	g.moving=false
@@ -122,4 +192,7 @@ func finish(g,old):
 	if node(g)!=old:
 		if g.mode=="map":segment(g)
 		elif g.mode=="dialog":waiting=true
-	else:destination=[]
+	elif follow_id>=0 and g.mode in ["dialog","battle","tune"]:
+		arrived=true
+		waiting=true
+	else:stop()

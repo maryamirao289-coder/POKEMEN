@@ -1,14 +1,14 @@
 # 星灵物语 · 风铃湾
 
-原创 2D 像素精灵 RPG。当前版本 **V1.1 风铃归湾**。主线覆盖 14 个地区，港口支线包含两层洞穴、两个室内场景和三个隐藏地点。113 个物种可学习 132 种招式，回声洞里有三种独有伙伴。
+原创 2D 像素精灵 RPG。当前版本 **V1.2 风铃归湾**。主线覆盖 14 个地区，港口支线包含两层洞穴、两个室内场景和三个隐藏地点。113 个物种可学习 132 种招式，回声洞里有三种独有伙伴。
 
-![跨区步行](docs/screenshots/guide11.png)
+![跨区步行](docs/screenshots/prize12.png)
 
-**V 旅途手记**　[查看任务界面](docs/screenshots/journal11.png)。点击一行，或用上下键选择后确认，即可追踪主线、雾灯、漂流邮袋和四条新委托。遇敌、解谜或对话后，点击左上角目标继续下一段。任务进度与选择随存档保留。
+**V 旅途手记**　[查看任务界面](docs/screenshots/journal12.png)。点击一行，或用上下键选择后确认，即可追踪主线、雾灯、漂流邮袋和六条地区委托。战斗结算或对话结束后自动续走，任务推进后自动前往下一站。战败回村、手动移动或右键会停止导航。悬停任务预览奖励，完成后自动到账。任务进度与选择随存档保留。
 
-**G 路网**　点击已开放地区步行，右键停止。M 仍可快速旅行。小地图上白点是自己，黄色是本区目标或下一处出口，点击可移动，N 切换显示。步行会优先绕开草丛，仍有机会遇敌。
+**G [群岛航图](docs/screenshots/atlas12.png)**　滚轮或加减键缩放，拖动海面或用方向键平移。底部可导航至港口、海峡和两座岛。点击已开放地区步行，右键停止。M 仍可快速旅行。小地图上白点是自己，黄色是本区目标或下一处出口，点击可移动，N 切换显示。步行会优先绕开草丛，仍有机会遇敌。
 
-导航成本、集合点及队伍门槛在 `design/guidance.csv`，支线顺序、台词及奖励在 `design/trails.csv`。调整后重建数据库。场景连接与地标坐标由 `data/waypoints.json` 直接加载。
+缩放、平移、奖励提示时长与雾灯奖励在 `design/atlas.csv`，双岛与邮袋奖励在 `design/voyage.csv`。导航成本、集合点及队伍门槛在 `design/guidance.csv`，支线顺序、台词及奖励在 `design/trails.csv`。调整后重建数据库。场景连接与地标坐标由 `data/waypoints.json` 直接加载。
 
 [鼠标寻路、背包与稀有度](docs/旅行指南.md) · [地区分布](docs/screenshots/travel10.png)
 
@@ -20,7 +20,7 @@
 
 使用支持 SHA-256 仓库的 Git 克隆本项目，在 Godot 4.7.1 中导入根目录的 `project.godot`，等资源导入完成后按 F5 运行。游戏所需像素图、音乐和数据库都已纳入版本管理。
 
-在 Windows 上导出时，安装与编辑器匹配的导出模板，选择已有的 Windows 预设。默认导出到 `Play/Windbell-v11.exe`。本地构建不随源码提交。
+在 Windows 上导出时，安装与编辑器匹配的导出模板，选择已有的 Windows 预设。默认导出到 `Play/Windbell-v12.exe`。本地构建不随源码提交。
 
 点击地面寻路，点击居民自动接近并交谈，右键停止。H 背包，Q 队伍，I 图鉴，B 商店。方向键或 WASD 移动，E 互动，空格确认，Esc 返回，L 查看手记，G 查看路网，M 快速旅行。前往风铃湾红顶杂货铺南边的栈道，按 E 开始港口支线。
 
@@ -60,7 +60,7 @@ godot --headless --path . --script tests/interface.gd
 godot --headless --path . --script tests/guide.gd
 ```
 
-`tests/simulate.gd` 会重写平衡报告，单独运行。运行 `node tools/refresh-guides.cjs` 同步两本离线图鉴。旧版本手册仅供参考。运行存档位于 Godot 的 `user://`，V1.1 沿用 V0.9 的 `windbell9.json`，启动时兼容 V0.8 及更早版本的进度。
+`tests/simulate.gd` 会重写平衡报告，单独运行。运行 `node tools/refresh-guides.cjs` 同步两本离线图鉴。旧版本手册仅供参考。运行存档位于 Godot 的 `user://`，V1.2 沿用 V0.9 的 `windbell9.json`，启动时兼容 V0.8 及更早版本的进度。
 
 ## 版本管理
 

@@ -1,5 +1,6 @@
 extends SceneTree
 const SCHEMA={
+  "atlas":"id,zoom_step,zoom_max,pan_step,receipt_ms,coins,item,amount",
   "trails":"id,name,first,second,third,coins,item,amount,intro,text,ending",
   "guidance":"id,grass_cost,road_cost,party,hub_x,hub_y,field_x,field_y",
   "exploration":"id,rain,fog,step_ms,coins,fade_ms",
@@ -119,7 +120,9 @@ func build():
 		if not z.rate or z.rate>100 or z.badges>2:return z.name
 	for a in db.items:
 		if a.sell>=a.price or a.value<=0:return a.name
-	if db.guidance.size()!=1 or db.trails.size()!=4:return "导航表"
+	if db.guidance.size()!=1 or db.trails.is_empty() or db.atlas.size()!=1:return "导航表"
+	var chart=db.atlas[0]
+	if not chart.zoom_step or chart.zoom_max<=100 or not chart.pan_step or not chart.receipt_ms or chart.item>=db.items.size() or not chart.amount:return "世界地图"
 	var guide=db.guidance[0]
 	if guide.road_cost<1 or guide.grass_cost<guide.road_cost or guide.party<1 or guide.party>r.max_party or maxi(guide.hub_x,guide.field_x)>=30 or maxi(guide.hub_y,guide.field_y)>=17:return "导航参数"
 	for job in db.trails:
