@@ -10,6 +10,7 @@ var sprite_cache={}
 var story=preload("res://systems/story.gd").new()
 var port=preload("res://systems/harbor.gd").new()
 var realm=preload("res://systems/realm.gd").new()
+var guide=preload("res://systems/guide.gd").new()
 var ui=preload("res://systems/interface.gd").new()
 var sea=preload("res://systems/ocean.gd").new()
 var path="user://windbell9.json"
@@ -153,11 +154,17 @@ func _input(e):
 	if e is InputEventMouseButton and e.pressed:k=ui.mouse(self,e)
 	elif e is InputEventKey and e.pressed and not e.echo:k=e.keycode
 	if not k:return
+	if mode=="map":guide.destination=[];guide.waiting=false
 	ui.cancel()
 	var ok=k in [KEY_ENTER,KEY_SPACE,KEY_E,KEY_Z]
 	var x=int(k in [KEY_D,KEY_RIGHT])-int(k in [KEY_A,KEY_LEFT])
 	var y=int(k in [KEY_S,KEY_DOWN])-int(k in [KEY_W,KEY_UP])
 	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
+	if mode=="tracking":
+		if k in [KEY_V,KEY_ESCAPE]:mode="map"
+		elif ok:guide.track(self,choice)
+		else:choice=wrapi(choice+y,0,7)
+		return
 	if mode in ["title","options"]:ui.front(self,k,ok,y);return
 	if mode=="slots":sea.manage(self,k,ok,y);return
 	if mode in ["cast","fish"]:sea.fish(self,k,ok);return
@@ -181,7 +188,9 @@ func _input(e):
 		story.input(self,k,ok,x)
 		return
 	if mode=="map":
-		if k==KEY_ESCAPE:ui.settings(self)
+		if k==KEY_V:menu("tracking");choice=guide.tracked
+		elif k==KEY_N:guide.mini=not guide.mini
+		elif k==KEY_ESCAPE:ui.settings(self)
 		elif k==KEY_T:realm.rest(self)
 		elif k==KEY_L:story.journal(self)
 		elif k==KEY_R:
@@ -292,6 +301,9 @@ func _process(dt):
 	timer-=dt
 	delay-=dt
 	if mode!="map" and ui.busy:ui.cancel()
+	if mode=="map" and guide.waiting:
+		guide.waiting=false
+		if guide.destination.size():guide.segment(self)
 	if mode=="map" and delay<=0:
 		moving=false
 		if ui.busy:

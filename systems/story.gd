@@ -19,7 +19,7 @@ func tile(zone,p):
 	return fields[zone-2].grid[p.y][p.x]
 func goal(g):
 	if finished:return "双岛点灯后回潮灯港" if not g.sea.flags&16 else "双岛归航  ·  探索其余遗迹"
-	if not g.badges:return "集齐三位伙伴，挑战村东暮星鸮" if g.units.size()<3 else "村庄东桥  ·  挑战暮星鸮"
+	if not g.badges:return "集齐三位伙伴，挑战村东暮星鸮" if g.units.size()<g.db.d.guidance[0].party else "村庄东桥  ·  挑战暮星鸮"
 	if 2 not in bells:return "竹溪林  ·  奏响竹笛"
 	if 7 not in bells:return "风车岭  ·  重启风车"
 	if g.badges<2:return "月影湖  ·  挑战码头月辉鸮"
@@ -37,7 +37,7 @@ func talk(g,title,texts,fight=false):
 	page=0
 	start_fight=fight
 func intro(g):
-	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","南边的草丛里有幼崽的脚印。点击地面行走，点击居民交谈。","每走一步草丛都有机会遇敌。体力降到一半后用星纹铃收服。按 M 查分布，L 查线索。"])
+	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","南边的草丛里有幼崽的脚印。点击地面行走，点击居民交谈。","每走一步草丛都有机会遇敌。体力降到一半后用星纹铃收服。按 M 查分布，V 追踪目标。"])
 func journal(g):
 	talk(g,"旅途手记   /   "+goal(g),[g.sea.journal(g),"潮灯港  ·  从风铃湾红顶屋向南，在栈道牌前按 E。"+g.port.goal(),g.port.summary(g,0)+"。"+g.port.JOBS[0][2],g.port.summary(g,1)+"。"+g.port.JOBS[1][2],g.port.summary(g,2)+"。"+g.port.JOBS[2][2],"已唤醒 %d / 12 处遗迹，找到 %d / 12 个补给箱。按 M 旅行，靠近标记按 E。红十字营地可治疗。"%[bells.size(),chests.size()],"问号是当地向导，感叹号是遗迹。记下向导的三个音，再去遗迹按顺序敲响。","唤醒遗迹后，本区每场战斗全队初始能量 +1。按 R 切换避敌，J 领取委托。","G 路网，T 休整，P 音乐。雨天草丛更活跃，雾天更安静。M 查看实时概率，每一步独立判定。"])
 func melody(zone):
@@ -65,6 +65,7 @@ func interact(g):
 			g.leave("营地休整完毕，全队体力已恢复。")
 		"N":
 			talk(g,PEOPLE[z-2],[a.lore,"记住 "+a.land+" 的旋律。  "+melody(z)+"   ·   找到带感叹号的遗迹。"])
+			g.guide.record(g)
 		"B":
 			if z in chests:g.msg("箱子空了。")
 			else:
@@ -120,7 +121,7 @@ func input(g,k,ok,x):
 		g.save_game()
 		if g.zone==13:finale(g)
 		else:
-			var echo={2:"竹管里落出一截铃绳。绳结上压着一片风车岭的麦穗。",7:"叶片又转起来了。湖上的月辉鸮听见声响，向码头飞去。",11:"日晷投下三道光，水面浮出通往星台的路。"}
+			var echo={2:"竹笛响过三遍，溪边的小爪印不再绕圈。竹管里落出一截铃绳。绳结上压着一片风车岭的麦穗。",7:"叶片又转起来了。一只麦秆小船顺水漂向湖心，船里藏着守塔人妹妹的信。湖上的月辉鸮听见声响，向码头飞去。",11:"日晷投下三道光。信上最后一行字显了出来：星龙没有拦住归路，它在替幼崽挡风。"}
 			talk(g,"遗迹共鸣   /   "+fields[g.zone-2].land,[echo.get(g.zone,"远处的星灵跟着唱了起来，回声传向灯塔。"),"获得 65 金币、回春果 ×2。    "+goal(g)])
 func victory(g):
 	if g.zone==13:
@@ -128,7 +129,7 @@ func victory(g):
 		after=["星龙收起双翼。三只小小的身影跟着铃声，从雾里一前一后钻出来。","灯塔重新照亮了湾口。铃医师把旧铃绳系在你的背包上。","铃绳上还系着半张海图。领航员说，海峡的两座灯已经很久没有一同亮过了。","终章 · 到潮灯港登船，点亮两岛北灯，再回码头与领航员会合。"]
 	elif g.badges<=g.zone:
 		g.badges=g.zone+1
-		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。按 M 前往竹溪林，先向带问号的竹匠打听曲调。"] if g.zone==0 else ["月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。全部调查区现已开放。"]
+		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。点击左上目标前往竹溪林，先向带问号的竹匠打听曲调。"] if g.zone==0 else ["月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。全部调查区现已开放。"]
 func follow(g):
 	if after.size():
 		talk(g,"旅途见闻",after)

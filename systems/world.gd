@@ -89,6 +89,6 @@ static func interact(g):
 	elif g.pos.distance_to(Vector2i(25,7 if g.lakeside() else 9))<2.2:
 		if g.zone>=2:g.menu("quests")
 		elif g.zone==1 and not g.badges:g.msg("先通过风铃湾考验。")
-		elif g.units.size()<3:g.msg("带上至少三位伙伴再来挑战。")
+		elif g.units.size()<g.db.d.guidance[0].party:g.msg("带上至少三位伙伴再来挑战。")
 		else:g.encounter(99 if g.zone else 90,7 if g.zone else 3,true)
 	else:g.msg("村中红顶屋买卖，蓝顶屋接委托。按 L 查看旅途手记。")

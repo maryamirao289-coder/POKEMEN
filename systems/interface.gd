@@ -81,6 +81,7 @@ func front(g,k,ok,y):
 		2:g.sea.slots(g)
 		3:settings(g)
 func reset(g):
+	g.guide=preload("res://systems/guide.gd").new()
 	g.units=[]
 	g.active=0
 	g.badges=0
@@ -111,7 +112,7 @@ func cancel():
 	local=-1
 	route=[]
 	exit_dir=Vector2i.ZERO
-func plan(g,screen):
+func plan(g,screen,precise=false):
 	cancel()
 	g.timer=0
 	var room=g.realm.room
@@ -119,7 +120,7 @@ func plan(g,screen):
 	var bounds=Rect2i(0,0,30,17)
 	interact=false
 	var sign_hit=false
-	for sign in signs:
+	for sign in ([] if precise else signs):
 		if sign[0].has_point(screen):
 			p=sign[1]
 			sign_hit=true
@@ -159,7 +160,7 @@ func plan(g,screen):
 			if not g.zone:interact=p in [Vector2i(6,7),Vector2i(14,7),Vector2i(12,8),Vector2i(25,9),g.port.ENTRY]
 			if g.zone==1:interact=p in [Vector2i(6,11),Vector2i(25,7)]
 			if g.zone>=2:
-				for dy in [0,1,2]:
+				for dy in ([0] if precise else [0,1,2]):
 					if g.story.tile(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L"]:
 						p.y+=dy
 						interact=true
@@ -171,11 +172,19 @@ func plan(g,screen):
 					interact=true
 	if not bounds.has_point(p):cancel();return
 	target=p
+	find_path(g,p)
+func find_path(g,p):
+	var bounds=Rect2i(0,0,30,17)
 	var adjacent=interact and g.blocked(p)
 	var queue=[g.pos]
 	var prev={g.pos:g.pos}
+	var cost={g.pos:0}
+	var cfg=g.db.d.guidance[0]
 	while queue.size():
-		var v=queue.pop_front()
+		var k=0
+		for i in range(1,queue.size()):
+			if cost[queue[i]]<cost[queue[k]]:k=i
+		var v=queue.pop_at(k)
 		if v==p or (adjacent and v.distance_to(p)==1):
 			while v!=g.pos:
 				route.push_front(v-prev[v])
@@ -184,30 +193,38 @@ func plan(g,screen):
 			return
 		for d in g.realm.DIRS:
 			var q=v+d
-			if bounds.has_point(q) and not prev.has(q) and not g.blocked(q):
+			if not bounds.has_point(q) or g.blocked(q):continue
+			var score=cost[v]+(cfg.grass_cost if not g.story.quiet and g.grass(q) else cfg.road_cost)
+			if not cost.has(q) or score<cost[q]:
+				cost[q]=score
 				prev[q]=v
-				queue.append(q)
+				if q not in queue:queue.append(q)
 	cancel()
 	g.msg("无法到达，试试附近的入口。")
 func advance(g):
 	if route.size():
 		var before=g.pos
 		g.World.walk(g,route.pop_front())
-		if before==g.pos or g.mode!="map":cancel()
+		if g.mode!="map":cancel()
+		elif before==g.pos:
+			route=[]
+			find_path(g,target)
 		return
+	var old=g.guide.node(g)
 	if exit_dir!=Vector2i.ZERO:g.World.walk(g,exit_dir)
 	elif interact:
 		targeted=true
 		if target!=g.pos:g.face=target-g.pos
 		g.World.interact(g)
 	cancel()
+	g.guide.finish(g,old)
 func mouse(g,e):
 	var p=e.position
 	if e.button_index==MOUSE_BUTTON_RIGHT:
-		if busy:cancel();return 0
+		if busy:cancel();g.guide.destination=[];return 0
 		return KEY_ESCAPE
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-		if g.mode in ["team","bag","shop","skills","dex","quests","travel"]:return KEY_UP if e.button_index==MOUSE_BUTTON_WHEEL_UP else KEY_DOWN
+		if g.mode in ["tracking","team","bag","shop","skills","dex","quests","travel"]:return KEY_UP if e.button_index==MOUSE_BUTTON_WHEEL_UP else KEY_DOWN
 		return 0
 	if e.button_index!=MOUSE_BUTTON_LEFT:return 0
 	if g.mode=="options" and Rect2(256,216,192,26).has_point(p):return KEY_T
@@ -223,7 +240,19 @@ func mouse(g,e):
 		for i in 3:
 			if Rect2(42+i*136,70,124,150).has_point(p):g.choice=i;return KEY_ENTER
 		return 0
+	if g.mode=="tracking":
+		for i in 7:
+			if Rect2(30,48+i*26,420,25).has_point(p):g.guide.track(g,i);return 0
+		return KEY_ESCAPE
 	if g.mode=="map":
+		g.guide.destination=[]
+		if Rect2(5,29,165,21).has_point(p):g.guide.track(g,g.guide.tracked);return 0
+		if Rect2(170,29,40,21).has_point(p):return KEY_V
+		if Rect2(354,29,121,16).has_point(p):return KEY_G
+		if g.guide.mini and Rect2(380,48,90,51).has_point(p):
+			var tile=Vector2i((p-Vector2(380,48))/3)
+			plan(g,camera+Vector2(tile*16)+Vector2(8,10),true)
+			return 0
 		if p.y>=244:return BUTTONS[clampi(int(p.x/60),0,7)]
 		if p.y<28:return KEY_F6
 		plan(g,p)
@@ -232,7 +261,13 @@ func mouse(g,e):
 		for i in 3:
 			if Rect2(99+i*96,95,89,49).has_point(p):g.choice=i;return KEY_ENTER
 		return 0
-	if g.mode=="atlas":return KEY_ESCAPE
+	if g.mode=="atlas":
+		for id in g.realm.coords.size():
+			if Rect2(Vector2(g.realm.coords[id])*Vector2(88,52)+Vector2(25,47),Vector2(78,40)).has_point(p):
+				var cfg=g.db.d.guidance[0]
+				g.guide.start(g,[id,[cfg.field_x,cfg.field_y] if id>=2 else [cfg.hub_x,cfg.hub_y]])
+				return 0
+		return KEY_ESCAPE
 	if g.mode in ["team","bag","shop","skills","dex","quests","travel"]:
 		if p.y>=230:return KEY_ESCAPE
 		if p.x<180:

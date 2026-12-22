@@ -1,5 +1,7 @@
 extends SceneTree
 const SCHEMA={
+  "trails":"id,name,first,second,third,coins,item,amount,intro,text,ending",
+  "guidance":"id,grass_cost,road_cost,party,hub_x,hub_y,field_x,field_y",
   "exploration":"id,rain,fog,step_ms,coins,fade_ms",
   "rarity":"id,name,weight",
   "spirits": "id,name,evolved,primary,secondary,shape,role,hp,atk,defense,magic,resist,speed,growth,evolve",
@@ -117,6 +119,13 @@ func build():
 		if not z.rate or z.rate>100 or z.badges>2:return z.name
 	for a in db.items:
 		if a.sell>=a.price or a.value<=0:return a.name
+	if db.guidance.size()!=1 or db.trails.size()!=4:return "导航表"
+	var guide=db.guidance[0]
+	if guide.road_cost<1 or guide.grass_cost<guide.road_cost or guide.party<1 or guide.party>r.max_party or maxi(guide.hub_x,guide.field_x)>=30 or maxi(guide.hub_y,guide.field_y)>=17:return "导航参数"
+	for job in db.trails:
+		if job.item>=db.items.size() or not job.amount:return job.name
+		for z in [job.first,job.second,job.third]:
+			if z<2 or z>=db.zones.size():return job.name+" 地区"
 	for a in db.quests:
 		if a.item>=db.items.size() or a.condition not in ["徽章","进化","物种"]:return a.npc
 	for a in db.growth:

@@ -391,7 +391,7 @@ func lake():
 
 func hud():
 	box(354,29,121,16,INK)
-	label("第%d天  %s  %s"%[g.realm.day,g.realm.clock_text(),g.realm.weather(g.zone) if g.realm.room in [0,3,6,7,11,12,13] else "地下" if g.realm.room in [4,5,8] else "室内"],414,40,8,PAPER,true)
+	label("G 路网  %d日 %s %s"%[g.realm.day,g.realm.clock_text(),g.realm.weather(g.zone) if g.realm.room in [0,3,6,7,11,12,13] else "地下" if g.realm.room in [4,5,8] else "室内"],414,40,8,PAPER,true)
 	if g.story.quiet:
 		box(224,5,44,23,GOLD)
 		label("避敌",246,20,9,INK,true)
@@ -401,9 +401,11 @@ func hud():
 	box(272,5,203,23)
 	label("伙伴 %d    徽章 %d/2    金币 %d"%[g.units.size(),g.badges,g.coins],374,20,9,INK,true)
 	box(6,244,468,22,INK)
-	if g.timer<=0:
-		box(6,29,172,16,INK)
-		label("L  "+("双岛航程  ·  南侧返航" if g.realm.room>=11 else g.port.goal() if g.realm.room>=3 else g.story.goal(g)),12,40,8,PAPER)
+	box(5,29,165,20,INK)
+	label("◆ "+g.guide.summary(g,g.guide.tracked),12,42,9,GOLD)
+	box(170,29,40,20,GOLD)
+	label("V 任务",190,42,9,INK,true)
+	if g.guide.mini:radar()
 	var prompt=g.port.hint(g) if g.realm.room>=3 else "E  前往潮灯港" if g.zone==0 and not g.realm.room and g.pos.distance_to(g.port.ENTRY)<=1 else ""
 	if prompt=="" and g.realm.room in [4,5]:prompt="R 切换避敌   ·   "+("上层  晶砂鼹 / 铜铃蝠  Lv.2–3" if g.realm.room==4 else "深层  铜铃蝠 / 石鳃螈  Lv.3–5")
 	if g.ui.busy:
@@ -597,6 +599,7 @@ func battle():
 			var tip=g.db.description(m)+"   属性 ×%.2f"%g.db.factor(m.element,v) if i<4 else tips[i-4]
 			label("第 %d 回合    "%g.turn+tip,240,205,9,GOLD,true)
 func _draw():
+	if g.mode=="tracking":tracker();return
 	if g.mode in ["title","options"]:front_page();return
 	if g.mode=="slots":slots_ui();return
 	if g.mode in ["cast","fish"]:landscape();fishing_ui();return
@@ -908,6 +911,16 @@ func field():
 					r(x,y,16,16,road)
 					r(x+seed_value%11,y+seed_value%13,4,2,road.darkened(0.12))
 					if code!="p":objects.append([code,x+8,y+12])
+			if code=="#" and seed_value%3==1:
+				var tint=g.guide.data.colors[z]
+				if z in [2,7,9,12]:
+					r(x+4,y+6,5,2,tint)
+					r(x+6,y+5,2,4,tint)
+					r(x+6,y+6,1,1,PAPER)
+				else:
+					r(x+4,y+7,2,4,tint)
+					r(x+6,y+5,2,3,tint)
+					r(x+8,y+5,3,1,PAPER)
 	roads(z)
 	for item in objects:
 		var x=item[1]
@@ -1137,7 +1150,7 @@ func atlas():
 		label(("◆ " if id==g.zone else "")+z.name,p.x+39,p.y+17,11,PAPER if lock else INK,true)
 		label("需 %d 徽章"%z.badges if lock else w.weather(id)+("  ·  胜" if id in w.defeated else "  ·  战" if id in w.trainers else "  ·  湖心"),p.x+39,p.y+31,8,PAPER if lock else INK,true)
 	label(["白天去红顶屋西边找阿棠","送齿轮给风车岭的磨坊主","把回信带给阿棠","风车岭的来信  ·  已完成"][w.delivered],25,220,10,GOLD)
-	label("G 返回     M 快速旅行     T 休整至早晚     P 音乐"+("关" if w.muted else "开")+"     R 避敌",25,248,10,PAPER)
+	label("点击地区步行    G 返回    M 快旅    T 休整    P 音乐"+("关" if w.muted else "开")+"     R 避敌",25,248,10,PAPER)
 func glow(x,y,col):
 	for k in [18,12,7]:
 		oval(x,y,k,k,Color(Color(col),0.13))
@@ -1631,7 +1644,7 @@ func front_page():
 	label("星 灵 物 语",119,67,27,PAPER,true)
 	label("星 灵 物 语",119,64,27,INK,true)
 	box(50,79,137,24,INK)
-	label("风 铃 归 湾    /    1.0",118,95,10,GOLD,true)
+	label("风 铃 归 湾    /    1.1",118,95,10,GOLD,true)
 	for i in 4:star(45+i*53,117+sin(i+g.t)*6,GOLD)
 	box(244,39,216,204,INK)
 	var options=g.mode=="options"
@@ -1643,3 +1656,42 @@ func front_page():
 		if i==g.choice:label("▶",269,96+i*35,10)
 		label(names[i],352,96+i*35,12,"7e938e" if i==0 and not options and g.units.is_empty() else INK,true)
 	label("T  保存并回到标题" if options and g.ui.origin=="map" else g.note if g.note else "鼠标选择  /  ↑ ↓  Enter",352,231,9,PAPER,true)
+
+func tracker():
+	r(0,0,480,270,"132b41")
+	label("旅途手记",30,31,15,PAPER)
+	label("选择目标出发    /    右键返回",445-138,30,10,GOLD)
+	for i in 7:
+		var y=48+i*26
+		var a=g.guide.next(g,i)
+		var title=g.guide.names[i] if i<3 else g.db.d.trails[i-3].name
+		box(30,y,420,25,GOLD if i==g.choice else "c2dfd6" if a.is_empty() else PAPER)
+		label(("◆ " if i==g.guide.tracked else "   ")+title,39,y+16,10,INK)
+		label(g.guide.summary(g,i),191,y+16,10,INK)
+		var status="前往" if i<3 else "%d / 3"%g.guide.stages[i-3]
+		if a.is_empty():status="完成"
+		elif a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:status="需%d徽章"%g.db.d.zones[a[0]].badges
+		label(status,414,y+16,9,INK,true)
+	label("点击左上目标继续寻路    ·    G 路网    ·    N 收起小地图",240,251,10,PAPER,true)
+
+func radar():
+	var z=g.guide.node(g)
+	r(378,46,94,55,INK)
+	for y in 17:
+		for x in 30:
+			var p=Vector2i(x,y)
+			var c=g.port.tile(-z,p) if z<=-3 else g.story.tile(z,p) if z>=2 else ""
+			var col="86bf98"
+			if z>=0 and g.realm.routes[z].has(p):col="ead5a4"
+			elif c=="~" or (z==0 and x in [19,20,21] and y!=9) or (z==1 and x>=12 and y<=8 and g.blocked(p)):col="4281b2"
+			elif c in ["N","S","Q","L","K"] or (z>=0 and g.realm.resident(g,z,p)):col="ff8775"
+			elif g.blocked(p):col="365464"
+			elif g.grass(p):col="3f9362"
+			elif c in ["p","="]:col="ead5a4"
+			r(380+x*3,48+y*3,3,3,col)
+	var a=g.guide.next(g,g.guide.tracked)
+	if g.ui.busy or (a.size() and a[0]==z):
+		var goal=g.ui.target if g.ui.busy else g.guide.point(g,z,a[1])
+		r(379+goal.x*3,47+goal.y*3,5,5,GOLD)
+	r(379+g.pos.x*3,47+g.pos.y*3,5,5,INK)
+	r(380+g.pos.x*3,48+g.pos.y*3,3,3,PAPER)

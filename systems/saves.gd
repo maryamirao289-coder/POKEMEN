@@ -2,7 +2,7 @@ extends RefCounted
 static func save_game(g):
 	if not g.units.size():return
 	var data={"bells":g.story.bells,"chests":g.story.chests,"finished":g.story.finished,"version":4,"units":g.units,"coins":g.coins,"bag":g.bag,"active":g.active,"next_uid":g.next_uid,"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y]}
-	data.realm={"sea":g.sea.flags,"harbor":g.port.flags,"survey":g.port.survey,"quiet":g.story.quiet}
+	data.realm={"trails":g.guide.stages,"track":g.guide.tracked,"sea":g.sea.flags,"harbor":g.port.flags,"survey":g.port.survey,"quiet":g.story.quiet}
 	for k in ["room","day","minutes","delivered","defeated","muted"]:data.realm[k]=g.realm.get(k)
 	g.save_error=true
 	var file=ProjectSettings.globalize_path(g.path)
@@ -62,6 +62,7 @@ static func read(g,file):
 		if not info.get(k,0) is int:return null
 	if not info.get("harbor",0) is int or info.get("harbor",0)<0 or info.get("harbor",0)>511:return null
 	if not info.get("quiet",false) is bool:return null
+	if not ints(info.get("trails",[0,0,0,0]),g.db.d.trails.size(),3) or not info.get("track",0) is int or info.get("track",0) not in range(7):return null
 	if not info.get("sea",0) is int or info.get("sea",0)<0 or info.get("sea",0)>127:return null
 	if not info.get("survey",0) is int or info.get("survey",0)<0 or info.get("survey",0)>1023:return null
 	if info.get("room",0) not in [0,1,2,3,4,5,6,7,8,9,10,11,12,13] or (info.get("room",0) and a.zone!=0):return null
@@ -110,6 +111,10 @@ static func resume_game(g):
 	restore(g,a)
 static func restore(g,a):
 	if a!=null:
+		g.guide.stages=a.get("realm",{}).get("trails",[0,0,0,0])
+		g.guide.tracked=a.get("realm",{}).get("track",0)
+		g.guide.destination=[]
+		g.guide.waiting=false
 		g.sea.flags=a.get("realm",{}).get("sea",0)
 		for key in ["room","day","minutes","delivered","defeated","muted"]:
 			if a.get("realm",{}).has(key):g.realm.set(key,a.realm[key])

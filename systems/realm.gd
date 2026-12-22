@@ -171,6 +171,7 @@ func interact(g):
 		delivered=2
 		g.save_game()
 		g.story.talk(g,"磨坊主",["齿轮刚好合适！把这封回信带给村里红顶屋旁的阿棠。","风车的曲调是 "+g.story.melody(7)])
+		g.guide.record(g)
 		return true
 	if trainers.has(g.zone) and (not g.ui.targeted or g.ui.target==trainers[g.zone]) and p.distance_to(trainers[g.zone])<=1.45:
 		var a=TRAINERS[g.zone]
