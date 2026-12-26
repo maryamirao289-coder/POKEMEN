@@ -1,21 +1,18 @@
-extends SceneTree
+extends "res://tests/harness.gd"
 const C=preload("res://systems/combat.gd")
-func _initialize():go.call_deferred()
 func go():
 	seed(947)
-	var g=load("res://Main.tscn").instantiate()
-	g.path="user://scenario_"+str(OS.get_process_id())+str(Time.get_ticks_usec())+".json"
+	boot()
 	var gpath=g.path
-	root.add_child(g)
 	for i in g.starters:
-		g.units.append(g.db.create(i,2,g.next_uid))
+		g.units.append(g.db.create(i,5,g.next_uid))
 		g.next_uid+=1
 	g.mode="map"
 	for i in 2:
 		g.travel(i)
 		g.heal()
 		if i:
-			for u in g.party():u.lv=6
+			for u in g.party():u.lv=16
 			g.heal()
 		g.pos=Vector2i(24,7 if i else 9)
 		g.World.interact(g)
@@ -25,12 +22,13 @@ func go():
 			var u=g.lead()
 			g.choice=u.moves.find(C.ai(g.db,u,g.enemy))
 			C.act(g)
+			if g.picker=="替补":g.active=g.cursor;g.picker=""
 		assert(g.badges==i+1)
 		print("Guardian ",i," passed in ",g.turn-1)
 	for s in g.db.d.spirits:
-		var u=g.db.create(s.id,15,999)
-		var v=g.db.create((s.id+1)%g.db.d.spirits.size(),15,1000)
-		assert(g.db.known(u).size()>=12)
+		var u=g.db.create(s.id,50,999)
+		var v=g.db.create((s.id+1)%g.db.d.spirits.size(),50,1000)
+		assert(g.db.known(u).size()>=(6 if s.id>=113 else 12))
 		for m in g.db.known(u):
 			g.db.reset(u)
 			g.db.reset(v)

@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星灵物语 · 野外手册</title>
+<style>
+:root{--ink:#173348;--bay:#126364;--tile:#fffdf4;--sea:#d9e9df;--gold:#f6c562;--rust:#985415}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#ecf1e6;font:15px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
+header{background:#16324a;isolation:isolate;color:#fff8db;border-bottom:5px solid var(--gold);position:relative;overflow:hidden}
+header>.top{max-width:1250px;margin:auto;padding:22px 24px 25px}
+.spread{position:absolute;right:0;top:0;width:min(66vw,990px);height:100%;object-fit:cover;object-position:50% 57%;image-rendering:pixelated;mask-image:linear-gradient(to left,#000 36%,transparent);z-index:-1}
+h1{font-size:clamp(23px,3.5vw,31px);margin:3px 0;letter-spacing:4px;line-height:1.3}header small,header a{color:#c4f4e8;letter-spacing:1px;font-size:13px;text-decoration:none}header a{border-bottom:1px solid #93c8bf88;margin-right:20px}
+main{max-width:1250px;margin:12px auto;padding:0 22px}
+nav,section,.filters{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+input,button,select{border-radius:7px;background:var(--tile);color:inherit;font:inherit;border:1px solid #c6d5c9;padding:6px 13px}
+input{flex:1;min-width:140px;background:#fffefa}button,select{cursor:pointer}
+button:hover,button:focus-visible{background:#fff2c7}button.on{background:var(--bay);color:#fff9e5}
+nav button{font-weight:650;border:none;padding:6px 12px;box-shadow:0 2px #ccd5c6}nav{padding-top:6px}nav button.on{box-shadow:0 3px #0e4147}
+.filters{padding-top:12px}#count{font-size:13px;text-align:center;color:#455d65;min-width:85px}
+article,aside{background:var(--tile);border:1px solid #cbdace;box-shadow:0 3px #d8dfd7;border-radius:11px}
+article{padding:20px 24px;min-width:0;overflow:auto}
+aside{height:min(70vh,820px);overflow:auto;padding:7px;position:sticky;top:12px;scrollbar-color:#abc2b9 transparent}
+aside button{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;background:none;border:none;padding:7px 10px;gap:4px}
+aside small{font-size:12px;white-space:nowrap;opacity:.83}aside span{display:flex;align-items:center;gap:6px;min-width:0}
+#grid{display:grid;grid-template-columns:286px minmax(0,1fr);gap:16px;margin-top:15px}
+h2{margin:0 0 10px;font-size:24px;line-height:1.25}
+h2 small{font-size:15px;color:var(--bay);font-weight:500}h3{font-size:17px;color:#216052;border-bottom:1px solid #d9e3de;padding-bottom:5px;margin:18px 0 8px}
+b{color:var(--rust)}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{text-align:left;padding:6px 10px;border-bottom:1px solid #e5e9e0;font-size:14px}th{background:#e7eee2}td:last-child{white-space:normal}
+td button,article button{padding:2px 5px;color:#12655b;font-weight:bold;background:none;border:none;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#95c5b7}
+i{font-style:normal;padding:4px 10px;background:#e4f0e5;border-radius:6px;font-size:14px}
+section{margin:12px 0}a{color:#176c63;text-underline-offset:4px}p{margin:7px 0}
+.note{padding:10px 14px;background:#fff1c9;border-left:4px solid #eaa44b;border-radius:5px}
+blockquote{padding:12px 16px;margin:10px 0 14px;border-left:4px solid #6da878;border-radius:5px;background:#eaf2e5;color:#245750}
+footer{font-size:13px;color:#45665d;padding:18px 0}
+img{image-rendering:pixelated;vertical-align:middle}.icon{object-fit:contain}.cover{height:142px;width:100%;border-radius:8px;object-fit:cover;object-position:50% 48%}
+.specimen{background:#dcead5 linear-gradient(transparent 78%,#c4dfbc 78%);border-radius:8px;align-items:center;gap:12px;display:flex;justify-content:center;white-space:nowrap;flex-wrap:wrap;padding:8px 14px 12px}
+.specimen img{display:block;object-fit:contain}.specimen a{text-decoration:none;color:var(--ink);text-align:center;font-weight:bold}
+small{font-size:12px}.bar{height:6px;background:#e1e7d7;border-radius:4px;margin:2px auto 0;overflow:hidden}.bar span{display:block;background:#3a9287;height:100%}
+.tag{background:#fff2c8;color:#874711}.media{display:flex;gap:18px;align-items:center}.media>img{background:#e3efd8;border-radius:10px;padding:6px}
+details{padding:9px 14px;background:#edf2e8;border-radius:8px;margin:12px 0}summary{color:var(--bay);cursor:pointer}
+.blank{padding:24px 10px;text-align:center;color:#4c655e}.mix button{border:1px solid #96beb7;padding:4px 12px;text-decoration:none}.mix input{width:86px;min-width:70px;flex:0 1 auto}
+@media(max-width:800px){main{padding:0 12px}#grid{grid-template-columns:1fr;gap:12px}aside{height:auto;max-height:167px;position:static}article{padding:16px}nav{gap:5px}nav button,select{padding:5px 9px;font-size:14px}header>.top{padding:14px 18px}header a{background:#173348cc;padding:3px 5px;margin-right:4px}.spread{width:76%;opacity:.73}.cover{height:96px}.specimen{padding:7px;gap:5px}.specimen img{width:106px;height:106px}.specimen b{font-size:12px}.specimen a{font-size:12px}#count{font-size:11px;min-width:60px}}
+@media(max-width:420px){.specimen img{width:96px;height:96px}.specimen b{width:30px;white-space:normal;font-size:10px}header a{font-size:12px}h2 small{display:block;margin-top:8px}}
+</style></head>
+<body><header><img id="vista" class="spread" alt=""><div class="top">
+<small>云岭线　/　V/*VERSION*/</small>
+<h1>星灵物语 · 野外手册</h1>
+<a href="星灵形态图鉴.html">形态图鉴 →</a><a href="出发之前.html">旅行准备 →</a>
+</div></header>
+<main>
+<nav id="tabs" aria-label="手册分类">
+<button data-mode="p">伙伴</button><button data-mode="m">招式</button><button data-mode="z">栖息地</button><button data-mode="o">异闻</button>
+<button data-mode="i">物品</button><button data-mode="r">配方</button><button data-mode="w">驿站</button>
+<button data-mode="q">旅行任务</button><button data-mode="k">调查委托</button><button data-mode="t">训练师</button><button data-mode="s">唱片架</button>
+</nav><div class="filters"><input id="search" type="search" aria-label="检索当前类别" placeholder="搜索当前分类　名称、图鉴编号、效果…">
+<select id="type" aria-label="属性筛选"><option value="">全部属性</option></select><span id="count" aria-live="polite"></span>
+</div><div id="grid"><aside id="list" aria-label="结果列表"></aside><article id="detail"></article></div>
+<footer>编号以游戏图鉴为准。栖息地显示初始分布，表内占比指已触发遭遇时抽到该家族的概率。技能书需要在背包使用。手册不读取游戏存档。</footer></main>
+<script>
+const D=/*DATA*/, el=id=>document.getElementById(id)
+const attr=[...new Set(D.skills.map(x=>x.element))],fmt=n=>String(n).padStart(3,'0')
+const types=s=>s.element||[s.primary,s.secondary].filter(t=>t&&t!=='-').join('/')
+const forms=id=>D.forms.filter(x=>x.family===id), num=id=>forms(id).map(f=>fmt(f.id)).join('/')
+const books=D.items.filter(i=>i.category==='技能书'), owns=(s,m)=>types(s).split('/').includes(m.element)
+const c=D.combat[0],t=D.tactics[0],stats=D.stats[0],field=D.field[0],a=D.campaign[0]
+const tech=D.technique[0],mail=D.mailrun[0],rail=D.railway[0],art=D.artwork
+const stopFor=id=>D.railstops.find(r=>r.zone===id)
+const landscape=id=>stopFor(id)?.backdrop??id
+const image=(s,w=34,h=w)=>'<img class="icon" width="'+w+'" height="'+h+'" alt="" src="data:image/png;base64,'+s+'">'
+const cover=n=>'<img class="cover" alt="" src="data:image/png;base64,'+art.covers[n]+'">'
+const formImg=(n,size=36)=>image(art.spirits[n],size)
+const itemImg=(i,size=32)=>image(art.icons[i.sheet+'-'+String(i.icon).padStart(2,'0')],size)
+el('vista').src='data:image/png;base64,'+art.covers[27]
+const eff={
+  留:'对野生目标至少留 1 点体力',垒:'改用自身对应防御计算伤害',
+  昂:'自身体力 ≤'+tech.brave_hp+'% 时增伤 '+(tech.brave_power-100)+'%',
+  顺:'天气有利时额外增伤 '+(tech.clear_power-100)+'%',援:'主动换人时将护盾传给下一位',
+  印:'下次异属性攻击增伤 '+(tech.mark_power-100)+'%',隙:'目标能量 ≤'+tech.empty_energy+' 时增伤 '+(tech.empty_power-100)+'%',
+  迎:'登场首次出招增伤 '+(tech.opening_power-100)+'%',倾:'反冲伤害为输出的 '+tech.recoil+'%，至少留 1 点体力',
+  充:'命中回能 +'+a.drain,裂:'对护盾造成 '+a.breakpower+'% 伤害',汲:'夺能打断',追:'对体力 ≤'+c.execute_hp+'% 的目标增伤至 '+a.finish+'%',
+  无:'稳定攻击',吸:'吸取 '+c.leech+'% 伤害',盾:'护盾减伤 '+(100-c.shield)+'%',灼:'灼伤并降低物攻',毒:'中毒',麻:'麻痹',眠:'睡眠，首领免疫',
+  缓:'减速',弱:'虚弱',破:'破防',速:'加速',强:'强攻',愈:'回复 '+c.restore+'% 体力',净:'净化并回复 '+c.cleanse+' 点体力',
+  涤:'攻击并净化自身',乘:'速度较快时增伤 '+(t.faster-100)+'%',逆:'速度较慢时增伤 '+(t.slower-100)+'%',
+  离:'无视护盾并驱散增益',借:'目标异常时增伤 '+(t.condition_bonus-100)+'%',奏:'满能时增伤 '+(t.full_power-100)+'%'
+}
+const effect=m=>(m.chance>0&&m.chance<100?m.chance+'% ':'')+eff[m.effect]
+const pills=values=>'<section>'+values.map(x=>'<i>'+x+'</i>').join('')+'</section>'
+const table=(h,rows)=>'<div class="scroll"><table><thead><tr>'+h.split(' ').map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const btn=(k,id,text)=>'<button data-entry="'+k+id+'">'+text+'</button>'
+const partner=id=>btn('p',id,D.spirits[id].name), move=id=>btn('m',id,D.skills[id].name)
+const statKeys=['hp','atk','defense','magic','resist','speed']
+const drops=[...D.encounters,...D.caves,...D.ocean]
+const areas=[...D.zones.map(z=>({...z,land:true})),...Array.from(new Set([...D.caves,...D.ocean].map(x=>x.room)),id=>({...D.harbor[id],land:false}))]
+const areaId=d=>d.zone==null?areas.findIndex(z=>!z.land&&z.id===d.room):d.zone
+const place=z=>btn('z',z,areas[z].name)
+const items={p:D.spirits,m:D.skills,z:areas,o:D.omens,i:D.items,r:D.recipes,w:D.stations,q:D.itinerary,k:D.quests,t:D.trainers,s:D.scores}
+const thing=id=>btn('i',id,D.items[id].name), recipe=id=>btn('r',id,D.items[D.recipes[id].item].name)
+const recipes=id=>D.recipes.filter(r=>r.item===id), hunt=id=>D.isles.find(x=>x.material===id)
+const buyable=id=>!hunt(id)&&!recipes(id).some(r=>r.exclusive)
+const requirement=x=>x.home?'先完成风铃归湾':D.zones[x.zone].badges+' 枚徽章'
+const isles=id=>D.isles.find(x=>x.zone===id)
+const prize=row=>pills([(row.coins??row.coin)+' 金币',thing(row.item)+' ×'+row.amount,'经验 +'+row.xp])
+const station=id=>btn('w',id,D.harbor[D.isles[id].zone].name)
+const task=id=>btn('q',id,D.itinerary[id].name)
+const score=id=>btn('s',id,D.scores[id].name)
+const traitLabel=s=>s.role==='珍稀'?'超稀有':s.role
+const wildNum=id=>forms(id)[0].id
+const rate=d=>d.weight==null?'钓鱼':D.rarity.find(x=>x.weight>=d.weight).name+' · '+d.weight+'%'
+const span=d=>'Lv.'+d.low+'–'+d.high
+function encounter(id){
+ const o=D.omens.find(x=>x.species===id)
+ if(o)return '<h3>限定会合</h3>'+omen(o)
+ const rows=drops.filter(d=>d.species===id).map(d=>[place(areaId(d)),span(d),rate(d)])
+ return '<h3>栖息地</h3>'+table('地区 野生等级 遭遇后占比',rows)
+}
+function omen(o){
+ const r=D.trials.find(x=>x.species===o.species)
+ const w=D.witnesses.find(x=>x.condition===o.condition)
+ let h='<div class="media">'+formImg(wildNum(o.species),92)+'<div>'+partner(o.species)+'<p>'+o.intro+'</p></div></div>'+pills([o.name,o.condition,'Lv.'+o.level,w.npc,'共鸣 '+o.goal+' 处遗迹'])
+ h+='<p>先完成'+place(o.zone)+'的遗迹。按 Y 翻到这条异闻，T 等待合适时段，E 前往会合点。</p>'
+ if(r){
+   h+='<p class="note">击败流火星龙后方可挑战，试炼胜利后直接结缘。</p><p><b>'+r.name+'</b>　'+r.text.replaceAll('{轮}',r.period).replaceAll('{数}',r.value)+'</p>'
+   h+='<p><b>备战建议</b>　'+r.hint+'　按 F 检查同行伙伴与属性倍率。</p>'
+   h+='<h3>试炼招式</h3>'+table('招式 属性 效果',r.roster.split('|').map(id=>[move(+id),types(D.skills[id]),effect(D.skills[id])]))
+ }else h+='<p class="note">这位珍稀伙伴需要在战斗中主动收服。先准备好捕捉道具。</p>'
+ return h
+}
+function species(s){
+ const hit=type=>Math.min(stats.affinity_max/100,Math.max(stats.affinity_min/100,D.matrix.filter(r=>r.source===type&&types(s).split('/').includes(r.target)).reduce((v,r)=>v*r.percent/100,1)))
+ const affinities=attr.filter(type=>hit(type)!==1).map(type=>type+' ×'+hit(type).toFixed(2))
+ const f=forms(s.id),n=D.nursery[0],pot=D.potential.find(p=>p.role===s.role)
+ let h='<div class="specimen">'+f.map(x=>'<a href="星灵形态图鉴.html#'+x.id+'">'+formImg(x.id,144)+'№ '+fmt(x.id)+' '+x.name+'</a>').join('<b>Lv.'+s.evolve+' →</b>')+'</div>'
+ h+='<blockquote>'+D.naturalist.find(r=>r.species===s.id).text+'</blockquote>'
+ h+='<p>'+traitLabel(s)+'型　·　成长系数 '+s.growth+'%　·　'+(s.evolve?'达到等级后进化':'单一形态')+'</p>'
+ h+='<h3>种族值</h3>'+table('形态 体力 物攻 物防 特攻 特防 速度',f.map(x=>[x.name,...statKeys.map(k=>x[k]+'<div class="bar"><span style="width:'+Math.min(100,x[k]/1.35)+'%"></span></div>')]))
+ if(pot&&statKeys.some(k=>pot[k]>0)) h+='<p>潜力 '+pot.name+'　·　Lv.'+pot.level+' 起得到额外能力加成。</p>'
+ h+='<h3>受到的属性伤害</h3>'+(affinities.length?pills(affinities):'<p>各属性均为等倍。</p>')+encounter(s.id)
+ if(s.evolve&&drops.filter(d=>d.species===s.id).every(d=>d.low>=s.evolve)){
+   h+='<p class="note">野外只有进化形态。结缘后若缺少幼体，取得 '+n.badges+' 枚徽章后可在图鉴按 C，花 '+n.coins+' 金币，步行 '+n.steps+' 步后再次按 C 迎接幼体。</p>'
+ }
+ const rows=D.learn.filter(r=>r.species===s.id).sort((x,y)=>x.level-y.level).map(r=>[r.level,D.skills[r.move]])
+ for(const b of books)if(owns(s,D.skills[b.value])&&!rows.some(row=>row[1].id===b.value))rows.push(['技能书',D.skills[b.value]])
+ h+='<h3>可学招式 · '+rows.length+'</h3>'+table('方式 招式 类别 威力 命中 能耗 效果',rows.map(([lv,m])=>[lv,move(m.id),m.element+m.kind,m.power,m.accuracy+'%',m.cost,effect(m)]))
+ return h
+}
+function skill(m){
+ const book=books.find(b=>b.value===m.id)
+ const rows=D.learn.filter(r=>r.move===m.id).sort((x,y)=>x.level-y.level).map(r=>[r.level,D.spirits[r.species]])
+ if(book)for(const s of D.spirits)if(owns(s,m)&&!rows.some(row=>row[1].id===s.id))rows.push(['技能书',s])
+ let h=pills([m.kind==='物'?'物理':'特殊','威力 '+m.power,'命中 '+m.accuracy+'%','耗能 '+m.cost,'优先级 '+m.priority])
+ h+='<p>'+effect(m)+'</p>'
+ const fav=D.climates.filter(a=>a.element.includes(m.element))
+ if(fav.length&&m.power>0) h+='<p>增伤环境　'+fav.map(a=>a.condition+' ×'+(a.percent/100).toFixed(2)).join('　')+'</p>'
+ if(book)h+='<p>可'+(buyable(book.id)?'到商店购买':'在工坊制作')+thing(book.id)+'。在背包里选择同属性伙伴。</p>'
+ return h+'<h3>适用家族 · '+rows.length+'</h3>'+table('伙伴 属性 学习方式',rows.map(([lv,s])=>[partner(s.id),types(s),lv]))
+}
+function habitat(z,id){
+ const rows=drops.filter(d=>areaId(d)===id)
+ let info=z.land?'高草基础遇敌率 '+z.rate+'%　·　所需徽章 '+z.badges+' 枚':rows[0].weight!=null?'洞穴基础遇敌率 '+(z.id===4?field.upper_rate:field.lower_rate)+'%':'到鱼群旁按 E 选择拟饵，浮标沉下后再按 E。'
+ const visual=z.land?landscape(z.id):({4:22,5:23,11:24,12:25,13:26}[z.id])
+ let h=cover(visual)+'<p>'+info+'</p>'
+ const a=z.land?isles(z.id):null
+ if(a)h+='<p>从潮灯港西渡口上船，第 '+(a.id+1)+' 站。'+requirement(a)+'。'+(a.id?'先点亮'+D.isles[a.id-1].name+'。':'')+'</p>'+pills([a.name,station(a.id),thing(a.material),task(mail.task+a.id+1)])
+ const stop=z.land&&stopFor(z.id)
+ if(stop){
+   const prev=stop.id?place(stop.zone-1):place(rail.entry)+'东南站台'
+   h+='<p>云岭线第 '+(stop.id+1)+' 站。从'+prev+'乘车抵达。首次到访后可按 M 快速旅行。</p>'
+   h+=pills([task(rail.task),task(rail.task+1+stop.id),stop.landmark,stop.npc,stop.duel?'需换班对战':'可选对战'])
+ }
+ const sound=D.soundscape[z.id]
+ const music=z.land?[sound.land_day,sound.land_night]:[sound.room_day,sound.room_night]
+ const mentor=z.land&&D.trainers.find(t=>t.zone===z.id)
+ h+=pills(['日间 '+score(music[0]),'夜间 '+score(music[1]),...(mentor?['训练师 '+btn('t',mentor.id,mentor.npc)]:[])])
+ if(z.land){
+   const cfg=D.exploration[0],climate=D.regions[z.id].climate
+   const list=[...new Set(climate)]
+   h+='<p>高草每走一步独立判定。天气转为雨时 +' +cfg.rain+' 个百分点，雾时 −'+cfg.fog+' 个百分点。此地会出现'+list.join('、')+'。</p>'
+   h+='<p>使用 '+thing(D.items.find(i=>i.effect==='引灵').id)+' 后再加 '+mail.lure_bonus+' 个百分点，最多 '+mail.grass_cap+'%。</p>'
+ }
+ if(z.land)h+='<p>双岛归航后，在图鉴按 T 标记家族，可将它在原栖息地的遭遇占比提高到 '+D.survey[0].share+'%。</p>'
+ h+='<h3>调查记录</h3>'+table('家族 属性 等级 遭遇后占比',rows.map(d=>[partner(d.species),types(D.spirits[d.species]),span(d),rate(d)]))
+ const omens=z.land?D.omens.filter(o=>o.zone===z.id):[]
+ if(omens.length)h+='<h3>异闻线索</h3>'+table('伙伴 地点 条件',omens.map(o=>[btn('o',o.id,D.spirits[o.species].name),o.name,o.condition]))
+ return h
+}
+function item(i){
+ let h='<div class="media">'+itemImg(i,85)+'<div>'+pills([i.category,buyable(i.id)?'买入 '+i.price:hunt(i.id)?'采集素材':'工坊限定','卖出 '+i.sell,...(buyable(i.id)?['徽章 '+i.badges]:[])])+'</div></div>'
+ const b=D.balls.find(b=>b.item===i.id), med=D.remedies.find(r=>r.item===i.id)
+ const extra={回复:'为单个伙伴恢复 '+i.value+' 点体力',净化:'清除单个伙伴的异常状态',复苏:'让倒下的伙伴恢复 '+i.value+'% 体力',护盾:'下一次承伤降低 '+(100-c.shield)+'%',回能:'恢复 '+i.value+' 点能量',清愈:'清除异常并回复 '+i.value+' 点体力',营地:'将全队体力补至至少 '+i.value+'%，野外使用',延长咬钩:'咬钩窗口延长 '+i.value/1000+' 秒',全队回复:'每位未倒下的伙伴回复 '+i.value+' 点体力',引灵:'持续 '+i.value+' 步。每步高草遇敌率增加 '+mail.lure_bonus+' 个百分点，上限 '+mail.grass_cap+'%。'}
+ if(b){
+   h+='<p>'+b.text+'。条件成立时，收服率增加 '+i.value+' 个百分点。'+(b.condition==='低血'?'要求体力不高于 '+tech.low_hp+'%。':b.condition==='缠斗'?'从第 '+tech.late_round+' 回合开始生效。':'')+'</p>'
+   h+='<p>按 B 查看持有道具与当前收服率。按 R 选中概率最高的球，再次确认才投出。训练师与首领战无法投球。</p>'
+   h+='<h3>同类比较</h3>'+table('道具 生效条件 加成 取得',D.balls.map(x=>[thing(x.item),x.condition,'+'+D.items[x.item].value+'%',buyable(x.item)?'商店':'工坊']))
+ }else if(i.category==='技能书') h+='<p>可学习 '+move(i.value)+'。同属性伙伴在背包使用，按 K 配备。每位伙伴同时携带最多四招。</p>'
+ else if(hunt(i.id)){
+   const s=hunt(i.id)
+   h+='<p>前往 '+place(s.zone)+' ，每次采集 '+mail.harvest+' 件，走满 '+mail.renew_steps+' 步后再生。可以在'+station(s.id)+'休整。</p>'
+ }else h+='<p>'+(extra[i.effect]||i.effect+(i.category==='装备'?' +'+i.value:''))+'</p>'
+ if(med)h+='<p>战斗时按 H 使用。'+(med.per_battle?'每场最多 '+med.per_battle+' 次。':'')+'</p>'
+ if(recipes(i.id).length)h+='<h3>制作方式</h3>'+pills(recipes(i.id).map(r=>recipe(r.id)+'　×'+r.amount))
+ const made=D.recipes.filter(r=>r.first===i.id||r.second===i.id)
+ if(made.length)h+='<h3>可用于制作</h3>'+table('成品 消耗此物 需信灯',made.map(r=>[recipe(r.id),r.first===i.id?r.cost_a:r.cost_b,r.stamps]))
+ return h
+}
+
+function components(row,n){
+ const materials=[[row.first,row.cost_a],[row.second,row.cost_b]]
+ let cost=n*row.fee
+ let h=table('材料 件数 来源',materials.map(([id,count])=>{
+   const isle=hunt(id),i=D.items[id],r=recipes(id)[0]
+   if(buyable(id))cost+=i.price*n*count
+   const src=isle?place(isle.zone)+' 采集 '+Math.ceil(n*count/mail.harvest)+' 次':buyable(id)?'商店 '+i.price*n*count+' 金币':r?'制作 '+recipe(r.id):'查看取得方法'
+   return [itemImg(i,32)+thing(id),count*n,src]
+ }))
+ h+=pills(['产出 ×'+row.amount*n,'工费 '+n*row.fee+' 金币','工费加可购材料 '+cost+' 金币'])
+ return h
+}
+function craft(r){
+ const out=D.items[r.item]
+ let h='<div class="media">'+itemImg(out,80)+'<div>'+thing(r.item)+pills(['每份 '+r.amount+' 件',r.stamps?'需要 '+r.stamps+' 座信灯':'工坊已开放',r.exclusive?'工坊限定':'商店也有售'])+'</div></div>'
+ if(r.stamps)h+='<p>沿 '+task(mail.task)+' 前进，点亮 '+place(D.isles[r.stamps-1].zone)+' 的'+D.isles[r.stamps-1].name+'。</p>'
+ h+='<h3>材料清单</h3><section class="mix"><label for="batch">制作份数</label><input id="batch" type="number" min="1" max="'+D.economy[0].purchase_limit+'" value="1"><small>可修改份数，材料与工费会联动变化。</small></section>'
+ h+='<div id="cost">'+components(r,1)+'</div>'
+ const orders=D.stations.filter(s=>s.first===r.id||s.second===r.id)
+ if(orders.length)h+='<h3>这些驿站会收件</h3>'+pills(orders.map(s=>station(s.id)))
+ return h+'<p class="note">按 C 进入随行工坊。材料计数只针对这张配方，工坊限定材料可以点开子配方查看。</p>'
+}
+function post(s){
+ const zone=D.isles[s.id],region=D.regions[zone.zone]
+ let h=cover(zone.zone)+pills([place(zone.zone),region.npc,s.npc,requirement(zone)])
+ h+='<blockquote>'+zone.intro+'</blockquote><p>'+zone.text+'</p>'+pills([thing(zone.material),task(mail.task+zone.id+1)])
+ h+='<h3>信灯和驿单</h3><p>'+zone.name+'。'+(zone.duel?'先在岛上击败训练师，拿到胜印。':'')+'校准灯光后可前往下一站。每日驿单由游戏日数决定。</p>'
+ h+='<p>'+s.intro+'</p>'+table('日期 制作 一单 数量',[(s.id%2?s.second:s.first),(s.id%2?s.first:s.second)].map((v,n)=>[(n?'双':'单')+'数日',recipe(v),thing(D.recipes[v].item),D.recipes[v].amount]))
+ h+=pills(['报酬 '+s.coins+' 金币',thing(s.item)+' ×'+s.amount])
+ return h+'<details><summary>展开岛上的来信</summary><h3>'+s.source+'</h3><p>'+s.text+'</p></details>'
+}
+
+function trail(q){
+ let gift={云岭:rail,查线:D.railstops[q.ref],邮路:mail,沿途:D.isles[q.ref],旅行:D.trails[q.ref],秘境:D.discoveries[q.ref],对战:D.quests[q.ref],主线:D.voyage[q.ref],航海:D.voyage[q.ref]}[q.kind]|| (q.id===1?D.atlas[0]:D.errands[q.ref])
+ let h='<blockquote>'+q.intro+'</blockquote><h3>下一步</h3><p>'+q.text+'</p>'
+ if(q.kind==='沿途'){
+   const side=D.isles[q.ref]
+   h+=pills([place(side.zone),side.npc,station(q.ref)])
+   if(side.condition==='结缘')h+='<p>寻找 '+partner(side.ref)+' 后再去见委托人。</p>'
+   if(side.condition==='送物')h+='<p>准备 '+thing(side.ref)+' ×'+side.goal+'。可制作 '+recipe(recipes(side.ref)[0].id)+'。</p>'
+   if(side.condition==='回信')h+='<p>目的地为 '+place(side.ref)+'。</p>'
+ }
+ if(q.kind==='邮路'){
+   h+='<p class="note">拿到第一枚徽章后，从潮灯港西渡口登船。按 G 再按 Tab 查看群岛。信灯解谜可退回上一步，遇到困难可以看提示。</p>'
+   h+=table('站次 目的地 信灯 前提 沿途委托',D.isles.map(x=>[station(x.id),place(x.zone),x.name,requirement(x),task(mail.task+x.id+1)]))
+ }
+ if(q.kind==='云岭'){
+   h+='<p class="note">从 '+place(rail.entry)+' 东南站台出发。每站先找站务员报到，再调查现场、核实记录。需要换班时先挑战训练师，最后回到站务员身边。终点领票后回到原来的站台。</p>'
+   h+=table('车站 站务员 地标 对战 查线',D.railstops.map(x=>[place(x.zone),D.regions[x.zone].npc,x.landmark,x.duel?'必选':'可选',task(rail.task+1+x.id)]))
+ }
+ if(q.kind==='查线'){
+   const stop=D.railstops[q.ref],trainer=D.trainers.find(t=>t.zone===stop.zone)
+   h+=pills([place(stop.zone),task(rail.task),D.regions[stop.zone].npc,stop.landmark,stop.npc])
+   h+='<p>'+(stop.duel?'换班对战':'可选对战')+'　'+btn('t',trainer.id,trainer.npc)+' Lv.'+trainer.level+'。在挑战对话中按 F 查看备战信息。</p>'
+ }
+ if(q.kind==='旅行')h+=pills([gift.first,gift.second,gift.third].map(place))
+ return h+'<h3>完成奖励</h3>'+prize(gift)+'<p>按 V 到第 '+(Math.floor(q.id/9)+1)+' 页，选择目标后确认前往。</p><details><summary>展开后续故事</summary><p>'+q.ending+'</p></details>'
+}
+function quest(x){
+ return '<blockquote>'+x.intro+'</blockquote><p>'+x.text+'</p>'+pills([x.condition+' ×'+x.goal,'按 J 领取'])+'<h3>奖励</h3>'+prize(x)+'<details><summary>展开回信</summary>'+x.ending+'</details>'
+}
+function trainer(x){
+ const cfg=D.training[0],roster=x.roster.split('|').map(Number)
+ let h=cover(landscape(x.zone))+pills([place(x.zone),'首次挑战 Lv.'+x.level,'对手 '+roster.length+' 位'])+'<blockquote>'+x.intro+'</blockquote>'
+ h+=table('首战阵容 属性 强项',roster.map(id=>{const s=D.spirits[id],form=forms(id).at(+(s.evolve>0&&s.evolve<=x.level));return [formImg(form.id,52)+btn('p',id,form.name),types(s),traitLabel(s)]}))
+ return h+'<h3>首胜奖励</h3>'+pills([x.coins+' 金币',thing(x.item)+' ×'+x.amount])+
+ '<p>复战等级为队内最高等级加 '+cfg.rematch_step+'，限制在 Lv.'+cfg.rematch_min+'～'+cfg.rematch_max+'。经验为首战系数的 '+cfg.repeat_xp+'%，金币为 '+cfg.repeat_coin+'%。</p>'
+}
+function song(x){
+ const scenes=D.soundscape.flatMap(r=>[
+  ...(x.id===r.land_day?[D.zones[r.id].name+' · 日']:[]),...(x.id===r.land_night?[D.zones[r.id].name+' · 夜']:[]),
+  ...(r.id&&D.harbor[r.id]&&x.id===r.room_day?[D.harbor[r.id].name+' · 日']:[]),...(r.id&&D.harbor[r.id]&&x.id===r.room_night?[D.harbor[r.id].name+' · 夜']:[])
+ ])
+ const sec=Math.round((x.pattern==='intro'?16:32)*60*x.meter/x.bpm)
+ return cover(x.cover)+pills([x.bpm+' BPM',x.meter+'/4 拍',Math.floor(sec/60)+' 分 '+sec%60+' 秒'])+'<p>'+x.text+'</p>'+pills(scenes)+'<p class="note">游戏设置中按 R，选择第 '+(x.id+1)+' 首。点击即可试听，按 P 恢复当前区域的配乐。</p>'
+}
+const tabs=Array.from(document.querySelectorAll('[data-mode]'))
+for(const x of attr)el('type').add(new Option(x,x))
+const describes={
+ p:s=>[s.name,types(s),[num(s.id),s.evolved,s.role,s.shape].join(' ')],
+ m:m=>[m.name,m.element,[effect(m),fmt(m.id+1),m.kind].join(' ')],
+ z:z=>[z.name,z.element||'水域',z.climate||''],
+ o:o=>[D.spirits[o.species].name,o.condition,[types(D.spirits[o.species]),o.name,D.zones[o.zone].name,D.spirits[o.species].role,num(o.species)].join(' ')],
+ i:i=>[i.name,i.category,[i.effect,buyable(i.id)?'商店':hunt(i.id)?'采集':'工坊限定'].join(' ')],
+ r:r=>[D.items[r.item].name,'信灯 '+r.stamps,[D.items[r.first].name,D.items[r.second].name,D.items[r.item].category].join(' ')],
+ w:s=>[D.harbor[D.isles[s.id].zone].name,D.zones[D.isles[s.id].zone].name,[s.npc,s.name,D.isles[s.id].name,s.source,s.intro].join(' ')],
+ q:q=>[q.name,q.kind,q.intro+' '+q.text],
+ k:x=>[x.npc,x.condition,x.intro+' '+x.text],
+ t:t=>[t.npc,'Lv.'+t.level,[D.zones[t.zone].name,...t.roster.split('|').map(id=>D.spirits[id].name)].join(' ')],
+ s:s=>[s.name,'№ '+fmt(s.id+1),s.text]
+}
+const render={p:species,m:skill,z:habitat,o:omen,i:item,r:craft,w:post,q:trail,k:quest,t:trainer,s:song}
+let mode='p',id=0
+function draw(){
+ const q=el('search').value.trim().replace(/^[#№]/,''),type=el('type').value
+ for(const tab of tabs)tab.classList.toggle('on',tab.dataset.mode===mode)
+ const data=items[mode].map((v,i)=>[i,...describes[mode](v)])
+ const results=data.filter(([i,n,k,s])=>{
+   const tag=mode==='o'?types(D.spirits[items.o[i].species]):k
+   if(['p','m','o'].includes(mode)&&!tag.includes(type))return false
+   if(mode==='p'&&/^\d{3}$/.test(q))return forms(i).some(f=>fmt(f.id)===q)
+   return [n,k,s].join(' ').toLocaleLowerCase().includes(q.toLocaleLowerCase())
+ })
+ el('type').hidden=!['p','m','o'].includes(mode)
+ el('count').textContent=results.length+' / '+data.length
+ if(!results.some(r=>r[0]===id))id=results[0]?.[0]
+ el('list').innerHTML=results.map(([i,n,k])=>'<button class="'+(i===id?'on':'')+'" data-entry="'+mode+i+'"><span>'+(mode==='p'?formImg(wildNum(i))+fmt(wildNum(i)):mode==='i'?itemImg(D.items[i]):mode==='o'?formImg(wildNum(D.omens[i].species)):mode==='r'?itemImg(D.items[D.recipes[i].item]):'')+' '+n+'</span><small>'+k+'</small></button>').join('')
+ if(!results.length){el('detail').textContent='没有匹配项。试试减少筛选条件。';return}
+ const [i,name,subtitle]=data[id]
+ el('detail').innerHTML='<h2>'+name+'　<small>'+subtitle+'</small></h2>'+render[mode](items[mode][i],i)
+}
+function go(code,reset=true){
+ const k=code.slice(0,1),n=Number(code.slice(1))
+ if(!Object.hasOwn(items,k)||!Number.isInteger(n)||!items[k][n])return
+ if(reset||mode!==k){el('search').value='';el('type').value=''}
+ mode=k;id=n;draw()
+ const list=el('list'),active=list.querySelector('.on')
+ if(active){
+   const top=active.offsetTop,bottom=top+active.offsetHeight
+   if(top<list.scrollTop||bottom>list.scrollTop+list.clientHeight)
+     list.scrollTop=Math.max(0,top-(list.clientHeight-active.offsetHeight)/2)
+   if(reset&&el('grid').getBoundingClientRect().top<-20)window.scrollTo(0,el('grid').offsetTop-12)
+ }
+}
+document.addEventListener('click',event=>{
+ const target=event.target.closest('button')
+ if(!target)return
+ const code=target.dataset.entry||target.dataset.mode+'0'
+ go(code,!el('list').contains(target))
+ // Updating the hash asynchronously can reset a search typed just after changing tabs.
+ if(location.hash!=='#'+code)history.pushState(null,'','#'+code)
+})
+window.addEventListener('hashchange',()=>{
+ const code=location.hash.slice(1)||'p0'
+ if(code!==mode+id)go(code)
+})
+el('search').oninput=el('type').onchange=()=>{draw();el('list').scrollTop=0}
+draw()
+if(location.hash)go(location.hash.slice(1))
+document.addEventListener('input',e=>{
+ if(e.target.id==='batch'&&mode==='r'){
+   const n=Math.max(1,Math.min(D.economy[0].purchase_limit,Math.trunc(Number(e.target.value)||1)))
+   el('cost').innerHTML=components(D.recipes[id],n)
+ }
+})
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('input,select,textarea')||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='/'){e.preventDefault();el('search').focus();return}
+ if(!['ArrowDown','ArrowUp'].includes(e.key))return
+ const buttons=Array.from(el('list').querySelectorAll('button'))
+ if(!buttons.length)return
+ e.preventDefault()
+ const old=buttons.findIndex(b=>b.classList.contains('on'))
+ go(buttons[(old+buttons.length+(e.key==='ArrowDown'?1:-1))%buttons.length].dataset.entry,false)
+})
+</script></body></html>

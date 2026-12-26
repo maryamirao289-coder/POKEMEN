@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星灵物语 · 形态图鉴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf0e4;color:#18384a;font:15px/1.5 "Microsoft YaHei",sans-serif}
+header{background:#173549;color:#fff4d3;border-bottom:5px solid #f1ba55;padding:22px 5%}h1{font-size:23px;letter-spacing:3px;margin:0 0 6px}
+small,header a{color:#a9e6cf}nav{padding:13px 5%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:0;background:#edf0e4;z-index:2;border-bottom:1px solid #d3ddd2;margin-bottom:15px}
+input,button,select{padding:9px 12px;font:inherit;border:1px solid #b9c7bd;border-radius:6px;background:#fffdf0;color:inherit}button,select{cursor:pointer}input{flex:1;min-width:150px}
+main{display:grid;gap:16px;padding:0 5% 28px;align-items:start}
+article{background:#fff8e6;border:2px solid #1e4052;border-radius:10px;box-shadow:0 3px #c4cabc;overflow:hidden}
+h3{display:flex;justify-content:space-between;font-size:14px;margin:0;padding:10px 14px}
+section{background:var(--ground,#c1e4cc);display:flex;justify-content:space-evenly;flex-wrap:wrap;align-items:end;padding:12px 0;gap:8px}
+section a{display:grid;justify-items:center;align-content:end;min-width:0;color:#19344a;text-decoration:none}
+img{max-width:100%;height:auto;image-rendering:pixelated}b{background:#fff8e6;padding:4px 7px;border-radius:4px;font-size:14px}
+footer{display:flex;justify-content:space-between;gap:8px;padding:11px 14px;font-size:13px;color:#45655c}footer a{color:#22675c}
+#amount{font-size:13px}body.dark{--ground:#253b55}a:hover{text-decoration:underline}
+@media(max-width:540px){nav{position:static}input{flex-basis:100%}header{padding:14px 5%}select,button{padding:7px}}
+</style></head>
+<body><header><h1>星灵物语　/　形态图鉴</h1><small>V/*VERSION*/　·　点精灵可保存透明像素原图。每个形态都有独立编号。　<a href="野外手册.html">查栖息地与技能 →</a>　<a href="出发之前.html#squad">队伍搭配 →</a></small></header>
+<nav><input type="search" id="query" aria-label="搜索精灵" placeholder="名称、编号或进化名"><select id="kind" aria-label="属性"><option value="">全部属性</option></select><select id="group" aria-label="类别"><option value="">全部类型</option><option>成长</option><option>神兽</option><option>珍稀</option></select><select id="region" aria-label="分区"><option value="">全地区</option><option value="old">风铃湾地区</option><option value="new">邮路群岛</option><option value="rail">云岭线</option></select><select id="scale" aria-label="缩放"><option value="2">2 倍</option><option value="1">原始像素</option><option value="3">3 倍</option><option value="4">4 倍</option></select><button id="night">切换底色</button><span id="amount" aria-live="polite"></span></nav>
+<main></main>
+<script>
+const rows=/*DATA*/, el=x=>document.getElementById(x), grid=document.querySelector('main')
+const num=id=>String(id).padStart(3,'0')
+for(const t of new Set(rows.flatMap(s=>s.type.split(' / ')))) el('kind').add(new Option(t,t))
+function draw(){
+ const q=el('query').value.trim().replace(/^[#№]/,'')
+ const list=rows.filter(x=>x.images.some(f=>f.name.includes(q)||num(f.id).includes(q))&&x.type.includes(el('kind').value)&&x.kind.includes(el('group').value)&&(!el('region').value||el('region').value===x.region))
+ const k=+el('scale').value
+ el('amount').textContent=list.length+' 个家族 · '+list.reduce((n,x)=>n+x.images.length,0)+' 个形态'
+ grid.style.gridTemplateColumns='repeat(auto-fill,minmax(min(100%,'+Math.max(265,k*160+40)+'px),1fr))'
+ grid.innerHTML=list.map(s=>{
+   const figures=s.images.map(f=>{
+     const png='data:image/png;base64,'+f.src
+     return '<a download="'+num(f.id)+'_'+f.name+'.png" href="'+png+'"><img loading="lazy" width="'+f.w*k+'" height="'+f.h*k+'" src="'+png+'" alt="'+f.name+'"><b>'+num(f.id)+' '+f.name+'</b></a>'
+   }).join('')
+   const label=s.lv?'Lv.'+s.lv+' 进化':s.kind+' · 单一形态'
+   return '<article><h3><span>№ '+s.images.map(f=>num(f.id)).join(' / ')+'</span>'+s.type+'</h3><section>'+figures+'</section><footer>'+label+'<a href="野外手册.html#p'+s.id+'">查看野外手册 →</a></footer></article>'
+ }).join('')||'<p>没有匹配的形态。试试减少筛选条件。</p>'
+}
+el('query').oninput=el('region').onchange=el('kind').onchange=el('group').onchange=el('scale').onchange=draw
+el('night').onclick=()=>document.body.classList.toggle('dark')
+if(/^#\d+$/.test(location.hash)) el('query').value=num(+location.hash.slice(1))
+draw()
+</script></body></html>

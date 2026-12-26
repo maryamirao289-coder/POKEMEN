@@ -1,55 +1,4 @@
-extends SceneTree
-var g
-var file="user://harbor-qa-"+str(Time.get_ticks_usec())+".json"
-func _initialize():go.call_deferred()
-func boot():
-	g=load("res://Main.tscn").instantiate()
-	g.path=file
-	root.add_child(g)
-func shot(name):
-	if OS.get_cmdline_user_args().is_empty():return
-	g.timer=0
-	await process_frame
-	await RenderingServer.frame_post_draw
-	var pic=root.get_texture().get_image()
-	pic.resize(960,540,Image.INTERPOLATE_NEAREST)
-	pic.save_png(OS.get_cmdline_user_args()[0]+"/"+name+".png")
-func key(k):
-	var e=InputEventKey.new()
-	e.pressed=true
-	e.keycode=k
-	g.delay=0
-	g._input(e)
-func clear_text():
-	for i in 25:
-		if g.mode not in ["result","dialog"]:break
-		key(KEY_SPACE)
-func walk_to(x,y):
-	var dest=Vector2i(x,y)
-	var steps={g.pos:[]}
-	var queue=[g.pos]
-	while not queue.is_empty():
-		var p=queue.pop_front()
-		if p==dest:break
-		for d in g.realm.DIRS:
-			if not steps.has(p+d) and not g.blocked(p+d):
-				steps[p+d]=steps[p]+[d]
-				queue.append(p+d)
-	assert(steps.has(dest),"blocked "+str(dest))
-	for d in steps[dest]:g.World.walk(g,d)
-	g.moving=false
-	assert(g.pos==dest)
-func visit(x,y):
-	walk_to(x,y)
-	key(KEY_E)
-	clear_text()
-func click(x,y):
-	var e=InputEventMouseButton.new()
-	e.position=Vector2(x,y)
-	e.button_index=MOUSE_BUTTON_LEFT
-	e.pressed=true
-	g.delay=0
-	g._input(e)
+extends "res://tests/harness.gd"
 func trip():
 	for i in 600:
 		if g.mode=="dialog":clear_text()
@@ -60,6 +9,8 @@ func trip():
 	assert(not g.ui.busy)
 func go():
 	boot()
+	g.db.d.campaign[0].base=100
+	g.db.d.campaign[0].ceiling=100
 	key(KEY_SPACE)
 	clear_text()
 	g.story.quiet=true
@@ -90,6 +41,7 @@ func go():
 	assert(g.guide.waiting)
 	g.enemy.hp=1
 	g.choice=6
+	key(KEY_ENTER)
 	key(KEY_ENTER)
 	clear_text()
 	g.story.quiet=true

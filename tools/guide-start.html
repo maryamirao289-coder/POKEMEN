@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>出发之前 · 星灵物语</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#173348;--bay:#126364;--tile:#fffdf4;--sea:#d9e9df;--gold:#f6c562;--rust:#985415}
+*{box-sizing:border-box}
+body{margin:0;background:#ecf1e6;color:var(--ink);font:15px/1.68 "Microsoft YaHei","PingFang SC",sans-serif}
+main{margin:auto;width:min(1140px,95%);padding:24px 0}
+header{position:relative;overflow:hidden;background:#17364c;border:2px solid #22495b;border-radius:14px;isolation:isolate;color:#fffae1;box-shadow:0 4px #d4dccd;padding:30px clamp(16px,4vw,44px);min-height:198px}
+header img{position:absolute;inset:0 0 0 auto;object-fit:cover;object-position:center 57%;height:100%;width:min(100%,930px);z-index:-1;mask-image:linear-gradient(to left,#000 47%,transparent 98%)}
+header h1{font-size:clamp(27px,4.5vw,42px);letter-spacing:.1em;margin:4px 0 0;line-height:1.28;text-shadow:0 3px #12324b}
+header small{color:#b7efe6;letter-spacing:3px;font-weight:bold}
+header p{font-weight:500;margin:7px 0 18px;font-size:14px}
+header a{display:inline-block;margin-right:10px;padding:5px 12px;border-radius:6px;text-decoration:none;background:var(--gold);color:var(--ink);font-size:14px;font-weight:bold}
+header a:last-child{background:#d6f4de}
+img{image-rendering:pixelated;max-width:100%;vertical-align:middle}
+button,select,input{font:inherit;color:inherit;border-radius:7px;border:1px solid #b9cfc3;background:var(--tile);padding:6px 10px;min-width:0;max-width:100%}
+button,select{cursor:pointer}button:hover,header a:hover{background:#fff2bf}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:17px 0 14px}
+nav button{background:none;border:none;font-weight:650;padding:7px 18px}
+button.on{color:#fffde0;background:var(--bay);box-shadow:0 3px #0f494b}
+a{color:#106860;text-underline-offset:3px}
+article,aside,.card{background:var(--tile);border:1px solid #cbdace;border-radius:12px;box-shadow:0 3px #d8dfd7;padding:21px;min-width:0}
+article{min-height:290px}aside{align-self:start;padding:16px}
+h2{font-size:21px;line-height:1.35;margin:0 0 9px}
+h3{font-size:16px;color:#175e59;margin:17px 0 6px}
+h3:first-child{margin-top:0}
+b{color:var(--rust)}small,footer{color:#536668;font-size:13px}
+p{margin:6px 0 12px}
+kbd{font:bold 13px Consolas,monospace;display:inline-block;background:#23435a;color:#fff6dc;border-radius:4px;box-shadow:0 2px #122e40;padding:2px 6px}
+footer{padding:14px 6px 3px}hr{border:none;border-top:1px solid #dae3d8;margin:15px 0}
+.split{display:grid;grid-template-columns:minmax(268px,.7fr) minmax(0,1.6fr);gap:14px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:11px 0}
+label{display:flex;flex-direction:column;font-size:14px;gap:5px}
+label.wide,.wide{grid-column:1/-1}
+label.check{flex-direction:row;align-items:center}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--bay)}
+input[type=range]{padding:0;accent-color:var(--bay)}
+.columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:15px}
+.card>img{width:100%;height:96px;object-fit:cover;border-radius:8px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.summary{background:#e6f1e3;padding:12px 15px;margin-top:10px;border-left:4px solid #58a089;border-radius:7px}
+.member{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:9px;min-height:58px;border-bottom:1px solid #dae2d8}
+.member:last-child{border-bottom:none}.member img,.orb img{object-fit:contain}
+.member button{font-size:13px;padding:2px 7px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}td,th{text-align:left;padding:6px 10px;border-bottom:1px solid #e5e9e0}th{background:#e7eee2}
+th:first-child,td:first-child{position:sticky;left:0}
+td:first-child{background:#fffdf4}td.wrap{white-space:normal;min-width:162px}
+td.meter{width:60%;min-width:120px}td.meter i{display:block;background:#e4eadf;border-radius:5px;overflow:hidden}
+td.meter i span{height:8px;display:block;background:#268774}
+td.win,td.win:first-child{background:#cbebdd;font-weight:700}td.loss{background:#ffdfcd;color:#913b31}
+.caps{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.caps em{font-size:14px;font-style:normal;background:#e5eee5;border-radius:5px;padding:4px 9px}
+.team{display:flex;gap:12px;justify-content:center;margin:9px 0 20px}
+.team a{display:flex;flex-direction:column;text-align:center;text-decoration:none;align-items:center;background:#e5f0df;border:1px solid #c9decc;border-radius:11px;flex:1;min-width:0;padding:5px}
+.team a img{width:96px}.team a:hover{background:#fbe7ad}
+.sky{object-fit:cover;width:100%;height:150px;border-radius:8px}
+.weather{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.weather div{background:#e2ebdf;padding:9px;text-align:center;border-radius:7px}
+.weather .on{color:#163a48;background:#ffdf91}
+.weather span{display:block;font-weight:bold;font-size:18px}
+@media(max-width:850px){.split,.columns{grid-template-columns:1fr}.columns{gap:10px}article,aside,.card{padding:16px}main{padding-top:12px}header{padding:18px}header img{opacity:.6}nav button{padding:5px 10px}.team{gap:5px}.weather{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></head>
+<body><main>
+<header><img alt="" id="banner"><small>星灵物语　·　云岭线　 V/*VERSION*/</small><h1>出发之前</h1>
+<p id="counts"></p><a href="野外手册.html">野外手册 ↗</a><a href="星灵形态图鉴.html">形态图鉴 ↗</a></header>
+<nav aria-label="旅行准备">
+<button data-view="start">前几步</button>
+<button data-view="squad">队伍搭配</button>
+<button data-view="capture">收服测算</button>
+<button data-view="weather">天气与相遇</button>
+<button data-view="keys">操作速查</button>
+</nav><div id="view"></div>
+<footer>所有数据都取自本版游戏。此页在本地计算，不访问网络和玩家存档。单击物品与伙伴名称可查看手册。</footer>
+</main><script>
+'use strict'
+const D=/*DATA*/, $=id=>document.getElementById(id), mount=$('view')
+const art=D.artwork, src=s=>'data:image/png;base64,'+s, db=k=>D[k][0], fmt=(x,n=2)=>String(x).padStart(n,'0')
+const hero=(n,cls='')=>'<img class="'+cls+'" alt="" src="'+src(art.covers[n])+'">'
+const icon=(i,w=29)=>'<img width="'+w+'" height="'+w+'" alt="" src="'+src(art.icons[i.sheet+'-'+fmt(i.icon)])+'">'
+const img=(id,w)=>'<img width="'+w+'" height="'+w+'" alt="" src="'+src(art.spirits[id])+'">'
+const link=(code,label)=>'<a href="野外手册.html#'+code+'">'+label+'</a>'
+const partner=id=>link('p'+id,D.spirits[id].name), thing=id=>link('i'+id,D.items[id].name)
+const types=s=>[s.primary,s.secondary].filter(t=>t!=='-')
+const zone=z=>link('z'+z,D.zones[z].name), family=f=>D.spirits[f.family]
+const choose=(arr,current)=>arr.map(([v,name])=>'<option value="'+v+'"'+(String(v)===String(current)?' selected':'')+'>'+name+'</option>').join('')
+const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.split(' ').map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td'+(Array.isArray(c)?' class="'+c[0]+'"':'')+'>'+(Array.isArray(c)?c[1]:c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const caps=list=>'<div class="caps">'+list.map(x=>'<em>'+x+'</em>').join('')+'</div>'
+const num=(x,mx=9999,mn=1)=>Math.max(mn,Math.min(mx,Math.floor(+x||mn)))
+const keys=s=>s.split('|').map(x=>'<kbd>'+x+'</kbd>').join(' ')
+const controls=(fields,x)=>'<div class="split"><aside>'+fields+'</aside><article id="output">'+x+'</article></div>'
+const P=db('campaign'),F=db('field'),C=db('combat'),tech=db('technique'),stats=db('stats')
+const first=D.starters.map(s=>D.forms.find(f=>f.family===s.species))
+$('banner').src=src(art.covers[27])
+$('counts').textContent=D.forms.length+' 个形态　/　'+D.skills.length+' 种招式　/　'+D.items.length+' 种物品'
+let page='start'
+
+function start(){
+ const path=[
+ [0,'01　第一位伙伴','选择一位 Lv.'+db('training').starter+' 的伙伴，去南边的高草再收服两位。每一步都有概率触发战斗。地图按 '+keys('T')+' 休整并切换昼夜，按 '+keys('R')+' 开关避敌。'],
+ [7,'02　风铃与旧航图','向村东走，挑战暮星鸮。按 '+keys('V')+' 追踪'+link('q0','风铃归湾')+'，先去'+zone(2)+'与'+zone(7)+'。路上点击居民，就会走到身边对话。'],
+ [14,'03　第一班西渡船','第一枚徽章到手后，从村里南门去潮灯港，在西渡口上船。按 '+keys('G')+' 后再按 '+keys('Tab')+' 查看八座岛。用 '+keys('C')+' 制作道具，按 '+keys('L')+' 读回信。']
+ ]
+ const cards=path.map(([n,title,p])=>'<div class="card">'+hero(n)+'<h3>'+title+'</h3>'+p+'</div>').join('')
+ const trio=first.map((f,i)=>'<a href="野外手册.html#p'+f.family+'">'+img(f.id,96)+'<strong>'+f.name+'</strong><small>'+D.starters[i].role+'</small></a>').join('')
+ return '<div class="columns">'+cards+'</div><div class="split"><aside><h2>伙伴怎么选</h2><div class="team">'+trio+'</div>'+D.starters.map(x=>'<p><b>'+D.spirits[x.species].name+'</b>　'+x.intro+'</p>').join('')+'</aside><article><h2>野外第一战</h2>'+
+ '<p>按 '+keys('1|2|3|4')+' 直接出招，按 '+keys('F')+' 查看详细效果。零耗能招式可积攒能量。不要一直耗能，留意对方的弱点和剩余体力。</p>'+
+ '<p>收服野生星灵时，目标体力越低，成功率越高。默认在体力高于 '+C.safe_hp+'% 时留手。降到这条线或以下后，普通攻击可能直接击倒目标。按 '+keys('B')+' 查看收服球，'+keys('R')+' 选中当前最合适的一颗，确认后才会投出。</p>'+
+ '<div class="summary">想提前试算？切到「收服测算」页面，调整目标体力、回合数和天气，对比所有收服球。</div>'+
+ '<h3>两枚徽章后的云岭线</h3><p>去'+zone(db('railway').entry)+'东南站台，或在 '+keys('V')+' 第四页追踪'+link('q'+db('railway').task,'春天的第一列车')+'。查线途中按 '+keys('G')+' 切到云岭线，查看各站开放情况。已到访的车站可在 '+keys('M')+' 快速旅行。</p>'+
+ '<h3>保存和找回进度</h3><p>地图按 '+keys('F5')+' 快速保存。按 '+keys('F6')+' 管理手动档，选中槽位后按 '+keys('F5')+' 写入，'+keys('F9')+' 读取。若有历史记录，用 '+keys('V')+' 翻到备份和旧版存档页。删除只对可写档位开放。</p></article></div>'
+}
+
+function keyboard(){
+ const groups=[
+  ['探索地图',[
+   ['WASD|↑↓←→','移动。点击地图会自动寻路，点击 NPC 会靠近并互动。'],
+   ['Enter|空格|E|Z','确认或互动。Esc 返回，鼠标右键也可取消。'],
+   ['G|Tab','世界地图。切换风铃群岛、候风邮路和云岭线，鼠标滚轮缩放，拖动查看，Home 复位。'],
+   ['M|N','M 查看旅行地点与分布，N 开关小地图。'],
+   ['V|Y|J|L','任务追踪、异闻、调查委托、旅途手记。'],
+   ['Q|K|I','队伍与仓库、技能配置、图鉴。图鉴内按 R 展开家族图册。'],
+   ['Q|C','从队伍进入编队。数字找家族，Tab 按状态、T 按属性筛选，R 排序，V 查看个体值。'],
+   ['E|L','编队中按 E 预览换位，L 打开常用阵容。R 记录当前阵容，E 调用。清除方案只删方案，伙伴都会保留。'],
+   ['H|B|C','背包、商店、随行工坊。'],
+   ['R|T|Tab','开关避敌、切换日夜并恢复、轮换首发。'],
+   ['Esc|P|F11','游戏设置、音乐开关、全屏切换。在设置中按 R 打开唱片架。'],
+   ['F5|F6','快速保存、手动存档管理。']
+  ]],
+  ['战斗回合',[
+   ['1|2|3|4','直接出招。看预览请先用方向键选中或移动鼠标，再按 F 查看。'],
+   ['Q|H','选择替补、使用战斗补给。队友倒下后可指定接替者。'],
+   ['B|R','B 进入投球页，R 在投球页选中最合适的球，确认后投出。'],
+   ['R','野外战斗主面板切换高血留手和全力攻击。'],
+   ['C|X','使用净露、退出战斗。重要挑战会提示二次确认。'],
+   ['空格','战斗演出期间跳过当前演出。非演出期间为确认。']
+  ]],
+  ['旅途小贴士',[
+   ['I|C','图鉴中可申请育幼，收集只在高等级区域出现的幼体。'],
+   ['Y|T','异闻页选定目标后等待天气或时段。R 标记，E 前往。'],
+   ['F','异闻页和挑战对话中打开备战手册。左右翻看对手，上下选择同行伙伴，确认后更改首发。'],
+   ['V|Enter','选择目标后跟随。途中遇敌或交谈，结束后可接续路线。'],
+   ['G|Tab','拿到第一枚徽章后，前往潮灯港西渡口登船。']
+  ]]
+ ]
+ return '<div class="columns">'+groups.map(([title,rows])=>'<article><h2>'+title+'</h2>'+rows.map(([kk,text])=>'<hr>'+keys(kk)+'<p>'+text+'</p>').join('')+'</article>').join('')+'</div>'
+}
+function capture(){
+ const inputs='<h2>野外投球</h2><div class="opts">'+
+ '<label>当前体力<input id="hp" min="1" type="number" value="15"></label>'+
+ '<label>体力上限<input id="max" min="1" type="number" value="55"></label>'+
+ '<label>回合数<input id="turn" min="1" type="number" value="1"></label>'+
+ '<label>天气<select id="sky">'+choose(D.climates.map(x=>[x.condition,x.condition]),'晴')+'</select></label>'+
+ [['dark','夜晚'],['status','有异常状态'],['new','尚未结缘此形态'],['rare','超稀有星灵']].map(([k,n])=>'<label class="check"><input type="checkbox" id="'+k+'" '+(k==='new'?'checked':'')+'>'+n+'</label>').join('')+
+ '</div><hr><div id="forecast"></div><p><small>仅适用于可收服的野生目标。神兽试炼胜利后直接结缘。多颗球概率相同，优先列出标价更低的球。</small></p>'
+ mount.innerHTML=controls(inputs,'')
+ calculate()
+}
+
+function chanceList(hp,max,turn,sky,dark,status,fresh,rare){
+ const base=P.base+Math.round(P.weak*(1-hp/max))+(status?P.status:0)-(rare?P.rare:0)
+ const enabled={始终:true,首轮:turn===1,缠斗:turn>=tech.late_round,低血:hp*100<=max*tech.low_hp,异常:status,新种:fresh,夜晚:dark}
+ return D.balls.map(b=>{
+   const i=D.items[b.item]
+   const boost=(enabled[b.condition]??(b.condition===sky))?i.value:0
+   return {b,i,boost,rate:Math.max(C.min_catch,Math.min(P.ceiling,base+boost))}
+ }).sort((x,y)=>y.rate-x.rate||x.i.price-y.i.price||x.b.id-y.b.id)
+}
+function calculate(){
+ const max=num($('max').value),hp=num($('hp').value,max),turn=num($('turn').value)
+ const rows=chanceList(hp,max,turn,$('sky').value,$('dark').checked,$('status').checked,$('new').checked,$('rare').checked)
+ const winner=rows[0]
+ $('forecast').innerHTML='<h3>推荐 '+thing(winner.i.id)+'</h3><p>目标剩余 '+hp+' / '+max+'，约 '+(100*hp/max).toFixed(1)+'%。</p><div class="summary">'+winner.b.text+'。单次收服率 <b>'+winner.rate+'%</b>。</div>'+
+ '<p>'+(hp*100>C.safe_hp*max?'默认留手开启时，致命攻击保留 1 点体力。':'一般攻击可能直接击倒目标。可使用带「留」效果的招式。')+'</p>'
+ $('output').innerHTML='<div class="top"><h2>收服球比较</h2><small>回合 '+turn+'　·　最高 '+P.ceiling+'%</small></div>'+
+ table('收服球 条件 加成 概率 对比',rows.map(({i,b,boost,rate})=>[icon(i)+thing(i.id),b.condition,boost?'+'+boost:'—',rate+'%',['meter','<i><span style="width:'+rate+'%"></span></i>']]))+
+ '<p><small>结果假设各种球都有库存。游戏内的 R 推荐只会选择背包里现有的球。调整体力时，计算值会限制在 1 到上限之间。</small></p>'
+}
+const attrs=[...new Set(D.matrix.map(x=>x.source))]
+function factor(t,s){
+ const n=D.matrix.filter(r=>r.source===t&&types(s).includes(r.target)).reduce((n,r)=>n*r.percent/100,1)
+ return Math.min(stats.affinity_max/100,Math.max(stats.affinity_min/100,n))
+}
+let members=first.map(f=>f.id)
+const byId=n=>D.forms.find(f=>f.id===n)
+function roster(){
+ const fields='<h2>同行伙伴</h2><small>先选一支队伍，再看它共同害怕的属性。选择哪一形态都按家族属性计算。</small><div id="members"></div>'+
+ '<div class="opts"><label class="wide">名称、属性或编号<input id="query" type="search" placeholder="输入家族名或编号"></label>'+
+ '<label class="wide">候选形态<select id="who"></select></label><button id="join">加入队伍</button><button id="empty">清空选择</button></div><div id="teamNote" role="status"></div>'
+ mount.innerHTML=controls(fields,'')
+ listChoices()
+ summarizeTeam()
+}
+
+function listChoices(){
+ const q=$('query').value.trim().replace(/^[#№]/,'')
+ const group=D.forms.filter(f=>(fmt(f.id,3)+' '+f.name+' '+family(f).name+' '+types(family(f)).join('/')).includes(q))
+ $('who').innerHTML=choose(group.map(f=>[f.id,fmt(f.id,3)+' '+f.name+'　'+types(family(f)).join('/')]),-1)
+ $('join').disabled=group.length===0||members.length>=db('rules').max_party
+}
+function summarizeTeam(){
+ const forms=members.map(byId),max=db('rules').max_party
+ $('members').innerHTML=forms.map((f,i)=>'<div class="member">'+img(f.id,44)+'<div>'+link('p'+f.family,f.name)+'<br><small>'+types(family(f)).join('/')+'</small></div><button data-out="'+i+'" aria-label="移除'+f.name+'">移除</button></div>').join('')
+ $('teamNote').textContent=members.length+' / '+max+' 位。'+(members.length>=max?'先移除一位再添加。':'可尝试不同的属性搭配。')
+ if(!forms.length){$('output').innerHTML='<h2>空队伍</h2><p>在候选形态中选择一位，按加入队伍。</p>';return}
+ const rows=attrs.map(t=>({t,ratios:forms.map(f=>factor(t,family(f)))}))
+ const weak=rows.filter(x=>x.ratios.filter(y=>y>1).length>=2)
+ const tanks=rows.filter(x=>x.ratios.some(y=>y<1))
+ const danger=rows.filter(x=>x.ratios.every(y=>y>=1)&&x.ratios.some(y=>y>1))
+ const labels=x=>x.map(r=>r.t).join('、')||'无'
+
+ $('output').innerHTML='<h2>全队承伤倍率</h2>'+caps(['能抵抗 '+tanks.length+' 类属性','共同弱点 '+labels(weak)])+
+ '<p>无人抵抗且有弱点的属性　<b>'+labels(danger)+'</b></p>'+
+ table('来袭属性 '+forms.map(f=>f.name).join(' '),rows.map(({t,ratios})=>[t,...ratios.map(n=>[n<1?'win':n>1?'loss':'',n===1?'—':'×'+n.toFixed(2)])]))+
+ '<div class="summary">绿色格表示抵抗，橙色格表示弱点，横线为等倍。双属性倍率相乘后限制在 ×'+stats.affinity_min/100+' 至 ×'+stats.affinity_max/100+'。这里只比较受击属性，实际伤害还与招式、能力、装备、天气和状态有关。</div>'
+}
+function weather(){
+ const opts='<h2>安排出发时间</h2><div class="opts"><label class="wide">地表区域<select id="land">'+choose(D.zones.map(z=>[z.id,z.name]),14)+'</select></label>'+
+ '<label>游戏第几天<input type="number" id="day" min="1" value="1"></label>'+
+ '<label>当地时刻<input type="time" id="clock" value="08:00"></label>'+
+ '<label class="check wide"><input type="checkbox" id="scent">已使用苇叶香</label></div><div id="local"></div>'
+ mount.innerHTML=controls(opts,'')
+ forecast()
+}
+function skyAt(z,day,t){
+ const sequence=D.regions[z].climate
+ return sequence[(day*F.day_shift+Math.floor(t/F.forecast_minutes)+z*F.weather_shift)%sequence.length]
+}
+function grassRate(z,sky,bait){
+ const env=db('exploration'),r=D.zones[z].rate+(sky==='雨'?env.rain:sky==='雾'?-env.fog:0)
+ const row=db('mailrun')
+ return Math.max(0,Math.min(100,bait?Math.min(row.grass_cap,r+row.lure_bonus):r))
+}
+const timeString=t=>fmt(Math.floor(t/60))+':'+fmt(t%60)
+function forecast(){
+ const id=+$('land').value,day=num($('day').value,9999999),clock=($('clock').value||'08:00').split(':')
+ const t=Number(clock[0])*60+Number(clock[1]),z=D.zones[id], sky=skyAt(id,day,t),rate=grassRate(id,sky,$('scent').checked)
+ const windows=Array.from(D.regions[id].climate,(_,k)=>k*F.forecast_minutes)
+ const night=t>=F.dusk||t<F.dawn
+ const calendar=D.omens.filter(o=>o.zone===id)
+ $('local').innerHTML=hero(D.railstops.find(r=>r.zone===id)?.backdrop??id,'sky')+'<h3>'+zone(id)+' · '+sky+'</h3>'+caps([night?'夜晚':'白天','高草每步 '+rate+'%'])+
+ '<p><small>这里按地表天气和普通遭遇表计算。避敌期间不会随机遇敌。异闻、特殊钓点和追踪加成另算。</small></p>'+
+ (calendar.length?'<h3>当地异闻</h3>'+calendar.map(o=>'<p>'+link('o'+o.id,D.spirits[o.species].name)+'　'+o.condition+' '+(o.condition===sky||o.condition===(night?'夜晚':'白天')?'✓':'')+'</p>').join(''):'')
+
+ const pod=d=>'<div class="weather">'+windows.map(m=>'<div class="'+(d===day&&m<=t&&t<m+F.forecast_minutes?'on':'')+'">'+timeString(m)+'<span>'+skyAt(id,d,m)+'</span></div>').join('')+'</div>'
+ const pool=D.encounters.filter(e=>e.zone===id)
+ $('output').innerHTML='<h2>第 '+day+' 天</h2>'+pod(day)+'<h3>明天</h3>'+pod(day+1)+'<h3>草丛分布</h3>'+
+ table('伙伴 野生等级 遭遇后占比 单步概率',pool.map(e=>[partner(e.species),e.low+'～'+e.high,e.weight+'%',(e.weight*rate/100).toFixed(2)+'%']))+
+ '<div class="summary">单步概率为每步遇敌率乘以遭遇后占比。天气每 '+F.forecast_minutes/60+' 小时一档，白天从 '+timeString(F.dawn)+' 到 '+timeString(F.dusk)+'。异闻的勾号只说明天气或时段匹配，其他条件可点伙伴名查看。</div>'
+}
+function openTab(){
+ const code=location.hash.slice(1)
+ page=['start','squad','capture','weather','keys'].includes(code)?code:'start'
+ document.querySelectorAll('[data-view]').forEach(el=>{el.classList.toggle('on',el.dataset.view===page);el.setAttribute('aria-pressed',String(el.dataset.view===page))})
+ if(page==='squad')roster()
+ else if(page==='capture')capture()
+ else if(page==='weather')weather()
+ else mount.innerHTML=page==='keys'?keyboard():start()
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ if(b.dataset.view)location.hash=b.dataset.view
+ else if(page==='squad'){
+   if(b.id==='join'&&$('who').value&&members.length<db('rules').max_party)members.push(+$('who').value)
+   else if(b.id==='empty')members=[]
+   else if(b.hasAttribute('data-out'))members.splice(+b.dataset.out,1)
+   else return
+   summarizeTeam()
+   listChoices()
+ }
+})
+mount.addEventListener('input',e=>{
+ if(page==='capture')calculate()
+ if(page==='squad'&&e.target.id==='query')listChoices()
+ if(page==='weather')forecast()
+})
+window.addEventListener('hashchange',openTab)
+openTab()
+</script></body></html>

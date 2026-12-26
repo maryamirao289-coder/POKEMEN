@@ -1,6 +1,7 @@
 config_version=5
 [application]
 config/name="星灵物语 · 风铃湾"
+config/version="1.7.0"
 run/main_scene="res://Main.tscn"
 [display]
 window/size/viewport_width=480
@@ -14,4 +15,3 @@ window/stretch/scale_mode="integer"
 renderer/rendering_method="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.1,0.2,0.25,1)
-

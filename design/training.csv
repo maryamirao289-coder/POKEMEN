@@ -1,0 +1,2 @@
+id,wild_base,per_level,curve,boss_bonus,trainer_rate,catchup,extra_cap,grace,field_heal,coin_scale,repeat_xp,repeat_coin,rematch_min,rematch_max,rematch_step,starter
+0,21,5,9,55,132,5,45,2,14,1,60,25,30,50,3,4

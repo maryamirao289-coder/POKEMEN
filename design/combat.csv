@@ -1,0 +1,2 @@
+id,attack_flat,attack_growth,ratio_offset,power_basis,boost,penalty,shield,slow,haste,paralysis,poison,burn,leech,restore,cleanse,buff_turns,ailment_turns,sleep_guard,safe_hp,execute_hp,hit_energy,min_catch
+0,820,77,20,42,125,75,40,60,150,20,9,5,45,32,5,4,3,2,50,50,1,2

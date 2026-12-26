@@ -1,25 +1,43 @@
-// Run with Node.js after rebuilding balance.json or changing sprites.
+// Regenerate both portable, offline guides from the same database as the game.
+// Use --check to verify the tracked HTML and all referenced PNGs without writing.
 const fs = require('node:fs')
 const path = require('node:path')
 const root = path.resolve(__dirname, '..')
-const read = name => fs.readFileSync(path.join(root, name), 'utf8')
+const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const data = JSON.parse(read('data/balance.json'))
+const check = process.argv.includes('--check')
+const version = read('project.godot').match(/^config\/version="([^"]+)"/m)[1]
 const rows = data.spirits.map(s => {
   const n = String(s.id + 1).padStart(3, '0')
-  const images = [s.name, s.evolved].map((name, i) =>
-    fs.readFileSync(path.join(root, 'assets/spirits', n + '_' + 'AB'[i] + '_' + name + '.png')).toString('base64'))
-  return {n, a:s.name, b:s.evolved, lv:String(s.evolve),
-    type:[s.primary, s.secondary].filter(t => t !== '-').join(' / '), images}
+  const forms = data.forms.filter(f => f.family === s.id)
+  if (forms.length !== (s.evolve ? 2 : 1)) throw Error('Invalid forms for ' + s.name)
+  const images = forms.map(({name, advanced, id}) => {
+    const file = n + '_' + (advanced ? 'B' : 'A') + '_' + name + '.png'
+    const bytes = fs.readFileSync(path.join(root, 'assets/spirits', file))
+    if (bytes.toString('ascii', 1, 4) !== 'PNG') throw Error(file)
+    return {id, name, w:bytes.readUInt32BE(16), h:bytes.readUInt32BE(20), src:bytes.toString('base64')}
+  })
+  const kind = data.trials.some(t => t.species === s.id) ? '神兽' : s.evolve ? '成长' : '珍稀'
+  const zone = data.encounters.find(r=>r.species===s.id)?.zone
+  const region = zone>=data.railway[0].origin?'rail':zone>=data.mailrun[0].origin?'new':'old'
+  return {id:s.id, images, lv:s.evolve, kind,region, type:[s.primary, s.secondary].filter(t => t !== '-').join(' / ')}
 })
-for (const [file, begin, end, values] of [
-  ['docs/星灵形态图鉴.html', 'const rows=', ',el=x=>', rows],
-  ['docs/野外手册.html', 'const D=', ',el=id=>', data]
-]) {
-  const html = read(file)
-  const from = html.indexOf(begin)
-  const to = html.indexOf(end, from)
-  if (from < 0 || to < 0) throw Error('Unexpected format in ' + file)
-  const payload = JSON.stringify(values).replaceAll('<', '\\u003c')
-  const updated = html.slice(0, from + begin.length) + payload + html.slice(to)
-  fs.writeFileSync(path.join(root, file), updated)
+function write(file, source, values) {
+  const html = read(source).replaceAll('\r\n','\n')
+  const payload = JSON.stringify(values).replaceAll('<','\\u003c')
+  if (html.split('/*DATA*/').length !== 2) throw Error(source)
+  const text = html.replace('/*DATA*/', () => payload).replace('/*VERSION*/', version)
+  if (check) {
+    if (text !== read(file).replaceAll('\r\n','\n')) throw Error('Rebuild ' + file)
+  } else fs.writeFileSync(path.join(root, file), text)
 }
+write('docs/星灵形态图鉴.html', 'tools/guide-dex.html', rows)
+const encode = filename => fs.readFileSync(path.resolve(root,'assets',filename)).toString('base64')
+const artwork = {
+  spirits: Object.fromEntries(rows.flatMap(r=>r.images).map(f=>[f.id,f.src])),
+  covers: Object.fromEntries([...new Set(data.scores.map(r=>r.cover).concat(Array.from({length:28},(_,i)=>i)))].map(k=>[k,encode('panoramas/scene-'+String(k).padStart(2,'0')+'.png')])),
+  icons: Object.fromEntries([...new Set(data.items.map(i=>i.sheet+'-'+String(i.icon).padStart(2,'0')))].map(k=>[k,encode('scenery/tile-'+k+'.png')]))
+}
+write('docs/野外手册.html', 'tools/guide-field.html', {...data,artwork})
+write('docs/出发之前.html', 'tools/guide-start.html', {...data,artwork})
+console.log('PASS GUIDES', version, rows.length, 'families', data.forms.length, 'sprites', data.skills.length, 'skills')

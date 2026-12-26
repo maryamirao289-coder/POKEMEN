@@ -1,0 +1,241 @@
+extends SceneTree
+# Native source importer. Run with --script tools/slice-atlas.gd -- 1 [--write].
+# Source art is immutable. A connected silhouette determines its own extent,
+# not an arbitrary crop at the 25% mark (antennae often cross that mark).
+const SIZE=80
+const GROUND=71
+const PALETTE=20
+const FIRST=145
+const SHEET="res://art-source/isles/isles-%02d.png"
+const OUT="res://assets/spirits/"
+const QA="res://local-archive/v16-qa/"
+const CUT=140
+var width
+var height
+var sheet
+var scenery=false
+var pixels
+var cell_size
+var owner=PackedInt32Array()
+var threshold
+const SCENERY="res://assets/scenery/"
+const SIZES={
+	9:[[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[92,61],[93,62],[94,62],[94,62],[34,26],[48,34],[54,40],[48,37]],
+	10:[[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[26,24],[30,28],[27,24],[24,21],[23,29],[32,24],[26,31],[26,29]],
+	11:[[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16]],
+	12:[[44,35],[46,42],[46,40],[40,34],[25,19],[23,19],[23,21],[25,23],[20,19],[28,26],[30,27],[14,20],[34,24],[29,26],[26,26],[29,27]]
+}
+
+func find_shapes():
+	var queue=PackedInt32Array()
+	queue.resize(width*height)
+	owner.resize(width*height)
+	owner.fill(0)
+	var group=0
+	var blobs=[]
+	var dirs=[-1,1,width,-width,width-1,width+1,-width-1,-width+1]
+	for start in width*height:
+		if owner[start] or pixels[start*4+3]<CUT:continue
+		group+=1
+		var l=start%width
+		var r=l
+		var top=start/width
+		var bottom=top
+		var read=0
+		var end=1
+		queue[0]=start
+		owner[start]=group
+		while read<end:
+			var at=queue[read]
+			read+=1
+			var x=at%width
+			var y=at/width
+			l=mini(l,x)
+			r=maxi(r,x)
+			bottom=maxi(bottom,y)
+			for d in dirs:
+				var j=at+d
+				if j<0 or j>=width*height or absi(j%width-x)>1:continue
+				if owner[j] or pixels[j*4+3]<CUT:continue
+				owner[j]=group
+				queue[end]=j
+				end+=1
+		if end<45:continue
+		var rect=Rect2i(l,top,r-l+1,bottom-top+1)
+		var cell=Vector2i(Vector2(rect.get_center())/cell_size)
+		blobs.append({"id":group,"bounds":rect,"area":end,"cell":cell.y*4+cell.x})
+	blobs.sort_custom(func(a,b):return a.area>b.area)
+	var slots={}
+	for b in blobs:
+		if b.cell not in slots:
+			slots[b.cell]={"bounds":b.bounds,"parts":[b.id],"area":b.area}
+			continue
+		var main=slots[b.cell]
+		if b.area>100 and main.bounds.grow(38).intersects(b.bounds):
+			main.parts.append(b.id)
+			main.bounds=main.bounds.merge(b.bounds)
+			main.area+=b.area
+	for i in 16:
+		if not slots.has(i) or slots[i].area<threshold:
+			printerr("Sheet ",sheet," cannot identify cell ",i)
+			return {}
+	return slots
+
+# A single clustered palette per character retains bright eyes and dark ink.
+# Quantising the source colours before clustering removes JPEG-like edge noise.
+func palette_for(samples):
+	var counts={}
+	var input=[]
+	for v in samples:
+		if v.x<0:continue
+		var c=Vector3(roundf(v.x/6)*6,roundf(v.y/6)*6,roundf(v.z/6)*6)
+		if c not in counts:
+			counts[c]=0
+			input.append(c)
+		counts[c]+=1
+	var result=[Vector3(19,23,52),Vector3(250,248,232)]
+	var distances=[]
+	distances.resize(input.size())
+	distances.fill(300000.0)
+	while result.size()<PALETTE:
+		var best=-1.0
+		var next=Vector3.ZERO
+		for i in input.size():
+			var c=input[i]
+			if result.size()==2:distances[i]=c.distance_squared_to(result[0])
+			distances[i]=minf(distances[i],c.distance_squared_to(result[-1]))
+			var score=distances[i]*sqrt(counts[c])
+			if score>best:
+				best=score
+				next=c
+		if best<64:break
+		result.append(next)
+	for step in 7:
+		var totals=[]
+		var weights=[]
+		totals.resize(result.size())
+		weights.resize(result.size())
+		totals.fill(Vector3.ZERO)
+		weights.fill(0)
+		for c in input:
+			var k=nearest(c,result)
+			totals[k]+=c*counts[c]
+			weights[k]+=counts[c]
+		for k in result.size():
+			if weights[k]:result[k]=totals[k]/weights[k]
+	return result
+
+func nearest(c,palette):
+	var best=0
+	var distance=INF
+	for i in palette.size():
+		var d=c.distance_squared_to(palette[i])
+		if d<distance:
+			distance=d
+			best=i
+	return best
+
+func sample(area,parts,uv,step):
+	var colors=[]
+	var center=Vector3.ZERO
+	for dx in [-0.30,0,0.30]:
+		for dy in [-0.30,0,0.30]:
+			var pos=Vector2i(uv+Vector2(dx,dy)*step)
+			if not area.has_point(pos):continue
+			var j=pos.x+width*pos.y
+			if owner[j] not in parts:continue
+			var o=j*4
+			var c=Vector3(pixels[o],pixels[o+1],pixels[o+2])
+			colors.append(c)
+			center+=c
+	if colors.size()<4:return -Vector3.ONE
+	center/=colors.size()
+	# Nearest actual sample to the local mean, to keep the edge hard.
+	return colors[nearest(center,colors)]
+
+func sprite(blob,i):
+	var box=blob.bounds
+	var target=68 if i%2 else 52
+	var step=float(maxi(box.size.x,box.size.y))/target
+	var size=Vector2i((Vector2(box.size)/step).round())
+	var origin=Vector2i((SIZE-size.x)/2,GROUND-size.y+1)
+	var scale_px=Vector2(step,step)
+	if scenery:
+		var dimensions=SIZES[sheet][i] if sheet in SIZES else [16,16]
+		size=Vector2i(dimensions[0],dimensions[1])
+		origin=Vector2i.ZERO
+		scale_px=Vector2(box.size)/Vector2(size)
+	var raw=[]
+	for y in size.y:
+		for x in size.x:
+			var uv=Vector2(box.position)+Vector2(x+0.5,y+0.5)*scale_px
+			raw.append(sample(box,blob.parts,uv,scale_px))
+	var palette=palette_for(raw)
+	var img=Image.create_empty(size.x if scenery else SIZE,size.y if scenery else SIZE,false,Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	var ink=Vector3(22,25,49)
+	for y in size.y:
+		for x in size.x:
+			var k=y*size.x+x
+			if raw[k].x<0:continue
+			var color=palette[nearest(raw[k],palette)]
+			var outline=x==0 or y==0 or y==size.y-1 or x==size.x-1
+			if not outline:
+				for j in [k-1,k+1,k-size.x,k+size.x]:
+					if raw[j].x<0:outline=true;break
+			if outline and color.length()>145:color=ink
+			img.set_pixelv(Vector2i(x,y)+origin,Color(color.x/255,color.y/255,color.z/255))
+	# The game mirrors opponents, so the exported default faces right.
+	if not scenery:img.flip_x()
+	return img
+
+func _initialize():
+	var args=OS.get_cmdline_user_args()
+	if not args.size() or not args[0].is_valid_int():quit(1);return
+	sheet=int(args[0])
+	if sheet not in range(1,17) and sheet not in range(31,39):quit(1);return
+	scenery=sheet in range(9,17)
+	var path_name="res://art-source/rail/rail-%02d.png"%(sheet-30) if sheet>=31 else SHEET%sheet
+	var source=Image.load_from_file(ProjectSettings.globalize_path(path_name))
+	if source==null:quit(1);return
+	source.convert(Image.FORMAT_RGBA8)
+	width=source.get_width()
+	height=source.get_height()
+	pixels=source.get_data()
+	cell_size=Vector2(width,height)/4.0
+	threshold=width*height/500
+	var cells=find_shapes()
+	if cells.is_empty():quit(1);return
+	var list=FileAccess.open("res://design/spirits.csv",FileAccess.READ)
+	list.get_csv_line()
+	var names={}
+	while not list.eof_reached():
+		var row=list.get_csv_line()
+		if row.size()>=3:names[int(row[0])]=[row[1],row[2]]
+	var start=209+(sheet-31)*8 if sheet>=31 else FIRST+(sheet-1)*8
+	if "--write" in args and not scenery and not names.has(start+7):
+		printerr("Missing species definitions")
+		quit(1)
+		return
+	if scenery and "--write" in args:DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SCENERY))
+	var extent=98 if sheet==9 else 54 if scenery else SIZE
+	var preview=Image.create_empty(4*extent,4*extent,false,Image.FORMAT_RGBA8)
+	preview.fill(Color("abcbbf"))
+	for i in 16:
+		var slot=cells[i]
+		var img=sprite(slot,i)
+		var dest=Vector2i(i%4,i/4)*extent
+		var span=Vector2i(extent,extent)
+		if i%4>1:preview.fill_rect(Rect2i(dest,span),Color("405269"))
+		preview.blend_rect(img,Rect2i(Vector2i.ZERO,img.get_size()),dest+(span-img.get_size())/2)
+		if "--write" in args:
+			var family=start+i/2
+			var path=SCENERY+"tile-%02d-%02d.png"%[sheet,i] if scenery else OUT+"%03d_%s_%s.png"%[family+1,"AB"[i%2],names[family][i%2]]
+			if img.save_png(ProjectSettings.globalize_path(path))!=OK:quit(1);return
+		print("%02d"%i," ",slot.bounds," ",slot.area)
+	var zoom=2 if sheet==9 else 4 if scenery else 3
+	preview.resize(extent*4*zoom,extent*4*zoom,Image.INTERPOLATE_NEAREST)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA))
+	if preview.save_png(ProjectSettings.globalize_path(QA+"sheet%02d.png"%sheet))!=OK:quit(1);return
+	print("PASS ATLAS ",sheet)
+	quit()

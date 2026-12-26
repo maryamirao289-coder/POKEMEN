@@ -1,142 +1,408 @@
 extends RefCounted
+const Trial=preload("res://systems/trial.gd")
+
 static func speed(db,u):
-	return db.stat(u,5)*(0.6 if u.state in ["缓","麻"] else 1.5 if u.state=="速" else 1.0)
+	var rate=db.math.slow/100.0 if u.state in ["缓","麻"] else 1.0
+	if u.buff=="速":rate*=db.math.haste/100.0
+	return db.stat(u,5)*rate
+
+static func bonus(db,a,b,m):
+	match m.effect:
+		"迎":
+			if a.fresh:return db.tech.opening_power
+		"昂":
+			if a.hp*100<=db.stat(a,0)*db.tech.brave_hp:return db.tech.brave_power
+		"顺":
+			if db.climate_factor(a,m.element)>1.0:return db.tech.clear_power
+		"隙":
+			if b.energy<=db.tech.empty_energy:return db.tech.empty_power
+		"裂":
+			if b.barrier:return db.d.campaign[0].breakpower
+		"追":
+			if b.hp*100<=db.stat(b,0)*db.math.execute_hp:return db.d.campaign[0].finish
+		"乘":
+			if speed(db,a)>speed(db,b):return db.tactics.faster
+		"逆":
+			if speed(db,a)<speed(db,b):return db.tactics.slower
+		"借":
+			if b.state!="":return db.tactics.condition_bonus
+		"奏":
+			if a.energy==db.rules.energy_max:return db.tactics.full_power
+	return 100
+
+static func resonates(b,m):
+	return m.power>0 and b.mark!="" and m.element not in ["无",b.mark]
+
+static func hold_back(db,b,m,wild):
+	return wild and (m.effect=="留" or b.hp*100>db.stat(b,0)*db.math.safe_hp)
+
 static func damage(db,a,b,m):
 	if not m.power:return 0
+	var cfg=db.math
 	var i=1 if m.kind=="物" else 3
-	var ratio=(db.stat(a,i)+20.0)/(db.stat(b,i+1)+20)
+	var ratio=float(db.stat(a,i+int(m.effect=="垒"))+cfg.ratio_offset)/(db.stat(b,i+1)+cfg.ratio_offset)
 	var affinity=db.d.spirits[a.id]
-	var same=db.rules.stab/100.0 if m.element in [affinity.primary,affinity.secondary] else 1.0
-	var mod=1.25 if a.state=="强" else 0.75 if a.state=="弱" or (a.state=="灼" and i==1) else 1.0
-	if b.state=="破":mod*=1.25
-	if b.barrier:mod*=0.4
-	return maxi(1,roundi((8.2+a.lv*0.77)*ratio*m.power/42.0*same*mod*db.factor(m.element,b)))
+	var mod=db.rules.stab/100.0 if m.element in [affinity.primary,affinity.secondary] else 1.0
+	if a.buff=="强":mod*=cfg.boost/100.0
+	if a.state=="弱" or (a.state=="灼" and i==1):mod*=cfg.penalty/100.0
+	if b.state=="破":mod*=cfg.boost/100.0
+	if b.barrier and m.effect not in ["裂","离"]:mod*=cfg.shield/100.0
+	mod*=bonus(db,a,b,m)/100.0
+	if resonates(b,m):mod*=db.tech.mark_power/100.0
+	mod*=db.climate_factor(a,m.element)
+	if a.boss and a.id in db.trials:mod*=db.trials[a.id].percent/100.0
+	var base=(cfg.attack_flat+a.lv*cfg.attack_growth)/100.0
+	return maxi(1,roundi(base*ratio*m.power/cfg.power_basis*mod*db.factor(m.element,b)))
+
+static func can_inflict(b,effect):
+	return b.state=="" and not ((b.boss or b.awake>0) and effect=="眠")
+
 static func strike(db,a,b,m,safe=false):
 	if a.state=="眠":return "熟睡中"
-	if a.state=="麻" and randi()%5==0:return "麻痹"
-	a.energy=clampi(a.energy-m.cost+int(m.cost==0),0,db.rules.energy_max)
-	if randi()%100>=m.accuracy:return m.name+"未中"
+	if a.state=="麻" and randi_range(1,100)<=db.math.paralysis:return "麻痹"
+	# An earlier action can drain energy after both sides chose their moves.
+	if a.energy<m.cost:return "能量被夺，招式中断"
 	var n=damage(db,a,b,m)
-	var crit=n>0 and randi()%100<db.rules.critical
+	var boost=bonus(db,a,b,m)
+	var link=resonates(b,m)
+	a.fresh=false
+	var cfg=db.math
+	a.energy=clampi(a.energy-m.cost+(cfg.hit_energy if m.cost==0 else 0),0,db.rules.energy_max)
+	if randi_range(1,100)>m.accuracy:return m.name+" 未中"
+	var crit=n>0 and randi_range(1,100)<=db.rules.critical
 	if crit:n=roundi(n*db.rules.crit_power/100.0)
+	var shield=b.barrier
 	if n:b.barrier=false
-	if safe and b.hp*2>db.stat(b,0):n=mini(n,b.hp-1)
+	if link:b.mark=""
+	var spared=hold_back(db,b,m,safe) and n>=b.hp
+	if spared:n=maxi(0,b.hp-1)
 	n=mini(n,b.hp)
 	b.hp-=n
 	var extra=""
-	if randi()%100<m.chance:
-		extra=m.effect
+	if m.chance and randi_range(1,100)<=m.chance:
 		match m.effect:
-			"吸":a.hp=mini(db.stat(a,0),a.hp+ceili(n*0.45))
-			"盾":a.barrier=true
-			"愈":a.hp=mini(db.stat(a,0),a.hp+ceili(db.stat(a,0)*0.32))
-			"净":
+			"印":
+				if b.hp>0:
+					b.mark=m.element
+					extra=m.element+"印"
+			"援":
+				a.pass_guard=true
+				extra="传盾准备"
+			"倾":
+				var recoil=mini(maxi(0,a.hp-1),ceili(n*db.tech.recoil/100.0))
+				a.hp-=recoil
+				if recoil:extra="反冲 -"+str(recoil)
+			"充":
+				var was=a.energy
+				a.energy=mini(db.rules.energy_max,a.energy+db.d.campaign[0].drain)
+				if a.energy>was:extra="回能"
+			"汲":
+				var take=mini(b.energy,db.d.campaign[0].drain)
+				if take:
+					b.energy-=take
+					a.energy=mini(db.rules.energy_max,a.energy+take)
+					extra="夺能"
+			"吸","愈":
+				var was=a.hp
+				var heal=ceili(n*cfg.leech/100.0) if m.effect=="吸" else ceili(db.stat(a,0)*cfg.restore/100.0)
+				a.hp=mini(db.stat(a,0),a.hp+heal)
+				if a.hp>was:extra="回复 +"+str(a.hp-was)
+			"盾":
+				a.barrier=true
+				extra="护盾"
+			"净","涤":
+				if a.state!="":extra="净化"
 				a.state=""
-				a.hp=mini(db.stat(a,0),a.hp+5)
+				a.left=0
+				if m.effect=="净":a.hp=mini(db.stat(a,0),a.hp+cfg.cleanse)
+			"离":
+				if b.buff!="" or shield:extra="驱散"
+				b.buff=""
+				b.duration=0
 			"强","速":
-				a.state=m.effect
-				a.left=4
+				a.buff=m.effect
+				a.duration=cfg.buff_turns
+				extra="强攻" if m.effect=="强" else "加速"
 			"眠","灼","毒","缓","麻","破","弱":
-				if b.state=="" and not ((b.boss or b.awake>0) and m.effect=="眠"):
+				if b.hp>0 and can_inflict(b,m.effect):
 					b.state=m.effect
-					b.left=1 if m.effect=="眠" else 3
-				else:extra=""
-	return m.name+(" 暴" if crit else "")+(" -"+str(n) if n else "")+extra
+					b.left=db.tactics.sleep_turns if m.effect=="眠" else cfg.ailment_turns
+					extra={"眠":"睡眠","灼":"灼伤","毒":"中毒","缓":"减速","麻":"麻痹","弱":"虚弱","破":"破防"}[m.effect]
+	if boost>100:extra="增伤"
+	if link:extra=("接力 "+extra).strip_edges()
+	if spared:extra=("留手 "+extra).strip_edges()
+	return m.name+(" 暴击" if crit else "")+(" -"+str(n) if n else "")+(" "+extra if extra else "")
+
 static func action(db,a,b,mid,safe=false):
-	if a.state in ["毒","灼"]:a.hp=maxi(1,a.hp-ceili(db.stat(a,0)*(0.09 if a.state=="毒" else 0.05)))
+	if a.state in ["毒","灼"]:
+		var dot=db.math.poison if a.state=="毒" else db.math.burn
+		a.hp=maxi(1,a.hp-ceili(db.stat(a,0)*dot/100.0))
 	var before=a.state
+	var duration=a.duration
 	a.awake=maxi(0,a.awake-1)
-	if before=="眠":a.awake=2
+	if before=="眠":a.awake=db.math.sleep_guard
 	var result=strike(db,a,b,db.d.skills[mid],safe) if mid>=0 else "待机"
 	if a.left>0 and before==a.state:
 		a.left-=1
 		if a.left==0:a.state=""
+	if a.duration and a.duration==duration:
+		a.duration-=1
+		if not a.duration:a.buff=""
 	return result
+
+# Plan one charge ahead, using only public combat values. Don't draw RNG or
+# inspect the other trainer's pending move. Only count newly affordable attacks.
+static func charge_value(db,u,v,hit,scale):
+	if u.energy==0 or not hit:return 0.0
+	var next_energy=mini(db.rules.energy_max,u.energy+db.math.hit_energy)
+	var direct=0.0
+	var pending=0.0
+	var goal=v.hp-hit
+	for mid in u.moves:
+		var move=db.d.skills[mid]
+		if move.cost>next_energy or not move.power:continue
+		var dealt=damage(db,u,v,move)
+		var expected=mini(dealt,goal)*move.accuracy/100.0
+		if move.effect=="倾" and dealt<goal:expected*=1-db.tech.recoil/100.0
+		if dealt>=goal:expected+=scale*db.tactics.lethal_bonus/100.0
+		if move.cost<=u.energy:direct=maxf(direct,expected)
+		else:pending=maxf(pending,expected)
+	return maxf(0.0,pending-direct)*db.tactics.planning/scale
+
 static func ai(db,u,v):
-	var top=-1
+	var top=-INF
 	var id=u.moves[0]
+	var cfg=db.tactics
+	var scale=(db.math.attack_flat+u.lv*db.math.attack_growth)/100.0
+	var speed_delta=speed(db,u)-speed(db,v)
 	for k in u.moves:
 		var m=db.d.skills[k]
 		if m.cost>u.energy:continue
-		var score=damage(db,u,v,m)*m.accuracy/100.0+randf()*4
-		if m.effect=="盾" and not u.barrier:score+=4
+		var hit=damage(db,u,v,m)
+		var value=0.0
+		var bonus_score=0.0
+		if hit>=v.hp:
+			bonus_score=cfg.finish_value
+			if m.priority and speed_delta<=0:bonus_score+=cfg.finish_value
+		elif not m.cost and u.energy<db.rules.energy_max:
+			bonus_score=cfg.charge+charge_value(db,u,v,hit,scale)
+		match m.effect:
+			"印":
+				if v.mark!=m.element and u.moves.any(func(mid):return db.d.skills[mid].power and db.d.skills[mid].element not in [m.element,"无"]):value=cfg.combo
+			"倾":
+				if hit<v.hp:value=-minf(cfg.control,hit*db.tech.recoil/100.0/scale*100)
+			"盾":
+				if not u.barrier and m.power:value=cfg.shield_value
+			"强","速":
+				if not u.buff and m.power:value=cfg.control
+			"涤","净":
+				if u.state:value=cfg.control
+			"离":
+				if v.buff!="":value=cfg.combo
+			"汲":
+				if v.energy:value=cfg.combo
+			"充":value=cfg.charge
+			"吸":
+				if u.hp<db.stat(u,0):value=cfg.recover
+			"愈":
+				if u.hp*100<db.stat(u,0)*db.math.restore:value=cfg.recover
+			"眠","麻","毒","灼","弱","破":
+				if can_inflict(v,m.effect):value=cfg.control+(cfg.combo if m.effect in ["眠","毒"] else 0)
+			"缓":
+				if can_inflict(v,m.effect) and speed_delta<=0:value=cfg.control
+		var score=(mini(hit,v.hp)+scale*(bonus_score+value*m.chance/100.0)/100.0)*m.accuracy/100.0
+		score+=randf()*scale*cfg.jitter/100.0
 		if score>top:
 			top=score
 			id=k
 	return id
-static func duel(db,u,v,i,j,safe=false):
+
+# Snapshot each action before victory, capture or switching resets combat state.
+static func record(frames,player,kind,hp,line,u,v):
+	if frames==null:return
+	var effect="停" if line in ["熟睡中","麻痹","能量被夺，招式中断"] else kind
+	frames.append([player,effect,hp-(v.hp if player else u.hp),line,u.duplicate(true),v.duplicate(true)])
+
+static func duel(db,u,v,i,j,safe=false,frames=null):
 	var a=db.d.skills[i]
 	var b=db.d.skills[j]
 	var first=a.priority>b.priority if a.priority!=b.priority else speed(db,u)>speed(db,v) or (speed(db,u)==speed(db,v) and randi()%2==0)
 	var logs=[]
 	for player in [first,not first]:
 		if u.hp<=0 or v.hp<=0:break
-		logs.append(("我方 "+action(db,u,v,i,safe)) if player else ("敌方 "+action(db,v,u,j)))
+		var hp=v.hp if player else u.hp
+		var line=action(db,u,v,i,safe) if player else action(db,v,u,j)
+		logs.append(("我方 " if player else "敌方 ")+line)
+		record(frames,player,db.d.skills[i if player else j].element,hp,line,u,v)
 	return "    /    ".join(logs)
+
 static func begin(g,id,lv,boss=false):
-	g.enemy=g.db.create(id,lv,0)
-	g.enemy.boss=boss
-	if boss and id==102:
-		g.enemy.moves=[110,13,116,118]
-		g.enemy.energy=2
-	g.enemy.hp=g.db.stat(g.enemy,0)
+	var db=g.db
+	var v=db.create(id,lv,0)
+	g.enemy=v
+	g.picker=""
+	g.inspect_turn=false
+	g.flee_confirm=false
+	g.restraint=true
+	v.boss=boss
+	g.remedy=0
+	g.subject=g.active
+	if g.realm.trainer<0 or g.realm.round_index==0:
+		g.used_items.clear()
+		g.records.battles+=1
+	g.records.observe(g,v)
+	if boss and id in db.guardians:
+		v.moves=db.guardians[id].roster.duplicate()
+		v.energy=db.guardians[id].energy
+	elif boss and id in db.trials:
+		v.moves=db.trials[id].roster.duplicate()
+		v.energy=db.trials[id].energy
+	else:v.moves=db.suggested(v)
+	v.hp=db.stat(v,0)
+	var climate=g.realm.local_weather(g)
+	g.climate=climate
+	var minutes=g.realm.minutes
+	var dusk=g.db.field.dusk
+	var dawn=g.db.field.dawn
+	g.stage=Vector2i(g.guide.node(g),2 if g.realm.night() else 1 if minutes>=dusk-120 or minutes<dawn+60 else 0)
+	v.sky=climate
 	for u in g.party():
 		if g.realm.trainer>=0 and g.realm.round_index>0:break
-		g.db.reset(u)
-		if g.zone in g.story.bells:u.energy=mini(g.db.rules.energy_max,u.energy+1)
+		db.reset(u)
+		u.sky=climate
+		if g.zone in g.story.bells:u.energy=mini(db.rules.energy_max,u.energy+db.field.resonance)
 	g.mode="battle"
 	g.choice=0
 	g.turn=1
 	g.moving=false
-	g.note=g.db.title(g.enemy)+"出现了！"
-	g.beep(680)
-static func act(g):
+	g.note=db.title(v)+" 出现了！"
+	g.audio.cue(g,"swirl")
+
+static func can_catch(g):
+	return g.realm.trainer<0 and not g.enemy.boss
+
+static func safe_action(g,m):
+	return can_catch(g) and (g.restraint or m.effect=="留")
+
+static func ball_active(g,id,hp=-1,turn=-1):
+	if hp<0:hp=g.enemy.hp
+	if turn<0:turn=g.turn
+	if not g.db.ball_by_id.has(id):return false
+	match g.db.ball_by_id[id].condition:
+		"始终":return true
+		"夜晚":return g.realm.night()
+		"雨","雪","风","雾":return g.enemy.sky==g.db.ball_by_id[id].condition
+		"缠斗":return turn>=g.db.tech.late_round
+		"低血":return hp*100<=g.db.stat(g.enemy,0)*g.db.tech.low_hp
+		"新种":return g.db.number(g.enemy) not in g.records.bonded
+		"首轮":return turn==1
+		"异常":return g.enemy.state!=""
+	return false
+
+static func chance(g,id,hp=-1,turn=-1):
+	var cfg=g.db.d.campaign[0]
+	var v=g.enemy
+	if v.boss or g.realm.trainer>=0 or not g.db.ball_by_id.has(id):return 0
+	if hp<0:hp=v.hp
+	if hp<=0:return 0
+	var rate=cfg.base+roundi(cfg.weak*(1.0-float(hp)/g.db.stat(v,0)))
+	if not v.state.is_empty():rate+=cfg.status
+	if g.db.rare(v.id):rate-=cfg.rare
+	if ball_active(g,id,hp,turn):rate+=g.db.d.items[id].value
+	return clampi(rate,g.db.math.min_catch,cfg.ceiling)
+
+# Compare only owned balls. Tie break by the lower shop price so a
+# special ball is never recommended when a standard bell works as well.
+static func best_ball(g,hp=-1,turn=-1):
+	if not can_catch(g):return -1
+	var best=-1
+	var rate=0
+	for id in g.db.balls:
+		if not g.bag[id]:continue
+		var value=chance(g,id,hp,turn)
+		if value>rate or (value==rate and best>=0 and g.db.d.items[id].price<g.db.d.items[best].price):
+			best=id
+			rate=value
+	return best
+
+static func bell(g):
+	for id in g.db.balls:
+		if g.bag[id]>0:return id
+	return -1
+
+static func counter(g,u,frames=null):
+	var mid=ai(g.db,g.enemy,u)
+	var hp=u.hp
+	var line=action(g.db,g.enemy,u,mid)
+	record(frames,false,g.db.d.skills[mid].element,hp,line,u,g.enemy)
+	return line
+
+static func act(g,frames=[],cleanse=false):
 	var u=g.lead()
 	var v=g.enemy
 	var db=g.db
 	var c=g.choice
-	if c==7:
+	if cleanse or c==5:
+		var id=1 if cleanse else g.remedy
+		var index=g.active if cleanse else g.subject
+		var issue=g.Inventory.remedy(g,id,index)
+		if issue:g.note=issue;return
+		var item=db.d.items[id]
+		var target="全队" if item.effect=="全队回复" else db.title(g.units[index])
+		var line=target+" · "+item.name
+		if not cleanse and frames!=null:frames.append([true,"补",0,line,u.duplicate(true),v.duplicate(true)])
+		g.note=line+"   /   敌方 "+counter(g,u,frames)
+	elif c==7:
+		for partner in g.party():db.reset(partner)
 		g.leave("已离开战斗")
 		return
-	if c==6:
+	elif c==6:
 		if g.realm.trainer>=0:
 			g.note="不能收服训练师的伙伴"
 			return
 		if v.boss:
-			g.note="守护者不能被收服"
+			g.note="击败神兽后自动结缘" if db.legendary(v.id) else "守护者不能被收服"
 			return
-		var item=2 if g.bag[2]>0 and v.hp*2<=db.stat(v,0) else 3
-		if g.bag[item]<=0 or v.hp*100>db.stat(v,0)*db.d.items[item].value:
-			g.note="星纹铃需体力 ≤50%，琥珀铃 ≤75%  ·  检查余量"
+		var item=g.ball
+		if item not in db.balls or not g.bag[item]:
+			g.note="库存不足"
 			return
-		g.bag[item]-=1
-		g.reward(true)
-		return
-	if c<4:
+		g.Inventory.spend(g,item,1)
+		if randi_range(1,100)<=chance(g,item):
+			frames.append([true,"捕",item,db.d.items[item].name+" · 收服 "+db.title(v)])
+			g.reward(true)
+			return
+		frames.append([true,"逃",item,db.title(v)+" 挣脱了"+db.d.items[item].name])
+		g.note="挣脱了！   /   敌方 "+counter(g,u,frames)
+	elif c>=0 and c<4:
 		var mid=u.moves[c]
 		if db.d.skills[mid].cost>u.energy:
 			g.note="能量不足，使用零消耗招式回能。"
 			return
-		g.note=duel(db,u,v,mid,ai(db,v,u),not v.boss)
-	else:
-		if c==4:
-			if not g.cycle():
-				g.note="暂无可替换伙伴"
-				return
-			u=g.lead()
-			g.note=db.title(u)+"出战"
-		if c==5:
-			if not g.use_item(0):
-				g.note="无回春果或体力已满"
-				return
-			g.note="使用回春果"
-		g.note+="   /   敌方 "+action(db,v,u,ai(db,v,u))
+		g.note=duel(db,u,v,mid,ai(db,v,u),safe_action(g,db.d.skills[mid]),frames)
+	elif c==4:
+		if g.replacement<0 or g.replacement>=g.party().size() or g.replacement==g.active or not g.units[g.replacement].hp:
+			g.note="暂无可替换伙伴"
+			return
+		var pass_guard=u.pass_guard
+		u.pass_guard=false
+		g.active=g.replacement
+		u=g.lead()
+		u.fresh=true
+		if pass_guard:u.barrier=true
+		if g.cast_pair.size():g.cast_pair[0]=u.duplicate(true)
+		g.note=db.title(u)+("接盾出战" if pass_guard else "出战")+"   /   敌方 "+counter(g,u,frames)
+	else:return
+	if v.boss and v.id in db.trials and v.hp>0:
+		var trigger=Trial.resolve(g,u,v)
+		if trigger:
+			g.note=trigger
+			if frames!=null:frames.append([false,"誓",0,trigger,u.duplicate(true),v.duplicate(true)])
 	g.turn+=1
 	g.delay=0.32
-	g.beep(320)
 	if v.hp<=0:g.reward(false)
 	elif u.hp<=0:
-		if g.cycle():g.note+="   "+db.title(g.lead())+"接替"
+		if g.party().any(func(p):return p.hp>0):g.select_battle("替补")
 		else:
 			g.zone=0
 			g.realm.room=0

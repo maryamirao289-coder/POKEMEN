@@ -1,11 +1,12 @@
-extends RefCounted
-var data=JSON.parse_string(FileAccess.get_file_as_string("res://data/waypoints.json"))
-var stages=[]
+extends "res://systems/objectives.gd"
+const OMEN=-2
 var arrived=false
 var paused=[]
 var receipt=[]
 var left=0.0
 var follow_id=-1
+var mail_page=false
+var rail_page=false
 var zoom=100
 var pan=Vector2.ZERO
 var drag=false
@@ -36,29 +37,91 @@ func resume(g):
 		g.ui.local=a[4]
 		g.ui.find_path(g,a[1])
 	elif destination.size():
-		if follow_id>=0 and arrived:
+		if follow_id==OMEN and arrived:
+			if g.omen<0:stop();return
+			var a=g.myths.destination(g,g.db.d.omens[g.omen])
+			if a==destination:stop();return
+			start(g,a,OMEN)
+		elif follow_id>=0 and arrived:
 			var a=next(g,follow_id)
 			if a.is_empty() or a==destination:stop();return
 			start(g,a,follow_id)
 		else:segment(g)
-func prize(g,i):
-	if i==1:return g.db.d.atlas[0]
-	if i>=3:return g.db.d.trails[i-3]
-	var a=g.db.d.voyage[0 if i==0 else 1]
-	return {"coins":a.coin,"item":a.item,"amount":a.amount}
 func payout(g,i):
 	var a=prize(g,i)
-	g.coins+=a.coins
-	g.bag[a.item]+=a.amount
+	var result=g.Progress.deliver(g,a)
 	receipt.append(i)
+	if tracked==i and i!=MAIN:tracked=MAIN
 	left=g.db.d.atlas[0].receipt_ms/1000.0
-func title(g,i):return names[i] if i<3 else g.db.d.trails[i-3].name
-func loot(g,i):
-	var a=prize(g,i)
-	return "%d 金币   %s ×%d"%[a.coins,g.db.d.items[a.item].name,a.amount]
+	return result
+func atlas_goal(g):
+	if g.omen<0:return next(g,tracked)
+	var o=g.db.d.omens[g.omen]
+	if g.myths.needs_story(g,o):return next(g,MAIN)
+	return g.myths.destination(g,o)
+
+func follow_goal(g):
+	if g.omen>=0:g.myths.depart(g,g.db.d.omens[g.omen])
+	else:track(g,tracked)
+
+func open_chart(g,mail,train=false):
+	rail_page=train
+	mail_page=mail
+	pan=Vector2.ZERO
+	zoom=100
+	drag=false
+	g.note=""
+
+func chart_ids(g):
+	if rail_page:return range(g.db.rail.origin,g.db.d.zones.size())
+	return range(g.db.mail.origin,g.db.rail.origin) if mail_page else range(g.db.mail.origin)
+
+func visit_chart(g,id):
+	var why=g.post.gate(g,id)
+	if why:
+		g.note=why
+		return
+	if id>=g.db.mail.origin:
+		var pier=g.post.arrive(g,id,"X")
+		start(g,[id,[pier.x,pier.y]])
+	else:
+		var cfg=g.db.d.guidance[0]
+		start(g,[id,[cfg.field_x,cfg.field_y] if id>=2 else [cfg.hub_x,cfg.hub_y]])
+
+func chart_island(g):
+	if g.zone>=g.db.mail.origin and g.zone<g.db.rail.origin:return g.zone
+	return g.db.mail.origin+mini(g.post.stamps,g.db.d.isles.size()-1)
+
+func chart_stop(g,i):
+	if rail_page:
+		match i:
+			0:visit_chart(g,g.db.rail.entry)
+			1:g.menu("tracking");g.choice=g.db.rail.task
+			2:
+				g.menu("dex")
+				g.panels.tab=g.panels.FILTERS.dex.find("云岭")
+				g.panels.rebuild(g)
+			3:g.menu("team");g.panels.boxes.open(g)
+		return
+	if not mail_page or not i:
+		start(g,[[-3,-11,-12,-13][i],data.harbors[i]])
+		return
+	if i==1:
+		g.menu("tracking")
+		g.choice=g.db.mail.task
+	elif i==2:
+		var here=chart_island(g)
+		var why=g.post.gate(g,here)
+		if why:g.note=why;return
+		start(g,[-here,"J"])
+	else:g.menu("workshop")
+
 func cell(g,id):
 	var center=Vector2(g.realm.coords[id])*Vector2(88,52)+Vector2(64,67)
 	var size=Vector2(78,40)*zoom/100.0
+	if id>=g.db.mail.origin:
+		center=Vector2(g.realm.coords[id])*Vector2(116,76)+Vector2(66,81)
+		size=Vector2(102,62)*zoom/100.0
 	return Rect2(Vector2(240,119)+(center-Vector2(240,119))*zoom/100.0+pan-size*0.5,size)
 func shift(delta):
 	var limit=Vector2(215,72)*(zoom-100)/100.0
@@ -69,53 +132,30 @@ func scale_map(g,d,p=Vector2(240,119)):
 	zoom=clampi(zoom+d*cfg.zoom_step,100,cfg.zoom_max)
 	shift((p-Vector2(240,119)-pan)*(1.0-float(zoom)/old))
 
-var tracked=0
 var mini=true
 var destination=[]
 var waiting=false
-var names=["风铃归湾","潮灯港 · 雾灯","漂流邮袋"]
-func node(g):return -g.realm.room if g.realm.room else g.zone
-func place(g,z):return g.db.d.zones[z].name if z>=0 else g.port.NAMES[-z]
 func point(g,z,code):
 	if code is Array:return Vector2i(int(code[0]),int(code[1]))
 	if z in [-1,-2]:return point(g,z,data.dock)
+	if code is String and code.begins_with("site"):
+		var o=g.db.d.omens[int(code.substr(4))]
+		return Vector2i(o.x,o.y)
+	if code=="local0":return g.port.at(0)
+	if code=="trainer":return g.realm.trainers.get(z,Vector2i(-1,-1))
+	if code=="wild" and z in [-4,-5]:return point(g,z,data.caves[-z-4])
+	if z in [0,1]:
+		for y in g.realm.SIZE.y:
+			var x=g.realm.ground_map[z][y].find(code)
+			if x>=0:return Vector2i(x,y)
+		return Vector2i(-1,-1)
 	var rows=g.port.maps[str(-z)] if z<0 else g.story.fields[z-2].grid
 	for y in rows.size():
 		var x=rows[y].find(code)
 		if x>=0:return Vector2i(x,y)
 	return Vector2i(-1,-1)
-func next(g,i):
-	if i>=3:
-		var job=g.db.d.trails[i-3]
-		var stage=stages[i-3]
-		if stage>=3:return []
-		var z=[job.first,job.second,job.third][stage]
-		return [z,"N",g.story.PEOPLE[z-2]]
-	if i==1:
-		for a in [[1,-4,"1"],[2,-4,"2"],[4,-5,"3"],[8,-5,"K"],[16,-3,"L"]]:
-			if not g.port.has(a[0]):return [a[1],a[2],g.port.HINTS[a[2]]]
-		return []
-	if i==2:
-		if not g.sea.flags&4:return [-12,"Q","取信"]
-		if not g.sea.flags&8:return [-13,"Q","取信"]
-		if not g.sea.flags&32:return [-3,"S","交付"]
-		return []
-	if g.story.finished:
-		if not g.sea.flags&1:return [-12,"L","点亮北灯"]
-		if not g.sea.flags&2:return [-13,"L","点亮北灯"]
-		if not g.sea.flags&16:return [-3,"S","向领航员报信"]
-		return []
-	if not g.badges:
-		if g.units.size()<g.db.d.guidance[0].party:return [0,data.start,"草丛收服伙伴"]
-		return [0,data.guard[0],"暮星鸮"]
-	for z in g.story.KEY_ZONES:
-		if z==11 and g.badges<2:return [1,data.guard[1],"月辉鸮"]
-		if z not in g.story.bells:return [z,"L",g.story.fields[z-2].land]
-	return [13,"L","守夜星龙"]
-func summary(g,i):
-	var a=next(g,i)
-	return "已完成" if not a.size() else place(g,a[0])+" · "+a[2]
 func record(g):
+	if g.zone not in g.story.scores:g.story.scores.append(g.zone)
 	for job in g.db.d.trails:
 		if follow_id>=3 and follow_id!=job.id+3:continue
 		var stage=stages[job.id]
@@ -124,11 +164,15 @@ func record(g):
 		g.story.lines.append(job.name+" · "+[job.intro,job.text,job.ending][stage])
 		if stage==2:
 			payout(g,job.id+3)
-			g.story.lines.append("委托完成，获得 %d 金币、%s ×%d。"%[job.coins,g.db.d.items[job.item].name,job.amount])
+			g.story.lines.append("委托完成，获得 %d 金币、%s ×%d、同行经验 +%d。"%[job.coins,g.db.d.items[job.item].name,job.amount,job.xp])
 			if tracked==job.id+3:tracked=0
-		g.save_game()
+	g.save_game()
 func track(g,i):
-	if next(g,i).is_empty():g.choice=i;return
+	g.omen=-1
+	if next(g,i).is_empty():
+		if i==LEAGUE:g.menu("quests");g.choice=g.db.d.itinerary[i].ref;g.panels.center(g)
+		else:g.menu("tracking");g.choice=i
+		return
 	tracked=i
 	g.mode="map"
 	g.save_game()
@@ -141,10 +185,21 @@ func start(g,a,task=-1):
 	g.mode="map"
 	g.moving=false
 	g.timer=0
+	if a.is_empty():stop();return
 	destination=a
+	if task>=0 and gate(g,task,a) in ["等待退潮","等待天亮"]:
+		g.msg(gate(g,task,a)+"，按 T 休整后可点击目标继续。")
+		stop()
+		return
+	if absi(a[0])>=g.db.mail.origin:
+		var why=g.post.gate(g,absi(a[0]))
+		if why:
+			g.msg(why+("   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin else "   ·   V 追踪邮路"))
+			stop()
+			return
 	if a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:
 		g.msg("尚未开放，需 %d 枚徽章。"%g.db.d.zones[a[0]].badges)
-		destination=[]
+		stop()
 		return
 	segment(g)
 func chain(g,here,end):
@@ -162,6 +217,7 @@ func chain(g,here,end):
 			if int(link[0])==a:edges.append([int(link[1]),link[2]])
 			if int(link[1])==a:edges.append([int(link[0]),link[3]])
 		for edge in edges:
+			if absi(edge[0])>=g.db.mail.origin and g.post.gate(g,absi(edge[0])):continue
 			if not paths.has(edge[0]):
 				paths[edge[0]]=paths[a]+[edge]
 				queue.append(edge[0])
@@ -176,23 +232,125 @@ func segment(g):
 	u.interact=false
 	if here!=goal:
 		var path=chain(g,here,goal)
-		if path.is_empty():g.msg("没有可通行的路线");destination=[];return
+		if path.is_empty():g.msg("没有可通行的路线");stop();return
 		aim=path[0][1]
 		if aim is Vector2i:
 			u.exit_dir=aim
 			aim=[0 if aim.x<0 else 29 if aim.x else cfg.hub_x,0 if aim.y<0 else 16 if aim.y else cfg.hub_y]
 		else:u.interact=true
 	else:
-		u.interact=not aim is Array or (destination.size()>2 and destination[2] in ["暮星鸮","月辉鸮"])
+		u.interact=not aim is Array and aim!="wild" or (destination.size()>2 and destination[2] in [g.db.d.guardians[0].name,g.db.d.guardians[1].name])
+		if aim is String and aim=="local0":u.local=0
 	u.target=point(g,here,aim)
 	u.find_path(g,u.target)
-	if not u.busy:destination=[]
+	if not u.busy:stop()
 func finish(g,old):
 	if destination.is_empty():return
 	if node(g)!=old:
+		# Explicitly navigating to a door, ship or train may already have
+		# taken us through it. Never steer back just to enter it again.
+		if old==destination[0]:
+			if follow_id==-1:stop()
+			else:
+				arrived=true
+				waiting=true
+			return
 		if g.mode=="map":segment(g)
 		elif g.mode=="dialog":waiting=true
-	elif follow_id>=0 and g.mode in ["dialog","battle","tune"]:
+		else:stop()
+		return
+	if old!=destination[0] and g.mode=="dialog":
+		# Dock attendants may hand over a different reward before boarding.
+		# Retry this crossing after the conversation, with the same endpoint.
+		waiting=true
+		return
+	if follow_id==-1:stop();return
+	if destination[1] is String and destination[1]=="wild":
+		g.msg("按 R 恢复遇敌，在洞内空地走动。" if g.story.quiet else "在洞内空地走动寻找伙伴。")
+		stop()
+		return
+	if follow_id==LEAGUE:stop();return
+	if follow_id>g.db.mail.task and destination[1] is Array:
+		g.msg("按 R 恢复遇敌，尝试与指定家族结缘。" if g.story.quiet else "在草丛中寻找目标家族，I 图鉴可标记寻踪。")
+		stop()
+		return
+	if g.mode in ["dialog","battle","tune","map","lamps","shipping"]:
 		arrived=true
 		waiting=true
 	else:stop()
+
+const LOG_PAGES=["旅人档案","风铃与航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简"]
+const SCRAPBOOK=6
+var letter_index=0
+func letter_action(g,read):
+	var zone=g.db.d.isles[letter_index].zone
+	var why=g.post.gate(g,zone)
+	if why:
+		g.note=why
+		return
+	start(g,[-zone,"G" if read else "J"])
+const LOG_ACTIONS=[KEY_V,KEY_J,KEY_Y,KEY_G]
+
+func hover(g,p):
+	if g.mode!="tracking":return
+	for i in PAGE:
+		if g.Layout.task(i).has_point(p):
+			g.choice=g.choice/PAGE*PAGE+i
+			break
+
+func mouse(g,p):
+	var layout=g.Layout
+	if layout.TASK_CLOSE.has_point(p):return KEY_ESCAPE
+	if layout.TASK_CLAIM.has_point(p):return KEY_J
+	if g.mode=="journal":
+		for i in LOG_PAGES.size():
+			if layout.log_tab(i).has_point(p):g.choice=i;g.note="";return 0
+		if g.choice==SCRAPBOOK:
+			for i in g.db.d.isles.size():
+				if layout.letter(i).has_point(p):
+					letter_index=i
+					g.note=""
+					return 0
+			if layout.LETTER_JOB.has_point(p):return KEY_B
+			if layout.LETTER_READ.has_point(p):return KEY_E
+		for i in LOG_ACTIONS.size():
+			if layout.log_button(i).has_point(p):return LOG_ACTIONS[i]
+	else:
+		if layout.TASK_PAGE.has_point(p):return KEY_TAB
+		for i in PAGE:
+			if layout.task(i).has_point(p):
+				hover(g,p)
+				return KEY_ENTER
+		if layout.TASK_GO.has_point(p):
+			return KEY_T if gate(g,g.choice,next(g,g.choice)) in ["等待退潮","等待天亮"] else KEY_ENTER
+	return 0
+
+func log_input(g,k,ok,x,y):
+	var journal=g.mode=="journal"
+	if k==KEY_ESCAPE or (journal and k==KEY_L) or (not journal and k==KEY_V):
+		g.mode="map"
+		g.timer=0
+		return
+	if k==KEY_J:g.menu("quests");return
+	if k==KEY_G:g.menu("atlas");return
+	if k==KEY_Y:g.menu("omens");g.choice=maxi(0,g.omen);return
+	if k==KEY_L:g.menu("journal");return
+	if k==KEY_V:g.menu("tracking");g.choice=tracked;return
+	if journal:
+		g.note=""
+		if g.choice==SCRAPBOOK:
+			if ok or k==KEY_B:letter_action(g,ok);return
+			if y:letter_index=wrapi(letter_index+y,0,g.db.d.stations.size());return
+		g.choice=wrapi(g.choice+x+y+int(ok or k==KEY_TAB),0,LOG_PAGES.size())
+		return
+	if k==KEY_T and gate(g,g.choice,next(g,g.choice)) in ["等待退潮","等待天亮"]:
+		g.realm.rest(g)
+		ok=true
+	if ok:
+		track(g,g.choice)
+		return
+	if k in [KEY_TAB,KEY_PAGEDOWN]:x=1
+	if k==KEY_PAGEUP:x=-1
+	g.choice=wrapi(g.choice+y+x*PAGE,0,count(g))
+	if k==KEY_HOME:g.choice=0
+	if k==KEY_END:g.choice=count(g)-1

@@ -1,0 +1,298 @@
+extends "res://view/painter.gd"
+# The chart uses the actual shorelines, trails and tree lines of the fields.
+# The extra coast mask on mainland tiles only separates overlapping borders.
+var atlas={}
+var nav:
+	get:return g.guide
+var time:
+	get:return view.animation_time
+const DEEP="13304b"
+const TINT="305b73"
+const SKY="b5efe2"
+const PORTS=[-3,-11,-12,-13]
+
+func mapart(id):
+	if id in atlas:return atlas[id]
+	var island=id>=g.db.mail.origin
+	var grid=g.realm.ground_map[id]
+	var mountain=id>=g.db.rail.origin
+	var biome=g.db.d.biomes[id]
+	var ground=Color(biome.ground).lerp(Color("eade84"),0.18)
+	var shade=Color(biome.shade).lerp(ground,0.3)
+	var leaf=Color(biome.leaf)
+	var path=Color("ffeaac")
+	var rock=Color(biome.stone)
+	var sand=rock.lightened(0.22) if mountain else Color("e5d49a")
+	var img=Image.create(100,61,false,Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	var land=[]
+	for j in 17:
+		for i in 30:
+			var tile=grid[j][i]
+			var seed1=posmod(i*23+j*63+i*j+id,29)
+			var cut=pow((i-14.5)/14.5,2)+pow((j-8.0)/8.0,2)
+			if island and tile=="#" and cut>0.93+0.16*sin(i*1.8+id+j):continue
+			if not island and cut>1.07-0.22*sin((i+j+id)*1.3)+0.16*sin(j*0.6+id):continue
+			if tile=="~":continue
+			var x=i*3+5
+			var y=j*3+4
+			land.append([x,y,tile,seed1])
+			img.fill_rect(Rect2i(x-3,y-2,9,10),Color("758896") if mountain else Color("55b4b7"))
+	for item in land:
+		var x=item[0]
+		var y=item[1]
+		img.fill_rect(Rect2i(x-1,y,5,7),Color("24415b"))
+		img.fill_rect(Rect2i(x-1,y-1,5,6),sand)
+	for item in land:
+		var x=item[0]
+		var y=item[1]
+		var tile=item[2]
+		var sample=item[3]
+		var col=ground
+		match tile:
+			"#":col=leaf if sample%5 else shade
+			"g":col=shade
+			"=","p","N","Q","T","B":col=path
+			"h","D":col=rock
+			_:
+				if sample%5==0:col=ground.lightened(0.12)
+		img.fill_rect(Rect2i(x,y,3,3),col)
+		if tile in ["#","g"] and sample%2:img.fill_rect(Rect2i(x,y,2,1),col.lightened(0.4))
+	for item in land:
+		var x=item[0]
+		var y=item[1]
+		if item[2]=="D":
+			img.fill_rect(Rect2i(x-3,y-7,9,9),Color(INK))
+			img.fill_rect(Rect2i(x-2,y-3,7,4),Color(PAPER))
+			img.fill_rect(Rect2i(x-4,y-6,11,3),Color("cc5447"))
+		if item[2] in ["L","O","R"]:
+			img.fill_rect(Rect2i(x-1,y-5,5,8),Color(INK))
+			img.fill_rect(Rect2i(x,y-4,3,6),Color(PAPER))
+			img.fill_rect(Rect2i(x-1,y-6,5,3),Color("ff8720"))
+	atlas[id]=ImageTexture.create_from_image(img)
+	return atlas[id]
+
+func draw():
+	var cfg=g.db.mail
+	var target=nav.atlas_goal(g)
+	var here=nav.node(g)
+	var local=absi(here) if here<=-cfg.origin else here
+	var trail=[local]
+	if target:
+		for edge in nav.chain(g,here,target[0]):
+			var n=absi(edge[0]) if edge[0]<=-cfg.origin else edge[0]
+			if n!=trail[-1]:trail.append(n)
+	var ids=nav.chart_ids(g)
+	if nav.rail_page:highlands()
+	else:ocean()
+	for id in ids:
+		if nav.mail_page:
+			if id+1 in ids:connection(id,id+1,trail)
+		else:
+			for d in [Vector2i.RIGHT,Vector2i.DOWN]:
+				var other=g.realm.neighbor(id,d)
+				if other>=0:connection(id,other,trail)
+	var hover=-1
+	var goal=target[0] if target else -1000
+	if goal<=-cfg.origin:goal=absi(goal)
+	for id in ids:
+		var area=nav.cell(g,id)
+		if not area.intersects(Rect2(0,42,480,155)):continue
+		var focus=area.has_point(g.ui.pointer) and g.ui.pointer.y>=42 and g.ui.pointer.y<197
+		if focus:hover=id
+		place(id,area,focus,local==id,goal==id,id in trail)
+	toolbar(trail,local)
+	footer(target,trail,here,hover)
+
+# Contour lines stay registered to the route when the map is panned.
+func highlands():
+	r(0,41,480,156,"224957")
+	var dx=roundi(nav.pan.x)
+	var dy=roundi(nav.pan.y)
+	for i in 54:
+		var x=posmod(97*i+dx,514)-17
+		var y=posmod(67*i+i*i+dy,196)+21
+		var w=4+(i*17)%8
+		for d in w:
+			r(x-d,y+d,d*2+1,1,"2b5864" if i%3 else "2b5361")
+			r(x-d,y+d,d+1,1,"37646e")
+			if d<3:r(x-d,y+d,d*2+1,1,"58818a")
+	for i in 24:
+		var x=posmod(131*i+dx,518)-19
+		var y=posmod(41*i+dy,172)+29
+		r(x,y,11+i%17,1,"3a6570")
+		r(x-5,y+2,6+i%7,1,"305966")
+
+func ocean():
+	r(0,0,480,270,"245773")
+	var shift=nav.pan
+	for j in 13:
+		var x=posmod(j*43+int(shift.x),485)
+		var y=posmod(j*21+int(shift.y),270)
+		r(0,y,480,1,"33647d")
+		r(x,40,1,157,"33647d")
+	for i in 115:
+		var x=fposmod(i*71+time*(1+i%2)+shift.x,480)
+		var y=posmod(i*67+int(shift.y),270)
+		r(x,y,5+i%6,1,"488397")
+		r(x+5,y+1,3,1,"347389")
+		if i%7==0:r(x-2,y-2,3,1,"4b8995")
+
+func connection(src,dst,path):
+	var a=nav.cell(g,src).get_center().round()
+	var b=nav.cell(g,dst).get_center().round()
+	var active=src in path and dst in path and absi(path.find(src)-path.find(dst))==1
+	var begin=Vector2(minf(a.x,b.x),minf(a.y,b.y))
+	var delta=(b-a).abs()
+	var limit=maxi(int(delta.x),int(delta.y))
+	var step=(b-a).normalized()
+	var col=GOLD if active else "93ccd0"
+	if nav.rail_page:
+		var normal=step.orthogonal()
+		for j in range(0,limit,4):
+			var p=a+step*j
+			if step.x:r(p.x-1,p.y-4,2,9,"8b654c" if active else "112f3f")
+			else:r(p.x-4,p.y-1,9,2,"8b654c" if active else "112f3f")
+		for d in [-2,2]:
+			var v=begin+normal*d
+			r(v.x,v.y,delta.x+1,delta.y+1,col)
+	elif active:
+		r(begin.x-2,begin.y-2,delta.x+5,delta.y+5,DARK)
+		r(begin.x-1,begin.y-1,delta.x+3,delta.y+3,col)
+	else:
+		for j in range(0,limit,5):
+			var point=a+step*j
+			r(point.x-1,point.y-1,3,3,col)
+	if active or nav.mail_page:
+		if active and path.find(src)>path.find(dst):step=-step
+		var middle=(a+b)/2
+		for j in 4:
+			var point=middle+step*(j-1)
+			if step.x:r(point.x,point.y-3+j,1,7-j*2,INK if active else SKY)
+			else:r(point.x-3+j,point.y,7-j*2,1,INK if active else SKY)
+
+const DARK="19334a"
+func place(id,area,focus,current,target,along):
+	var z=g.db.d.zones[id]
+	var mail=nav.mail_page
+	var idx=id-g.db.mail.origin
+	var visited=id in g.records.visited
+	var lock=g.post.gate(g,id)!=""
+	var mid=area.get_center().round()
+	var x=mid.x
+	var y=mid.y
+	var wide=roundi(area.size.x)
+	var height=roundi(area.size.y)
+	var large=nav.zoom>=150
+	var lit=id-g.db.rail.origin<g.rail.stops if nav.rail_page else idx>=0 and idx<g.post.stamps
+	if along or focus or current:
+		var ring=GOLD if along or current else MINT
+		oval(x,y,wide/2-2,height/2,Color(ring,0.25))
+		if focus:oval(x,y,wide/2-5,height/2-2,Color(ring,0.28))
+	var thumb_w=wide
+	var thumb_h=height-3 if not mail else height-10
+	var target_y=y-height/2+(0 if mail else 1)
+	view.draw_texture_rect(mapart(id),Rect2(x-thumb_w/2,target_y,thumb_w,thumb_h),false,Color("8295ad") if lock else Color.WHITE)
+	var w=mini(wide-3,96 if large else 74)
+	var by=y+(height/2-15 if mail else -3 if not large else 3)
+	if area.end.y>57 and area.position.y<182:
+		by=clampi(by,44,180)
+	var fill=GOLD if current else MINT if focus else "47627a" if lock else DARK
+	var ink=INK if current or focus else PAPER if not lock else "d1e0eb"
+	var name=z.name
+	var tag=""
+	if lock:tag="需%d章"%z.badges if z.badges>g.badges else "未开"
+	elif nav.rail_page:tag="通车" if lit else "查线"
+	elif mail:tag="已亮" if lit else "待亮"
+	elif id in g.realm.defeated:tag="胜"
+	else:tag=g.realm.weather(id)
+	r(x-w/2+1,by+1,w-2,15,"112844")
+	r(x-w/2,by+2,w,12,"112844")
+	r(x-w/2+1,by+1,w-2,12,fill)
+	r(x-w/2+3,by+3,3,8,nav.data.colors[id])
+	var side=28 if mail or lock else 17
+	var l=x-w/2
+	fit(name,l+9,by+11,w-side-10,10 if not large else 11,ink)
+	fit(tag,x+w/2-side*0.51-2,by+11,side,8,ink if lock or current or focus else MINT,true)
+	if current or target:
+		var top=by-9
+		oval(x,top,8,8,DARK)
+		if target:star(x,top,GOLD)
+		else:
+			oval(x,top,5,5,GOLD)
+			oval(x,top,2,2,INK)
+		for t in 3:r(x-2+t,top+7+t,5-t*2,1,GOLD)
+	elif mail:
+		if lit:star(x+22,by-13+roundi(sin(time*2+idx)),GOLD)
+		if large and by>82 and not nav.rail_page:scenery(11,8+idx,x-17,by-6)
+	if large:
+		var meta=g.realm.weather(id)+"  "+("已到访" if visited else "未到访")
+		if nav.rail_page:meta+=" · Lv.%d"%g.db.d.regions[id].rank
+		elif mail:meta+=" · "+g.db.d.items[g.db.d.isles[idx].material].name
+		var width=91 if mail else 62
+		var top=by-35 if mail else by+15
+		if top<43 or top>183:return
+		r(x-width/2,top,width,12,"192f49da")
+		fit(meta,x,top+9,width-3,8,PAPER,true)
+
+func button(rect,name,selected=false,accent=false):
+	var hover=rect.has_point(g.ui.pointer)
+	var bg=GOLD if selected else "83e4cd" if hover else "335872"
+	var fg=INK if selected or hover else PAPER
+	var p=rect.position
+	var w=rect.size.x
+	var h=rect.size.y
+	r(p.x+1,p.y,w-2,h,bg)
+	r(p.x,p.y+2,w,h-4,bg)
+	if accent:r(p.x+2,p.y+h-3,w-4,2,GOLD)
+	fit(name,p.x+w/2,p.y+h/2+4,w-6,10,fg,true)
+
+func toolbar(trail,here):
+	r(0,0,480,42,DEEP)
+	var base=trail.any(func(id):return absi(id)<g.db.mail.origin)
+	var mail=trail.any(func(id):return absi(id)>=g.db.mail.origin and absi(id)<g.db.rail.origin)
+	var rail=trail.any(func(id):return id>=g.db.rail.origin)
+	button(g.Layout.ATLAS_BASE,"风铃群岛",not nav.mail_page,base)
+	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page,mail)
+	button(g.Layout.ATLAS_RAIL,"云岭线",nav.rail_page,rail)
+	var caption="信灯 %d/%d"%[g.post.stamps,g.db.d.isles.size()] if nav.mail_page else g.realm.clock_text()
+	if nav.rail_page:caption="车站 %d/%d"%[g.rail.stops,g.db.d.railstops.size()]
+	button(Rect2(250,7,78,27),"%d%% 全景"%nav.zoom if nav.zoom!=100 else caption)
+	for b in [[332,46,"－"],[382,44,"＋"],[430,46,"返回"]]:
+		button(Rect2(b[0],7,b[1],27),b[2])
+
+func footer(target,trail,here,hover):
+	r(0,197,480,73,DEEP)
+	var island=nav.chart_island(g)
+	for i in 4:
+		var name=nav.place(g,PORTS[i])
+		var focus=PORTS[i]==here
+		var route=PORTS[i] in trail
+		if nav.rail_page:
+			name=["古矿场","查线任务","云岭图鉴","编队"][i]
+			focus=i==0 and here==g.db.rail.entry
+			route=false
+		elif nav.mail_page and i>0:
+			name=["","邮路任务",nav.place(g,island)+" · 驿单","随行工坊"][i]
+			focus=i==2 and here==-island
+			route=false
+		button(Rect2(11+i*116,202,110,22),name,focus,route)
+	var action=g.Layout.ATLAS_GO
+	r(action.position.x,action.position.y,action.size.x,action.size.y,"345c70" if action.has_point(g.ui.pointer) else "29485d")
+	var caption="已完成 · 查看任务" if target.is_empty() else nav.place(g,target[0])+" · "+target[2]
+	if g.omen>=0:
+		var o=g.db.d.omens[g.omen]
+		caption=("前置任务  " if g.myths.needs_story(g,o) else "异闻  ")+caption
+	fit("◆ "+caption,18,241,345,10,GOLD)
+	chip("E  前往目标" if target else "E  查看",376,230,90,GOLD,INK,9)
+	var line="Tab 换页    点地区寻路    滚轮缩放    拖动或方向键平移    Home 全景    G 返回"
+	var color=FADED
+	if hover>=0:
+		var why=g.post.gate(g,hover)
+		var z=g.db.d.zones[hover]
+		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
+		if not why and nav.rail_page:line+="   ·   推荐 Lv.%d"%g.db.d.regions[hover].rank
+		elif not why and nav.mail_page:line+="    ·    采集 "+g.db.d.items[g.db.d.isles[hover-g.db.mail.origin].material].name
+		color="ffc395" if why else MINT
+	elif g.note:line=g.note;color=GOLD
+	fit(line,240,262,460,9,color,true)

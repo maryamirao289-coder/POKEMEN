@@ -1,61 +1,15 @@
-extends SceneTree
-var g
-var file="user://harbor-qa-"+str(Time.get_ticks_usec())+".json"
-func _initialize():go.call_deferred()
-func boot():
-	g=load("res://Main.tscn").instantiate()
-	g.path=file
-	root.add_child(g)
-func shot(name):
-	if OS.get_cmdline_user_args().is_empty():return
-	g.timer=0
-	await process_frame
-	await RenderingServer.frame_post_draw
-	var pic=root.get_texture().get_image()
-	pic.resize(960,540,Image.INTERPOLATE_NEAREST)
-	pic.save_png(OS.get_cmdline_user_args()[0]+"/"+name+".png")
-func key(k):
-	var e=InputEventKey.new()
-	e.pressed=true
-	e.keycode=k
-	g.delay=0
-	g._input(e)
-func clear_text():
-	for i in 25:
-		if g.mode not in ["result","dialog"]:break
-		key(KEY_SPACE)
-func walk_to(x,y):
-	var dest=Vector2i(x,y)
-	var steps={g.pos:[]}
-	var queue=[g.pos]
-	while not queue.is_empty():
-		var p=queue.pop_front()
-		if p==dest:break
-		for d in g.realm.DIRS:
-			if not steps.has(p+d) and not g.blocked(p+d):
-				steps[p+d]=steps[p]+[d]
-				queue.append(p+d)
-	assert(steps.has(dest),"blocked "+str(dest))
-	for d in steps[dest]:g.World.walk(g,d)
-	g.moving=false
-	assert(g.pos==dest)
-func visit(x,y):
-	walk_to(x,y)
-	key(KEY_E)
-	clear_text()
-func click(x,y):
-	var e=InputEventMouseButton.new()
-	e.position=Vector2(x,y)
-	e.button_index=MOUSE_BUTTON_LEFT
-	e.pressed=true
-	g.delay=0
-	g._input(e)
+extends "res://tests/harness.gd"
 func go():
 	boot()
+	g.db.d.campaign[0].base=100
+	g.db.d.campaign[0].ceiling=100
 	key(KEY_SPACE)
 	clear_text()
 	g.save_game()
 	var legacy=g.Saves.parse(file)
+	legacy.version=4
+	legacy.erase("post")
+	legacy.erase("work")
 	legacy.bag.resize(8)
 	legacy.realm.erase("sea")
 	var tmp=FileAccess.open(file,FileAccess.WRITE)
@@ -63,10 +17,13 @@ func go():
 	tmp.close()
 	g.free()
 	boot()
-	assert(g.bag.size()==10 and g.sea.flags==0)
+	g.db.d.campaign[0].base=100
+	g.db.d.campaign[0].ceiling=100
+	assert(g.mode=="map" and g.bag.size()==g.db.d.items.size() and g.sea.flags==0)
 	key(KEY_B)
 	g.choice=9
 	click(212,205)
+	assert(g.bag[9]==1,"purchase failed "+g.mode+" "+g.note)
 	g.lead().hp=1
 	click(386,206)
 	assert(g.lead().hp==26 and g.bag[9]==0)
@@ -97,6 +54,7 @@ func go():
 		await shot("marine"+str(i))
 		g.enemy.hp=1
 		click(288,249)
+		click(160,60)
 		clear_text()
 		assert(g.units.size()==2+i)
 		visit(14,14)

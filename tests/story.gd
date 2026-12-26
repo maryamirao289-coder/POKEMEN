@@ -1,29 +1,4 @@
-extends SceneTree
-var g
-var file="user://story-qa-"+str(Time.get_ticks_usec())+".json"
-func _initialize():go.call_deferred()
-func boot():
-	g=load("res://Main.tscn").instantiate()
-	g.path=file
-	root.add_child(g)
-func shot(name):
-	if OS.get_cmdline_user_args().is_empty():return
-	g.timer=0
-	await process_frame
-	await RenderingServer.frame_post_draw
-	var pic=root.get_texture().get_image()
-	pic.resize(960,540,Image.INTERPOLATE_NEAREST)
-	pic.save_png(OS.get_cmdline_user_args()[0]+"/"+name+".png")
-func key(k):
-	var e=InputEventKey.new()
-	e.pressed=true
-	e.keycode=k
-	g.delay=0
-	g._input(e)
-func clear_text():
-	for i in 25:
-		if g.mode not in ["result","dialog"]:break
-		key(KEY_SPACE)
+extends "res://tests/harness.gd"
 func boss(z):
 	g.travel(z)
 	g.pos=Vector2i(24,9 if z==0 else 7)
@@ -33,6 +8,7 @@ func boss(z):
 func fight():
 	assert(g.mode=="battle")
 	for i in 40:
+		if g.picker=="替补":key(KEY_SPACE)
 		var u=g.lead()
 		g.choice=u.moves.find(g.Combat.ai(g.db,u,g.enemy))
 		key(KEY_SPACE)
@@ -45,7 +21,7 @@ func go():
 	key(KEY_SPACE)
 	await shot("opening")
 	clear_text()
-	for id in [9,18,27,35]:g.units.append(g.db.create(id,11,g.next_uid));g.next_uid+=1
+	for id in [9,18,27,35]:g.units.append(g.db.create(id,32,g.next_uid));g.next_uid+=1
 	g.heal()
 	boss(0)
 	for z in range(2,14):
@@ -95,4 +71,3 @@ func go():
 	await create_timer(0.3).timeout
 	print("PASS STORY")
 	quit()
-

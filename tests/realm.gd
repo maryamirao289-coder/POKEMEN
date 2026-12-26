@@ -1,29 +1,4 @@
-extends SceneTree
-var g
-var file="user://story-qa-"+str(Time.get_ticks_usec())+".json"
-func _initialize():go.call_deferred()
-func boot():
-	g=load("res://Main.tscn").instantiate()
-	g.path=file
-	root.add_child(g)
-func shot(name):
-	if OS.get_cmdline_user_args().is_empty():return
-	g.timer=0
-	await process_frame
-	await RenderingServer.frame_post_draw
-	var pic=root.get_texture().get_image()
-	pic.resize(960,540,Image.INTERPOLATE_NEAREST)
-	pic.save_png(OS.get_cmdline_user_args()[0]+"/"+name+".png")
-func key(k):
-	var e=InputEventKey.new()
-	e.pressed=true
-	e.keycode=k
-	g.delay=0
-	g._input(e)
-func clear_text():
-	for i in 25:
-		if g.mode not in ["result","dialog"]:break
-		key(KEY_SPACE)
+extends "res://tests/harness.gd"
 func go():
 	seed(941)
 	boot()
@@ -31,9 +6,9 @@ func go():
 	clear_text()
 	var w=g.realm
 	
-	assert(w.tunes.size()==4)
+	assert(g.audio.scores.size()==g.db.d.scores.size() and g.audio.scores.size()>=28)
 	w.tick(g,1)
-	assert(w.music.playing and w.track=="bay")
+	assert(g.audio.bgm=="bay")
 	key(KEY_P)
 	assert(w.muted)
 	key(KEY_P)
@@ -59,7 +34,7 @@ func go():
 		key(KEY_UP)
 		assert(w.room==room)
 		w.tick(g,1)
-		assert(w.track=="home")
+		assert(g.audio.bgm=="home")
 		await shot("home"+str(room))
 		g.free()
 		boot()
@@ -75,7 +50,7 @@ func go():
 	key(KEY_T)
 	assert(w.night())
 	w.tick(g,1)
-	assert(w.track=="night")
+	assert(g.audio.bgm=="night")
 	await shot("night6")
 	key(KEY_T)
 	g.pos=Vector2i(29,10)
@@ -135,7 +110,7 @@ func go():
 		assert(w.trainer==z and g.mode=="battle")
 		if z==0:
 			w.tick(g,1)
-			assert(w.track=="duel")
+			assert(g.audio.bgm=="match")
 			await shot("duel6")
 			for turn in 40:
 				if g.mode!="battle":break
@@ -149,8 +124,8 @@ func go():
 		key(KEY_SPACE)
 		assert(g.mode=="battle" and g.note.contains("不能收服"))
 		g.lead().hp=12
-		for i in w.TRAINERS[z][2].size():
-			assert(g.lead().hp==12 and g.enemy.id==w.TRAINERS[z][2][i])
+		for i in w.TRAINERS[z].roster.size():
+			assert(g.lead().hp==12 and g.enemy.id==w.TRAINERS[z].roster[i])
 			g.reward(false)
 		clear_text()
 		assert(z in w.defeated)
