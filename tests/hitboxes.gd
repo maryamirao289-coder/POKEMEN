@@ -50,11 +50,20 @@ func go():
 	var points=[[15,12],[15,12],[14,3],[14,14],[2,2],[14,13],[14,13],[14,13],[14,11],[14,11],[14,13],[14,12],[14,12]]
 	for i in points.size():await examine(-i-1,Vector2i(points[i][0],points[i][1]))
 	for i in range(g.db.mail.origin,g.db.d.zones.size()):
-		if i>=g.db.rail.origin:
+		if i>=g.db.rail.origin and i<g.db.river.origin:
 			g.rail.stops=i-g.db.rail.origin
 			g.rail.stage=1
 		await examine(i,g.post.arrive(g,i,"X"))
 		if i<g.db.rail.origin:await examine(-i,g.post.arrive(g,-i,"X"))
+	open_river()
+	g.rail.stops=g.db.d.railstops.size()
+	g.rail.stage=0
+	for hall in g.db.d.exhibits:
+		await examine(hall.zone,g.post.arrive(g,hall.zone,"I"))
+		await examine(-hall.zone,g.post.arrive(g,-hall.zone,"X"))
+	for row in g.db.d.fishways:
+		await examine(row.zone,g.post.arrive(g,row.zone,"X"))
+		await examine(row.zone,g.guide.point(g,row.zone,"F")+Vector2i.UP)
 	g.free()
 	await create_timer(0.2).timeout
 	print("Targets ",checked," missed ",missed.size()," ",missed.slice(0,25))

@@ -38,6 +38,8 @@ func pump(canvas):
 	if row:
 		var view=canvas.overworld if row[0]>=0 else canvas.port_view
 		var id=absi(row[0])
+		# A fishway or a loaded slot may change terrain during the worker pass.
+		if row[0]>=0 and row[1].grid!=canvas.g.realm.ground_map[id]:return true
 		if id not in view.areas:
 			view.textures[id]=ImageTexture.create_from_image(row[2])
 			view.areas[id]=row[1]

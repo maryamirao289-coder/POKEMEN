@@ -45,7 +45,28 @@ func go():
 		visit(22,8)
 		visit(6,8)
 		assert(g.mode=="cast")
+		var bait=g.db.d.navigation[0].bait
+		var count=g.bag[bait]
+		for point in [Vector2i(317,124),Vector2i(440,255),Vector2i(119,170),Vector2i(240,210)]:
+			click(point.x,point.y)
+			assert(g.mode=="cast" and g.bag[bait]==count)
+		click(418,19)
+		assert(g.mode=="map" and not g.guide.waiting)
+		visit(6,8)
+		key(KEY_E)
+		assert(g.mode=="fish" and g.sea.window==g.sea.fishery(g).bite_ms)
+		click(213,182)
+		assert(g.mode=="cast" and g.sea.feedback.contains("太早"))
+		key(KEY_E)
+		g._process((g.sea.until-g.t)+g.sea.window/1000.0+0.02)
+		assert(g.mode=="cast" and g.sea.feedback.contains("脱钩") and g.bag[bait]==count)
+		assert(g.records.fishing==i)
+		if not count:
+			click(311,212)
+			assert(g.mode=="cast" and g.sea.feedback.contains("用完"))
 		click(312 if i==0 else 110,210)
+		assert(g.bag[bait]==0 and g.sea.feedback=="")
+		assert(g.sea.window==g.sea.fishery(g).bite_ms+(g.db.d.items[bait].value if i==0 else 0))
 		assert(g.mode=="fish")
 		g.t=g.sea.until+0.1
 		await shot("fish9")

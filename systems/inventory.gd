@@ -163,7 +163,7 @@ static func details(g,a):
 		if ball.condition=="缠斗":info="第 %d 回合起"%g.db.tech.late_round
 		return "%s，收服率 +%d 个百分点"%[info,a.value]
 	if a.category=="素材":
-		return "%s 采集，%d 步后再生"%[g.db.d.zones[g.db.d.isles[a.value-1].zone].name,g.db.mail.renew_steps]
+		return "%s 采集，%d 步后再生"%[g.db.d.zones[g.db.sources[a.value-1].zone].name,g.db.mail.renew_steps]
 	match a.effect:
 		"回复":return "一名伙伴恢复 %d 点体力"%a.value
 		"复苏":return "一名倒下的伙伴恢复 %d%% 体力"%a.value

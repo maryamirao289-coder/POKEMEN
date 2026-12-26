@@ -4,6 +4,7 @@ var layers={}
 var painted={}
 const PORT_SCENES={-4:22,-5:23,-11:24,-12:25,-13:26}
 func scene_id(node):
+	if node>=g.db.river.origin:return g.db.d.fishways[node-g.db.river.origin].backdrop
 	if node>=g.db.rail.origin:return g.db.d.railstops[node-g.db.rail.origin].backdrop
 	return node if node>=0 else PORT_SCENES.get(node,-1)
 func scenery_path(node):return "res://assets/panoramas/scene-%02d.png"%scene_id(node)
@@ -20,9 +21,10 @@ var time:
 	get:return g.t if g.ui.motion else 0.0
 
 func draw():
-	var key=g.stage
+	draw_scene(g.stage,g.climate)
+
+func draw_scene(key,sky):
 	var node=key.x
-	var sky=g.climate
 	var id=str(key)+sky
 	if not layers.has(id):
 		var picture=Scene.new()
@@ -50,7 +52,7 @@ func draw():
 						r(pt.x,pt.y,2,2,"ffe9ae" if k<3 else "d59155")
 		oval(246,69,4,4,"804a45")
 		oval(246,68,2,2,GOLD)
-	if node in [1,4,8,9,12,13,14,20] or node<=-11:
+	if node in [1,4,8,9,12,13,14,20,24,25,30,32,33,35,37] or node<=-11:
 		for i in 18:
 			var x=i*137%478+roundi(sin(time*1.4+i*7)*3)
 			var y=98+i*53%53

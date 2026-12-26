@@ -84,6 +84,10 @@ var storage=preload("res://view/boxes.gd").new(self)
 var notebooks=preload("res://view/panels.gd").new(self)
 var charts=preload("res://view/cartography.gd").new(self)
 var postal=preload("res://view/postal.gd").new(self)
+var museum=preload("res://view/museum.gd").new(self)
+var river_view=preload("res://view/river.gd").new(self)
+var angling=preload("res://view/angling.gd").new(self)
+var fishway=preload("res://view/fishway.gd").new(self)
 var trains=preload("res://view/rail.gd").new(self)
 var islands=preload("res://view/islands.gd").new(self)
 var decor={}
@@ -424,12 +428,15 @@ func _draw():
 	if g.playing():battle();return
 	if g.prep.visible:myths.prepare();return
 	if g.mode=="omens":myths.draw();return
+	if g.mode in ["album","identify"]:museum.draw();return
 	if g.mode in ["tracking","journal"]:logbook.draw();return
 	if g.mode in ["title","options"]:front_view.draw();return
 	if g.mode=="slots":slots_ui();return
+	if g.mode=="fishway":fishway.draw();return
+	if g.mode=="river_prompt":landscape();fishway.prompt();return
 	if g.mode=="lamps":postal.signal_panel();return
 	if g.mode=="shipping":landscape();postal.shipping();return
-	if g.mode in ["cast","fish"]:landscape();fishing_ui();return
+	if g.mode in ["cast","fish"]:angling.draw();return
 	if g.mode=="pick":
 		front_view.pick()
 	elif g.mode=="battle":
@@ -543,7 +550,9 @@ func landscape():
 	g.ui.camera=Vector2.ZERO
 	if g.zone>=g.db.mail.origin:
 		focus_zone=g.zone
-		if w.room:islands.indoor(feet)
+		if w.room>=g.db.rail.origin:museum.indoor(feet)
+		elif g.zone>=g.db.river.origin:river_view.draw(feet)
+		elif w.room:islands.indoor(feet)
 		else:islands.landscape(feet)
 		return
 	if not w.room:g.ui.camera=Vector2(240,164 if not g.zone else 145)-feet
@@ -589,14 +598,14 @@ func climate(kind):
 	var twilight=maxf(0.0,1.0-absf(hour-17.8)/2.0)
 	if twilight>0:r(0,0,480,270,Color(1,0.54,0.22,0.20*twilight))
 	if darkness>0:
-		r(0,0,480,270,Color(0.065,0.105,0.34,darkness*0.40))
+		r(0,0,480,270,Color(0.065,0.105,0.34,darkness*0.32))
 		# A low amber pool follows the travel lantern, even on the skiff.
 		var a=Vector2(g.pos*16)+g.ui.camera+Vector2(8,9)
 		if not g.realm.room and g.zone<g.db.mail.origin:a=Vector2(240,158 if not g.zone else 139)
 		for rad in [44,35,27,18]:
 			oval(a.x,a.y,rad,rad*3/4,Color(1.0,0.87,0.56,0.043*darkness))
 	if kind=="雨":r(0,0,480,270,"25406a24")
-	if kind=="雾":r(0,0,480,270,"d4f3ec32")
+	if kind=="雾":r(0,0,480,270,"c4e5ee1c" if darkness>0.5 else "d4f3ec26")
 	var phase=animation_time
 	for i in (72 if kind in ["雨","雪"] else 23):
 		var x=i*113
@@ -914,20 +923,6 @@ func slots_ui():
 			var enabled=[slots.can_save(g),slots.rows[g.choice].valid,slots.rows[g.choice].exists and slots.can_delete()][i]
 			box(44+i*132,210,124,32,("f5a890" if i==2 else "9edccd") if enabled else "577183")
 			label(["F5  保存","F9  读取","Del  删除"][i],106+i*132,231,11,INK if enabled else "bdd0d7",true)
-func fishing_ui():
-	box(66,162,348,84,INK)
-	if g.mode=="cast":
-		label("选择鱼饵    ·    右键取消",240,184,11,PAPER,true)
-		for i in 2:
-			box(77+i*166,198,158,34,GOLD if i else PAPER)
-			label("B  磷虾饵 ×%d"%g.bag[g.db.d.navigation[0].bait] if i else "E  普通拟饵 · 免费",156+i*166,220,10,INK,true)
-	else:
-		var bite=g.t>=g.sea.until
-		label("咬钩！点击或按 E 收竿" if bite else "浮标还没沉下去……",240,194,13,GOLD if bite else PAPER,true)
-		r(90,211,300,9,"40627a")
-		if bite:r(90,211,300*clampf(1-(g.t-g.sea.until)*1000/g.sea.window,0,1),9,GOLD)
-		else:r(230+sin(g.t*6)*100,207,12,16,"ff7357")
-
 func tier(weight):
 	for row in g.db.d.rarity:
 		if weight<=row.weight:return row.name

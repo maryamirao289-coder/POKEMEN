@@ -104,7 +104,22 @@ static func goal(g,q):
 		"徽章":return g.badges
 		"胜印":return g.realm.defeated.filter(func(z):return z<g.db.mail.origin).size()
 		"邮印":return g.realm.defeated.filter(func(z):return z>=g.db.mail.origin and z<g.db.rail.origin).size()
-		"岭印":return g.realm.defeated.filter(func(z):return z>=g.db.rail.origin).size()
+		"岭印":return g.realm.defeated.filter(func(z):return z>=g.db.rail.origin and z<g.db.river.origin).size()
+		"溪印":return g.realm.defeated.filter(func(z):return z>=g.db.river.origin).size()
+		"开闸":return g.river.count(g.river.opened)
+		"巧闸":return g.river.perfect(g)
+		"鱼碑":return g.river.count(g.river.stones)
+		"河岸":return g.river.jobs.count(2)
+		"轮钓":return g.river.fishing_count()
+		"集印":return g.museum.count()
+		"岭馆":return g.museum.stages.slice(0,g.db.d.railstops.size()).count(g.museum.SEALED)
+		"河馆":return g.museum.stages.slice(g.db.d.railstops.size()).count(g.museum.SEALED)
+		"河钓":return g.river.fishing.size()-g.river.fishing.count(0)
+		"水乡":
+			var families=0
+			for family in g.db.river_families:
+				if g.guide.known(g,family):families+=1
+			return families
 		"查线":return g.rail.stops
 		"山居":
 			var n=0

@@ -29,7 +29,7 @@ func tracking():
 	var total=nav.count(g)
 	var pages=ceili(float(total)/nav.PAGE)
 	label("%d / %d"%[first/nav.PAGE+1,pages],121,22,10,MINT)
-	chip("Tab   "+["港口与秘境 ›","候风邮路 ›","云岭线 ›","主线与旅行 ›"][first/nav.PAGE],193,10,115,MINT,INK,9)
+	chip("Tab   "+["港口与秘境 ›","候风邮路 ›","云岭线 ›","洄声水道 ›","主线与旅行 ›"][first/nav.PAGE],193,10,115,MINT,INK,9)
 	r(202,40,1,174,"bdc9b4")
 	for i in range(first,mini(first+nav.PAGE,total)):
 		var y=36+(i-first)*20
@@ -66,6 +66,10 @@ func tracking():
 	elif complete:clue="点击其他任务可查看下一站和线索"
 	elif selected==nav.MAIN and not g.badges and target[1]==nav.data.start:clue="在草丛里移动，遇敌后按 B 选择收服球"
 	elif selected==nav.LEAGUE or target[1]=="T":clue="挑战对话中按 F 看阵容或调整首发，Esc 暂离"
+	elif selected>=db.river.task:
+		if target[1]=="W":clue="按 F 看调水提示，Esc 保存当前水位"
+		elif target[1]=="F":clue="各处钓台的昼夜鱼群不同，普通拟饵免费"
+		elif target[1]=="O":clue="鱼碑在退水的河床上，时间不合适可以就地等候"
 	elif selected>=db.rail.task and target[0]>=db.rail.origin:
 		var stop=db.d.railstops[target[0]-db.rail.origin]
 		if stop.duel and stop.zone not in g.realm.defeated:clue="本站需换班对战，可在草丛练级或收服当地伙伴"
@@ -80,7 +84,9 @@ func tracking():
 		var z=target[0]
 		var info="当地 "+g.realm.weather(z)+"   推荐 Lv.%d"%db.d.regions[z].rank
 		var required=target[1] in ["T","trainer"]
-		if z>=db.rail.origin and db.d.railstops[z-db.rail.origin].duel:required=true
+		if z>=db.river.origin:
+			if db.d.fishways[z-db.river.origin].duel:required=true
+		elif z>=db.rail.origin and db.d.railstops[z-db.rail.origin].duel:required=true
 		if z in g.realm.TRAINERS and z not in g.realm.defeated and required:
 			info+="   对手 Lv.%d   首发 Lv.%d"%[g.realm.TRAINERS[z].level,g.lead().lv]
 		fit(info,215,173,236,9,TEAL)
@@ -93,7 +99,8 @@ func tracking():
 
 func journal():
 	var n=g.choice
-	fit("第 %d 天   %s   游玩 %s"%[g.realm.day,g.realm.clock_text(),g.records.clock_text()],110,22,196,9,PAPER)
+	fit("第 %d 天   %s    %s"%[g.realm.day,g.realm.clock_text(),g.records.clock_text()],96,22,131,9,PAPER)
+	chip("O   集印册",233,10,76,MINT,INK,9)
 	for i in nav.LOG_PAGES.size():
 		var rect=Layout.log_tab(i)
 		r(rect.position.x,40,rect.size.x,22,INK if i==n else SOFT)
@@ -106,12 +113,60 @@ func journal():
 		4:field_notes()
 		5:battle_notes()
 		6:scrapbook()
+		7:river_page()
 	r(19,213,440,1,"c5cdb5")
 	for i in 4:
 		var rect=Layout.log_button(i)
 		r(rect.position.x,225,106,25,"a4d7c3" if i else GOLD)
 		keycap(["V","J","Y","G"][i],rect.position.x+7,241)
 		label(["旅行任务","调查委托","异闻录","世界地图"][i],rect.position.x+62,241,10,INK,true)
+
+func river_page():
+	var book=g.river
+	var index=book.page
+	var row=db.d.fishways[index]
+	var fish=db.d.fisheries[index]
+	var z=row.zone
+	for station in db.d.fishways:
+		var cell=Layout.river_row(station.id)
+		var y=cell.position.y
+		var active=station.id==index
+		r(20,y,128,17,GOLD if active else SOFT if station.id%2 else LINEN)
+		r(20,y,3,17,TEAL if book.open(station.id) else "bbae92")
+		label(db.d.zones[station.zone].name,29,y+12,9,INK)
+		for phase in 2:
+			var done=book.fishing[station.id]&(1<<phase)
+			chip("夜" if phase else "昼",105+phase*20,y+1,17,TEAL if done else "e2d9bc",PAPER if done else MUTED)
+	r(151,68,1,142,"bfcab2")
+	label(db.d.zones[z].name+"  ·  "+row.name,158,82,11)
+	right("昼夜钓记  %d / %d"%[book.fishing_count(),book.fishing.size()*2],456,82,9,TEAL)
+	for phase in 2:
+		var cell=Layout.fishing_record(phase)
+		var x=cell.position.x
+		var marked=bool(book.fishing[index]&(1<<phase))
+		var family=fish.moon if phase else fish.sun
+		var bg="294463" if phase else "e7dbac"
+		var color=PAPER if phase else INK
+		r(x,92,148,47,bg)
+		if cell.has_point(g.ui.pointer):r(x,136,148,3,GOLD if phase else TEAL)
+		thumbnail(family,x+25,114,0.50,g.sea.advanced(g,family,fish))
+		fit(("2 夜钓" if phase else "1 昼钓")+" · "+g.sea.catch_name(g,family,fish),x+49,110,97,9,color)
+		fit("Lv.%d–%d  "%[fish.low,fish.high]+("已记" if marked else "未记"),x+49,127,94,9,MINT if phase and marked else TEAL if marked else color)
+	var best=book.best[index]
+	var ideal=book.pool.distance(row.initial,row.ladder)
+	var text="最佳 %d 步"%best if best else "已调 %d 步"%book.turns[index] if book.turns[index] else "未接通"
+	fit(text+"  /  最少 %d 步"%ideal,157,155,134,9,TEAL)
+	right(("鱼碑已读" if book.stones&(1<<index) else "鱼碑未读")+"   "+("切磋过" if z in g.realm.defeated else "未对战")+"   "+("已交付" if book.jobs[index]==2 else "委托中" if book.jobs[index] else "未接单"),456,155,9,MUTED)
+	for n in 4:
+		var cell=Layout.river_action(n)
+		var x=cell.position.x
+		r(x,165,72,24,GOLD if not n or cell.has_point(g.ui.pointer) else SOFT)
+		fit(["E 试演" if best else "E 调水","B 鱼碑","F 对战","Q 委托"][n],x+36,181,64,10,INK,true)
+	var tip="↑ ↓ 选河岸，点鱼群前往。途中可先解闸，抵达后可等候。"
+	if db.d.zones[z].badges>g.badges:tip="需要 %d 枚徽章，按 V 追踪主线。"%db.d.zones[z].badges
+	elif not book.open(index):tip="点击鱼群会先指引调水。第一站  ·  "+book.target(g,index)[2]
+	if book.fishing_count()==book.fishing.size()*2:tip="昼夜钓记已集齐。按 J 查看洄游观察站奖励。"
+	fit(g.note if g.note else tip,157,204,300,9,RUST if g.note else TEAL)
 
 func profile():
 	var rec=g.records
@@ -208,6 +263,7 @@ func narrative():
 		tune()
 		return
 	r(0,0,480,270,"0e243738")
+	if story.stamp_awarded:view.museum.stamp_reward()
 	var text=story.lines[story.page]
 	var parts=lines(text,402,11)
 	var top=144-maxi(0,parts.size()-3)*16

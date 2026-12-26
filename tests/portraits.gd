@@ -32,7 +32,7 @@ func go():
 			var args=OS.get_cmdline_user_args()
 			if args:result.save_png(args[0]+"/portrait-"+str(images-index+1)+".png")
 			index=0
-	assert(images==514 and right==266)
+	assert(images==642 and right==394)
 	print("PASS PORTRAITS ",images," unique slots")
 	g.free()
 	await create_timer(0.2).timeout

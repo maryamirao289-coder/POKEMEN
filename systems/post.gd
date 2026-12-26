@@ -14,9 +14,10 @@ func travel(g,z,code):
 	g.zone=z if z>=0 else 0 if z==-3 else -z
 	g.realm.room=-z if z<0 else 0
 	g.pos=destination
-	g.face=Vector2i.DOWN if code=="D" else Vector2i.UP if z<0 else Vector2i.LEFT if code=="Y" else Vector2i.RIGHT
+	g.face=destination-g.guide.point(g,z,code) if code in ["I","D"] else Vector2i.UP if z<0 else Vector2i.LEFT if code=="Y" else Vector2i.RIGHT
 	g.steps=0
-	g.leave("抵达 "+g.guide.place(g,z)+"  ·  E 调查    C 工坊    V 邮路")
+	var action="O 风物集印册" if absi(z)>=g.db.rail.origin else "V 邮路"
+	g.leave("抵达 "+g.guide.place(g,z)+"  ·  E 调查    C 工坊    "+action)
 	if first and z==g.db.mail.origin:
 		g.story.talk(g,"第一班西渡船",["船娘从船舷下捞上一只空邮筒。筒身刻着八座小灯，最远的那座藏在星穹岬。","去找渡娘禾汀。信灯的光能引来下一班船。按 V 翻到第三页可以跟随邮路。"])
 
@@ -29,9 +30,9 @@ func ferry(g):
 		return
 	travel(g,g.db.mail.origin,"X")
 
-func find(g,indoors=false):
+func find(g,indoors=false,stops=STOPS):
 	var z=g.zone
-	var allowed=INDOORS if indoors else STOPS
+	var allowed=INDOORS if indoors else stops
 	for dir in [g.face,Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN]:
 		var pos=g.pos+dir
 		if g.ui.targeted and pos!=g.ui.target:continue

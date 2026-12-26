@@ -158,6 +158,7 @@ func atlas():
 	g.rail.stops=g.db.d.railstops.size()
 	for r in g.db.d.railstops:
 		if r.duel:g.realm.defeated.append(r.zone)
+	open_river()
 	for z in g.db.d.zones.size():
 		g.menu("travel")
 		g.choice=z
@@ -205,5 +206,5 @@ func go():
 	assert(g.records.pin==257 and g.units[3].favorite and g.claimed==[0])
 	g.free()
 	await create_timer(0.4).timeout
-	print("PASS MENUS swap, favorites, books, gear, bulk trade, claims, 34 habitat routes")
+	print("PASS MENUS swap, favorites, books, gear, bulk trade, claims, 42 habitat routes")
 	quit()

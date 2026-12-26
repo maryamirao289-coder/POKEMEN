@@ -7,12 +7,13 @@ const FILTERS={
 	"bag":["持有","补给","收服","装备","技能书","素材","全部"],
 	"shop":["全部","补给","收服","装备","技能书","素材","可购买"],
 	"workshop":["全部","可制作","已制作","补给","收服","装备","技能书"],
-	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭"],
+	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道"],
 	"skills":["全部","攻击","辅助","已携带","零消耗"],
 	"quests":["全部","可领取","进行中","已完成"],
 	"travel":["全部","可前往","未到访"]
 }
 var boxes=preload("res://systems/boxes.gd").new()
+var finder=preload("res://systems/finder.gd").new()
 var folio=preload("res://systems/folio.gd").new()
 var order=[]
 var tab=0
@@ -121,6 +122,7 @@ func matches_filter(g,i,kind):
 				"进化形态":return f.advanced
 				"邮路":return f.family in db.mail_families
 				"云岭":return f.family in db.rail_families
+				"水道":return f.family in db.river_families
 		"quests":
 			if kind=="已完成":return i in g.claimed
 			if i in g.claimed:return false
@@ -201,8 +203,11 @@ func walk_to_habitat(g,link):
 					g.guide.start(g,[z,[p.x,p.y]])
 					return
 		return
+	if link.has("water"):
+		g.guide.water_trip(g,[z,"F",link.water+"河钓",link.water])
+		return
 	var reason=g.post.gate(g,z)
-	if reason:
+	if reason and z<g.db.river.origin:
 		g.note=reason+"    V 追踪任务"
 		return
 	var target=Vector2i(-1,-1)
@@ -215,8 +220,9 @@ func walk_to_habitat(g,link):
 			var distance=p.distance_squared_to(center_pos)
 			if distance<nearest:nearest=distance;target=p
 	if nearest==INF:g.note="暂无已知栖息地";return
-	g.guide.start(g,[z,[target.x,target.y]])
-	if g.story.quiet:g.msg("避敌已开启。到达草丛后按 R 恢复遇敌。")
+	if z>=g.db.river.origin:g.guide.water_trip(g,[z,[target.x,target.y]])
+	else:g.guide.start(g,[z,[target.x,target.y]])
+	if g.mode=="map" and g.story.quiet:g.msg("避敌已开启。到达草丛后按 R 恢复遇敌。")
 
 func use(g):
 	var i=g.choice
@@ -246,7 +252,41 @@ func nursery_page(g):
 		rebuild(g)
 	pending="nursery"
 
+# Switch between shop, bag and workshop without losing the selected item.
+# Collapse direct round trips instead of pushing the same two menus forever.
+func locate(g,screen,id):
+	pending=""
+	if screen!=g.mode:
+		if history and history.back()[0]==screen and history.back()[8]=="":
+			var who=g.member
+			back(g)
+			g.member=who
+		else:subpage(g,screen,id,g.member)
+	if id not in order:
+		tab=FILTERS[screen].find("全部")
+		rebuild(g)
+	move_to(g,id)
+
+func can_target(g):
+	var item=g.db.d.items[g.choice]
+	return item.category in ["装备","技能书","素材"] or item.effect in ["回复","复苏","清愈","净化"]
+
+func next_recipient(g):
+	if not can_target(g):g.note=g.Inventory.details(g,g.db.d.items[g.choice]);return
+	var id=g.choice
+	if g.db.d.items[id].category=="素材":
+		g.work.seek_item(g,g.db.d.items[id])
+		return
+	for n in g.units.size():
+		var i=(g.member+n+1)%g.units.size()
+		if not g.Inventory.reason(g,id,i,false):
+			g.member=i
+			g.note=("同行" if i<g.db.rules.max_party else "仓库")+"   "+g.db.title(g.units[i])+"   ·   U 确认使用"
+			return
+	g.note="暂无适用的伙伴"
+
 func overlay_input(g,k,ok,x,y):
+	if pending=="finder":finder.input(g,k,ok,x,y);return
 	if pending=="box":boxes.handle(g,k,ok,x,y);return
 	if k==KEY_ESCAPE:back(g);return
 	match pending:
@@ -285,6 +325,14 @@ func input(g,k,ok,x,y,menus):
 		if menus.has(k):g.menu(menus[k])
 		return
 	if not FILTERS.has(g.mode):return
+	if g.mode in ["shop","bag","workshop"] and k in [KEY_F,KEY_SLASH]:
+		finder.begin(g)
+		return
+	if g.mode in ["bag","shop"] and order:
+		if k==KEY_T:next_recipient(g);return
+		if (g.mode=="bag" and k==KEY_B) or (g.mode=="shop" and k==KEY_H):
+			locate(g,menus[k],g.choice)
+			return
 	if g.mode=="dex" and (k==KEY_SLASH or folio.digit(k)>=0):
 		folio.jump(g,k,false)
 		return
@@ -308,6 +356,7 @@ func input(g,k,ok,x,y,menus):
 		subpage(g,"bag",0,g.choice)
 		return
 	if g.mode=="workshop":
+		if k==KEY_T and order:g.work.toggle(g);return
 		if k==KEY_H:subpage(g,"bag",0 if not order else g.db.d.recipes[g.choice].item,g.member);return
 		if k==KEY_B:subpage(g,"shop",0,g.member);return
 		if k==KEY_G:
@@ -412,6 +461,7 @@ const ACTIONS={
 
 func mouse(g,p):
 	if pending=="box":return boxes.click(g,p)
+	if pending=="finder":return finder.mouse(g,p)
 	var layout=g.Layout
 	if layout.CLOSE.has_point(p):return KEY_ESCAPE
 	if pending!="":
@@ -434,6 +484,7 @@ func mouse(g,p):
 		if g.mode=="workshop":return KEY_H
 		if g.mode=="travel":return KEY_G
 		if g.mode=="quests":return KEY_V
+	if g.mode in ["bag","shop","workshop"] and layout.INDEX.has_point(p):return KEY_F
 	if g.mode=="team" and layout.TEAM_BOX.has_point(p):return KEY_C
 	if g.mode=="dex" and layout.INDEX.has_point(p):return KEY_SLASH
 	if order.is_empty():return 0
@@ -458,9 +509,11 @@ func mouse(g,p):
 		"workshop":
 			if layout.INCREMENT.has_point(p):return KEY_PLUS
 			if layout.DECREMENT.has_point(p):return KEY_MINUS
+			if layout.PLAN.has_point(p):return KEY_T
 			if layout.FIRST_MATERIAL.has_point(p):g.work.seek(g,g.db.d.recipes[g.choice],0);return 0
 			if layout.SECOND_MATERIAL.has_point(p):g.work.seek(g,g.db.d.recipes[g.choice],1);return 0
 		"bag","shop":
+			if layout.SUITABLE.has_point(p) and can_target(g):return KEY_T
 			if layout.PREV_UNIT.has_point(p):return KEY_A
 			if layout.NEXT_UNIT.has_point(p):return KEY_D
 			if g.mode=="shop":

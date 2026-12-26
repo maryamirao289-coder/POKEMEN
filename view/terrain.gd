@@ -32,8 +32,8 @@ func setup(rows,colors):
 	z=colors.id
 	for key in colors:
 		if key!="id":c[key]=Color(colors[key])
-	forested=z in [0,1,2,7,9,11,12,14,16,18,19,21,23,25,26,29]
-	warm=z in [3,4,5,6,10,15,17,22,24]
+	forested=z in [0,1,2,7,9,11,12,14,16,18,19,21,23,25,26,29,30,31,32,33,34,37]
+	warm=z in [3,4,5,6,10,15,17,22,24,31,33]
 	for j in 17:
 		for i in 30:
 			var s=sample(i,j)
@@ -56,6 +56,13 @@ func build():
 			var s=sample(i,j)
 			var x=i*16
 			var y=j*16
+			if z>=30:
+				if tile in [":","O","B","F"]:
+					shoal(i,j,s)
+					continue
+				if tile in ["u","v","w","D"]:
+					bridge(i,j,s)
+					continue
 			match tile:
 				"#":
 					if forested:
@@ -63,8 +70,8 @@ func build():
 						for k in 5:rect(x+(s+k*11)%14,y+(s*11+k*3)%14,3,2,c.leaf.darkened(0.24))
 					else:cliff(i,j,s)
 				"~":water(i,j,s)
-				"=","X","Y":bridge(i,j,s)
-				"p","H","N","L","B","h","A","D","l","T","Q","O":road(i,j,s)
+				"=","X","Y","V","U","W":bridge(i,j,s)
+				"p","H","N","L","B","h","A","D","l","T","Q","O","F","u","v","w":road(i,j,s)
 				"g":grass_floor(i,j,s)
 				_:floor_tile(x,y,s)
 	# Draw tall silhouettes from north to south, with gaps at every crossing.
@@ -84,7 +91,7 @@ func build():
 				".":
 					if s%7==0 or s%17==1:detail(x,y,s)
 				"~":
-					if s%8==1 and z in [0,1,2,4,7,9,11,13,14,16,19,25,26]:lily(x+8,y+10,s)
+					if s%8==1 and z in [0,1,2,4,7,9,11,13,14,16,19,25,26,30,31,32,37]:lily(x+8,y+10,s)
 	for j in 17:
 		for i in 30:
 			if grid[j][i] in ["p","="] and (j==0 or j==16 or i==0 or i==29):
@@ -185,6 +192,8 @@ func water(i,j,s):
 	var left=code(i-1,j) not in ["~","=",""]
 	var right=code(i+1,j) not in ["~","=",""]
 	rect(x,y,16,16,c.water)
+	if z>=30:
+		river_surface(i,j,s,top,bottom,left,right)
 	if z in [18,24,29] and s%4==1:
 		for k in 3:rect(x+2+k*2,y+6-k,4+k,1,shore)
 		rect(x+5,y+4,5,1,foam)
@@ -216,6 +225,82 @@ func water(i,j,s):
 					var h=3+(s+k)%5
 					rect(a+d*k,y+10-h,1,h,c.shade)
 					rect(a+d*k,y+9-h,1,2,c.tip)
+
+# Low water exposes damp sand and a band of polished shingle. Use the
+# same cells as the collision layer so only real bridges are planked.
+func shoal(i,j,s):
+	var x=i*16
+	var y=j*16
+	var open_sand=Color("ecd498").lerp(c.trail,0.32)
+	if z in [35,36,37]:open_sand=c.stone.lerp(Color("eaf9ed"),0.58)
+	var wet=open_sand.lerp(c.water,0.29).darkened(0.07)
+	var edge=wet.lerp(c.water,0.45)
+	var shine=open_sand.lightened(0.47)
+	rect(x,y,16,16,open_sand)
+	for d in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+		if code(i+d.x,j+d.y)!="~":continue
+		for n in 16:
+			var u=x+(n if d.y else 15 if d.x>0 else 0)
+			var v=y+(n if d.x else 15 if d.y>0 else 0)
+			var depth=2+(s+n/5+abs(n-8)/4)%3
+			for k in range(depth):
+				rect(u-d.x*k,v-d.y*k,1,1,edge if not k else wet)
+			if (s+n/3)%3:rect(u-d.x*depth,v-d.y*depth,1,1,shine)
+	var dark=wet.lerp(c.cliff,0.32)
+	for k in 4:
+		var u=x+2+(s+k*7)%12
+		var v=y+3+(s*7+k*5)%12
+		var w=1+(s+k)%3
+		rect(u,v,w,1,wet)
+		rect(u,v-1,w,1,shine)
+	if s%3:
+		var u=x+4+s%8
+		var v=y+3+s*3%10
+		rect(u-2,v,5,2,dark)
+		rect(u-1,v-1,3,1,c.stone)
+		rect(u-1,v-1,2,1,shine)
+		rect(u+1,v+2,3,1,wet)
+	else:
+		rect(x+4,y+7,5,2,wet)
+		rect(x+5,y+6,3,2,Color("ec9b83"))
+		rect(x+6,y+6,1,2,shine)
+
+func river_surface(i,j,s,top,bottom,left,right):
+	var x=i*16
+	var y=j*16
+	var far=c.water.lerp(c.cliff,0.28)
+	var bright=c.water.lerp(Color("adfff4"),0.19)
+	var near=c.water.lerp(c.tip,0.12)
+	if top or left or right or bottom:
+		var tint=c.water.lightened(0.055)
+		if left:rect(x,y,5+s%4,16,tint)
+		if right:rect(x+8+s%4,y,8-s%4,16,tint)
+		if top:rect(x,y,16,9,tint)
+		if bottom:rect(x,y+10,16,6,tint)
+		for n in 4:
+			var a=x+3+(s+n*7)%9
+			var b=y+3+(s*5+n*11)%10
+			rect(a-1,b,3,1,near)
+			rect(a,b+1,2,1,far)
+		if s%4==1:
+			oval(x+7,y+8,5,2,c.water.darkened(0.16))
+			oval(x+7,y+7,4,2,far)
+			rect(x+6,y+5,3,1,bright)
+			rect(x+3,y+9,6,1,bright)
+	else:
+		# Offset vertical bands by different amounts so the reflected sky
+		# breaks into horizontal patches across tile boundaries.
+		for r in 8:
+			var line=y+r*2
+			var offset=(line/4)*3+(line/22)*9
+			var streak=posmod(x+offset,69)
+			var bank=clampi(26-streak,0,16)
+			if bank:rect(x,line,bank,2,c.water.lerp(far,0.33))
+			if streak>53:rect(x+69-streak,line,streak-53,2,c.water.lerp(far,0.33))
+	if s%3==1:
+		rect(x+2,y+8,7,1,bright)
+		rect(x+8,y+7,4,1,bright)
+		rect(x+5,y+10,3,1,near)
 
 func bridge(i,j,s):
 	var x=i*16
@@ -376,7 +461,7 @@ func detail(x,y,s):
 	x+=8
 	y+=11
 	match z:
-		0,1,7,11,16,23,26:
+		0,1,7,11,16,23,26,30,34,37:
 			flower(x-4,y-2,c.bloom)
 			flower(x+3,y-5,Color("fff3b9"))
 			if s%2:flower(x+4,y,c.bloom.lightened(0.14))
@@ -408,10 +493,10 @@ func detail(x,y,s):
 			rect(x-3,y-4,6,4,Color("fff0ca"))
 			for i in [-2,0,2]:rect(x+i,y-4,1,3,Color("f3967b"))
 			rect(x-1,y,3,1,Color("e17e6e"))
-		5,6,8,10,13,17,21,27:
+		5,6,8,10,13,17,21,27,35,36:
 			if s%3==0:crystals(x,y,s)
 			else:rock(x,y,s)
-		14,25:
+		14,25,31,32:
 			oval(x,y,6,2,c.ground.darkened(0.12))
 			for i in [-3,0,3]:
 				var h=4+(s+i*2)%5
@@ -420,7 +505,7 @@ func detail(x,y,s):
 				rect(x+i-1,y-h-2,2,3,Color("934439") if i else Color("ce7246"))
 				rect(x+i-1,y-h-2,1,1,Color("ffdf94"))
 			if s%3==0:flower(x+5,y-2,c.bloom)
-		15,28,22,19,24:
+		15,28,22,19,24,33:
 			for i in 3:
 				var px=x-5+i*4
 				var py=y-2-(s+i*3)%6

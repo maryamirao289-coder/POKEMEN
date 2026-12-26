@@ -20,7 +20,7 @@ func go():
 	seed(2295)
 	root_path=file.get_basename()
 	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(root_path))==OK)
-	file=root_path+"/windbell17.json"
+	file=root_path+"/windbell18.json"
 	legacy=root_path+"/windbell14.json"
 	boot()
 	key(KEY_SPACE)

@@ -15,7 +15,7 @@ var hits=0
 var catch_time=0.0
 var modal=""
 var chimes=""
-const STOPS="NQHLTXYDBOabcuvw"
+const STOPS="NQHLTXYDBOIabcuvw"
 const INDOORS="JWUZXG"
 const BELL_NAMES={"u":"木铃","v":"铜铃","w":"石铃"}
 const CLOSED=Rect2(359,50,57,25)
@@ -42,6 +42,7 @@ func gate(g,zone,fast=false):
 	var z=g.db.d.zones[zone]
 	if z.badges>g.badges:return "需 %d 枚徽章，完成守护者试炼后再来"%z.badges
 	if zone<g.db.mail.origin:return ""
+	if zone>=g.db.river.origin:return g.river.gate(g,zone,fast)
 	if zone>=g.db.rail.origin:return g.rail.gate(g,zone,fast)
 	var index=zone-g.db.mail.origin
 	if index>stamps:return "先点亮"+g.db.d.isles[stamps].name
@@ -164,5 +165,8 @@ func arrive(g,z,code):
 	for d in order:
 		var cell=p+d
 		var tile=g.port.tile(-z,cell) if z<0 else g.realm.ground(z,cell)
-		if tile in ["p",".","="]:return cell
+		if tile in ["p",".","=",":"]:return cell
+	if code=="H":
+		for d in order:
+			if g.realm.ground(z,p+d)=="g":return p+d
 	return Vector2i(-1,-1)

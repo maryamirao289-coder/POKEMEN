@@ -24,7 +24,8 @@ func draw():
 		r(x,244,rect.size.x,1,GOLD if hover else "537386")
 		r(x,246,1,21,"152d42")
 		keycap(g.ui.HOTKEYS[i],x+3,260,19)
-		label(g.ui.LABELS[i],x+37,261,10,GOLD if hover else PAPER,true)
+		var pinned=g.work.plan>=0 and g.ui.BUTTONS[i]==KEY_C
+		label(g.ui.LABELS[i],x+37,261,10,GOLD if hover or pinned else PAPER,true)
 
 func hot(rect):return rect.has_point(g.ui.pointer)
 
@@ -139,11 +140,15 @@ func hints():
 			for row in g.db.d.caves:
 				if row.room==g.realm.room:pool.append(g.db.d.spirits[row.species].name)
 			extra="洞穴伙伴   "+"  /  ".join(pool)+("  ·  避敌中" if g.story.quiet else "")
+		elif g.zone==g.db.river.entry and g.badges and not g.river.met:
+			extra="湖边乌篷船通往洄音埠    ·    V 第五页追踪洄游"
+		elif g.realm.room>=g.db.rail.origin:extra=g.museum.hint(g)
 		elif g.zone>=g.db.mail.origin:
 			if g.work.lure_until>g.records.steps:extra="苇叶香还可持续 %d 步"%(g.work.lure_until-g.records.steps)
 		elif g.realm.room>=11:extra="靠近鱼群按 E 垂钓   ·   南侧返航   ·   L 航程"
 		elif g.grass(g.pos) and not g.badges and g.units.size()<g.db.d.guidance[0].party:
 			extra="按 R 关闭避敌，才能在草丛遇到伙伴" if g.story.quiet else "在草丛里走动遇敌    ·    削弱后收服    ·    T 休整回血"
+	if not prompt and not extra and g.work.plan>=0:extra=g.work.summary(g)
 	if prompt:
 		var rect=Layout.HUD_FOCUS
 		banner(157,218,166,23,GOLD if hot(rect) else INK,GOLD)
@@ -188,6 +193,7 @@ func radar_texture(node):
 				"#","h","f","s":color="354f63"
 				"~":color="407aaa"
 				"p","=":color="f2da9e"
+				":":color="c9f0d5"
 				"g":color="328055"
 				"H","Z":color="ebf6dd"
 				"S":color="4a5770"
@@ -195,7 +201,9 @@ func radar_texture(node):
 			if node<=-3 and c in EDGES:color=TURQUOISE
 			if node==g.db.rail.entry and c=="R":color="ffb958"
 			if node>=g.db.mail.origin:
-				if c in ["X","Y","D","O"]:color=TURQUOISE
+				if c=="I":color=GOLD
+				if c in ["X","Y","D","O","U","V"]:color=TURQUOISE
+				if c in ["W","u","v","w"]:color=GOLD
 				if c in ["a","b","c"]:color="fffdb2"
 				if c=="L":color="ffb958"
 			elif node<=-g.db.mail.origin and c in ["W","G","U","J","Z"]:color=ORANGE

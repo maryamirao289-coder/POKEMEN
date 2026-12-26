@@ -1,7 +1,7 @@
 extends RefCounted
-const VERSION=7
-const PREVIOUS_FILES=["windbell16.json","windbell15.json","windbell14.json"]
-const CURRENT_NAME="windbell17.json"
+const VERSION=8
+const PREVIOUS_FILES=["windbell17.json","windbell16.json","windbell15.json","windbell14.json"]
+const CURRENT_NAME="windbell18.json"
 const UNIT_FIELDS=["id","uid","lv","xp","iv","gear","moves","books","hp","favorite"]
 
 static func snapshot(g):
@@ -9,7 +9,8 @@ static func snapshot(g):
 		"version":VERSION,"bells":g.story.bells,"scores":g.story.scores,"chests":g.story.chests,"finished":g.story.finished,
 		"units":[],"coins":g.coins,"bag":g.Inventory.totals(g),"active":g.active,"next_uid":g.next_uid,
 		"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y],
-		"rail":g.rail.serialize(),"post":g.post.serialize(),"work":g.work.serialize(),
+		"exhibits":g.museum.stages.duplicate(),
+		"river":g.river.serialize(),"rail":g.rail.serialize(),"post":g.post.serialize(),"work":g.work.serialize(),
 		"records":g.records.serialize(g),"saved_at":int(Time.get_unix_time_from_system())
 	}
 	for unit in g.units:
@@ -185,8 +186,12 @@ static func postal_ok(g,a,info):
 	var duration=0
 	for item in g.db.d.items:
 		if item.effect=="引灵":duration=maxi(duration,item.value)
-	if not ints(w.get("ready"),n*g.work.BEDS.length(),steps+g.db.mail.renew_steps):return false
+	if not ints(w.get("ready"),g.db.sources.size()*g.work.BEDS.length(),steps+g.db.mail.renew_steps):return false
 	if not unique_range(w.get("made"),0,g.db.d.recipes.size()-1):return false
+	var plan=w.get("plan")
+	var qty=w.get("batches")
+	if not plan is int or plan< -1 or plan>=g.db.d.recipes.size():return false
+	if not qty is int or qty<0 or qty>g.db.economy.purchase_limit or (plan<0)!=(qty==0):return false
 	if not w.get("lure") is int or w.lure<0 or w.lure>steps+duration:return false
 	if not w.get("harvested") is int or w.harvested<0:return false
 	if w.harvested<w.ready.size()-w.ready.count(0):return false
@@ -198,14 +203,14 @@ static func postal_ok(g,a,info):
 
 static func read(g,file):
 	var a=parse(file)
-	if not a is Dictionary or a.get("version") not in [4,5,6,VERSION]:return null
+	if not a is Dictionary or a.get("version") not in [4,5,6,7,VERSION]:return null
 	if not a.get("saved_at",0) is int or a.get("saved_at",0)<0:return null
 	if not a.get("checkpoint_time",0) is int or a.get("checkpoint_time",0)<0 or a.get("checkpoint_time",0)>32503680000000:return null
 	if not a.get("units") is Array or a.units.is_empty():return null
 	for k in ["active","zone","coins","next_uid","badges"]:
 		if not a.get(k) is int or a[k]<0:return null
 	if a.zone>=g.db.d.zones.size() or a.badges>2 or a.active>=mini(g.db.rules.max_party,a.units.size()):return null
-	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else []
+	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else [100] if a.version==7 else []
 	if a.get("bag") is Array and a.bag.size() in sizes and ints(a.bag,a.bag.size(),99999999):
 		while a.bag.size()<g.db.d.items.size():a.bag.append(0)
 	if not ints(a.get("bag"),g.db.d.items.size(),99999999) or not ints(a.get("pos"),2,30) or not a.get("claimed") is Array:return null
@@ -248,6 +253,7 @@ static func read(g,file):
 	if not info.get("survey",0) is int or info.get("survey",0)<0 or info.get("survey",0)>1023:return null
 	var room=info.get("room",0)
 	if room<0 or room>=g.db.d.harbor.size():return null
+	if room>=g.db.rail.origin and a.version<8:return null
 	if room and a.zone!=(room if room>=g.db.mail.origin else 0):return null
 	if info.get("minutes",480)<0 or info.get("minutes",480)>=1440 or info.get("day",1)<1 or info.get("day",1)>2147483647:return null
 	if info.get("delivered",0) not in [0,1,2,3] or not info.get("muted",false) is bool:return null
@@ -270,14 +276,31 @@ static func read(g,file):
 		var fresh_work=preload("res://systems/workshop.gd").new()
 		fresh_work.setup(g.db)
 		a.work=fresh_work.serialize()
+	if a.version<8:
+		if a.zone>=g.db.river.origin:return null
+		var fresh_river=preload("res://systems/river_state.gd").new()
+		fresh_river.setup(g.db)
+		a.river=fresh_river.serialize()
+		# V4–7 predate recipe tracking and stamps. Only these formats need
+		# empty defaults. Missing state in an existing V8 save indicates damage.
+		if not a.get("work") is Dictionary:return null
+		a.work.plan=-1
+		a.work.batches=0
+		a.exhibits=[]
+		a.exhibits.resize(g.db.d.exhibits.size())
+		a.exhibits.fill(0)
+		if a.get("work") is Dictionary and a.work.get("ready") is Array and a.work.ready.size()==g.db.d.isles.size()*g.work.BEDS.length():
+			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
 	a.version=VERSION
-	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a):return null
+	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.museum.valid(g.db,a):return null
 	var old_room=g.realm.room
 	g.realm.room=info.get("room",0)
 	var z=g.zone
 	g.zone=a.zone
 	var loc=Vector2i(a.pos[0],a.pos[1])
 	var bad=g.port.wall(g.realm.room,loc) if g.realm.room>=3 else g.blocked(loc)
+	if not room and a.zone>=g.db.river.origin and g.story.tile(a.zone,loc)==":":
+		bad=not bool(a.river.opened&(1<<(a.zone-g.db.river.origin)))
 	if g.realm.room==0 and a.zone==0 and not legacy:
 		for i in 4:
 			if g.port.at(i)==loc:bad=false
@@ -292,6 +315,8 @@ static func read(g,file):
 	for key in ["bells","chests","scores"]:
 		var upper=g.db.d.zones.size()-1 if key=="chests" else g.db.mail.origin-1
 		if not unique_range(a.get(key,[]),2,upper):return null
+	for chest in a.get("chests",[]):
+		if chest>=g.db.river.origin and not a.river.opened&(1<<(chest-g.db.river.origin)):return null
 	return a
 static func recover(g,path):
 	for suffix in ["",".bak",".tmp",".bak.tmp"]:
@@ -369,6 +394,8 @@ static func restore(g,a):
 		g.records=preload("res://systems/records.gd").new()
 		g.records.restore(g,a.get("records",{}))
 		g.rail.restore(a.get("rail",{}))
+		g.river.restore(g,a.get("river",{}))
+		g.museum.restore(g.db,a.get("exhibits",[]))
 		g.post.setup(g.db)
 		g.work.setup(g.db)
 		if a.has("post"):g.post.restore(a.post)

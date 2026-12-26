@@ -21,8 +21,7 @@ static func valid(db,a):
 	if not n is int or n<0 or n>count or not state is int or state not in range(4):return false
 	if not s.get("returned",false) is bool or (s.get("returned",false) and n!=count):return false
 	if n==count and state:return false
-	if a.zone>=db.rail.origin and (a.zone-db.rail.origin>n or a.badges<db.d.zones[a.zone].badges):return false
-	if a.realm.room>=db.rail.origin:return false
+	if a.zone>=db.rail.origin and a.zone<db.river.origin and (a.zone-db.rail.origin>n or a.badges<db.d.zones[a.zone].badges):return false
 	for i in n:
 		var r=db.d.railstops[i]
 		if r.duel and r.zone not in a.realm.defeated:return false
@@ -77,6 +76,7 @@ func focus(g):
 	match code:
 		"X":title="下行 · "+g.db.d.zones[g.zone-1 if i else cfg.entry].name
 		"Y":title="上行 · "+g.db.d.zones[g.zone+1].name
+		"I":title="进入"+g.port.NAMES[g.zone]
 		"N":title="站务 · "+g.db.d.regions[g.zone].npc
 		"Q":title="交谈 · "+row.npc
 		"T":return [("对战" if g.zone not in g.realm.defeated else "切磋" if g.story.finished else "交谈")+" · "+g.realm.TRAINERS[g.zone].npc,"trainer"]
@@ -107,6 +107,7 @@ func ride(g,z,code):
 		g.story.talk(g,"云岭线  ·  试运行",["废弃的窄轨上传来了汽笛声。机车后面只挂了一节空车厢，窗玻璃上结着薄霜。","找站务员调查铃声的来历。按 V 翻到第四页，追踪「春天的第一列车」。"])
 
 func activate(g,code):
+	if code=="I":g.post.travel(g,-g.zone,"X");return
 	var cfg=g.db.rail
 	var z=g.zone
 	var i=z-cfg.origin

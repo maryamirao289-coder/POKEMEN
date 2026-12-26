@@ -7,7 +7,7 @@ const LINEN="f1ebd4"
 const SOFT="d8e5d9"
 const MIST="ebefdd"
 const HELP={
-	"workshop":"A D 调份数    Shift 加速    点材料寻路    C 返回",
+	"workshop":"A D 调份数    点击材料寻路    T 追踪    C 返回",
 	"bag":"A D 换目标    U 使用    R 卸下    C 工坊    B 商店",
 	"shop":"A D 换目标  ± 调数量  Shift 加速  X 出售  U 使用",
 	"team":"E 首发 / 换入   R 调位   C 仓库与阵容   F 收藏",
@@ -16,12 +16,18 @@ const HELP={
 	"quests":"E 领取报酬    Tab 筛选    V 旅行任务",
 	"travel":"E 快速前往    G 步行去草丛    点击星灵查图鉴"
 }
+const Finder=preload("res://view/finder.gd")
+var search_page
 var m:
 	get:return g.panels
 var db:
 	get:return g.db
 
 func draw():
+	if m.pending=="finder":
+		if not search_page:search_page=Finder.new(view)
+		search_page.draw()
+		return
 	if m.pending=="box":view.storage.draw();return
 	r(0,0,480,270,"10243eb5")
 	banner(9,7,462,256,PAPER,"53908e")
@@ -69,7 +75,8 @@ func header():
 		text="寄存 %d"%maxi(0,g.units.size()-db.rules.max_party)
 	if g.mode=="travel":text="徽章 %d / 2"%g.badges
 	if g.mode=="quests":text="已领 %d / %d"%[g.claimed.size(),db.d.quests.size()]
-	if g.mode=="dex":fit(text,369,31,73,9,PAPER,true)
+	if g.mode in ["bag","shop","workshop"]:btn(Layout.INDEX,"F","速查",GOLD)
+	if g.mode in ["dex","bag","shop","workshop"]:fit(text,369,31,73,9,PAPER,true)
 	elif g.mode=="team":fit(text,377,31,56,9,PAPER,true)
 	else:fit(text,344,31,118,10,PAPER,true)
 	chip("Esc 返回",409,19,52,"416077",PAPER)
@@ -148,7 +155,8 @@ func list_page():
 				mini_icon(a,35,y+11)
 				left=49
 				title=a.name
-				if i in g.work.made:star(26,y+6,"e37e38")
+				if i==g.work.plan:chip("追",21,y+3,13,TEAL,PAPER,8)
+				elif i in g.work.made:star(26,y+6,"e37e38")
 				suffix="×%d"%recipe.amount
 				if recipe.stamps>g.post.stamps:suffix="%d 灯"%recipe.stamps;tint=RUST
 				elif not g.work.reason(g,recipe):suffix="可制作";tint=TEAL
@@ -228,7 +236,8 @@ func profile():
 		var suffix=("%s  Lv.%d"%[db.d.omens[link.omen].condition,link.low]) if link.has("omen") else "Lv.%d–%d"%[link.low,link.high]
 		fit(g.guide.place(g,z)+"  "+suffix,290,116,160,9)
 		var rarity=("神兽试炼" if db.legendary(id) else "珍稀异闻") if link.has("omen") else "海钓" if z<=-11 else "%s · 占比 %d%%"%[view.tier(link.weight),link.weight]
-		if z>=0 and not link.has("omen"):
+		if link.has("water"):rarity=link.water+"河钓 · "+("已开放" if g.river.open(z-db.river.origin) else "需开闸")
+		elif z>=0 and not link.has("omen"):
 			var weight=db.share(g,z,id)
 			if db.tracking(g,z)==id:rarity="寻踪笛 · %d%% → %d%%"%[link.weight,weight]
 			else:rarity="%s · 占比 %d%%"%[view.tier(link.weight),weight]
@@ -281,7 +290,9 @@ func inventory():
 	fit("HP %d/%d    装备 %s"%[u.hp,db.stat(u,0),db.d.items[u.gear].name if u.gear>=0 else "无"],257,157,165,9,SLATE)
 	var issue=g.Inventory.reason(g,a.id,g.member,false)
 	var ready="可学习，学会后按 K 配招" if a.effect=="技能书" else "可装备" if a.category=="装备" else "可使用"
-	fit(issue if issue else ready,192,184,255,9,RUST if issue else TEAL)
+	var target=m.can_target(g)
+	fit(issue if issue else ready,192,184,184 if target else 255,9,RUST if issue else TEAL)
+	if target:btn(Layout.SUITABLE,"T","去采集" if a.category=="素材" else "找伙伴",SOFT)
 	if shop:actions([["E","买入" if a.id not in db.restricted else "不可买",GOLD if a.id not in db.restricted else "c8cdbe"],["X","出售"],["U","学技能" if a.effect=="技能书" else "使用"]])
 	else:actions([["U","学技能" if a.effect=="技能书" else "装备" if a.category=="装备" else "使用"],["R","卸下装备"],["B","商店"]])
 
@@ -293,7 +304,8 @@ func workshop():
 	fit("%s ×%d"%[product.name,amount],218,64,150,12)
 	chip("持有 %d"%g.bag[product.id],378,51,71,INK,PAPER,9)
 	fit(g.Inventory.details(g,product),192,82,257,9,SLATE)
-	fit("工费 %d 金币  ·  %d/%d 灯"%[recipe.fee*m.quantity,g.post.stamps,db.d.isles.size()],192,104,147,10,TEAL)
+	var origin="河岸" if db.d.items[recipe.first].value>db.d.isles.size() else "%d/%d 灯"%[g.post.stamps,db.d.isles.size()]
+	fit("工费 %d 金币  ·  "%(recipe.fee*m.quantity)+origin,192,104,147,10,TEAL)
 	chip("−",345,93,21,INK,PAPER,10)
 	fit("%d 份"%m.quantity,398,104,53,10,TEAL,true)
 	chip("+",427,93,21,INK,PAPER,10)
@@ -314,7 +326,10 @@ func workshop():
 		fit("›  "+g.work.origin(g,item),x+10,y+36,rect.size.x-15,9,color)
 	var issue=g.work.reason(g,recipe,m.quantity)
 	var description="材料齐备   ·   "+("已制作" if g.choice in g.work.made else "首次制作会记入配方册")
-	fit(issue if issue else description,192,183,256,9,RUST if issue else TEAL)
+	var marked=g.choice==g.work.plan
+	if marked and not issue:description="材料齐备   ·   追踪剩余 %d 份"%g.work.batches
+	fit(issue if issue else description,192,183,181,9,RUST if issue else TEAL)
+	btn(Layout.PLAN,"T",("取消追踪" if g.work.batches==m.quantity else "更新份数") if marked else "追踪",GOLD if marked else SOFT)
 	actions([["E","制作"],["G","找材料"],["B","商店"]])
 
 func skills():

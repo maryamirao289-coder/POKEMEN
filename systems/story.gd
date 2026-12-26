@@ -9,6 +9,7 @@ func setup(db):
 	fields.resize(db.mail.origin-2)
 	fields.append_array(isles)
 	fields.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/rail.json")))
+	fields.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/river.json")))
 	TUNES.clear()
 	PEOPLE.clear()
 	for r in db.d.regions:
@@ -34,7 +35,8 @@ func goal(g):
 		if not g.sea.flags&16:return "双岛点灯后回潮灯港"
 		if not g.post.delivered:return "归航后记   ·   潮灯港西渡口"
 		if not g.rail.returned:return "云岭线  ·  V 第四页追踪列车"
-		return "全线通车  ·  探索旅程与异闻"
+		if not g.river.returned:return "洄声水道  ·  V 第五页追踪洄游"
+		return "全线通航  ·  探索旅程与异闻"
 	if not g.badges:return "集齐三位伙伴，挑战村东暮星鸮" if g.units.size()<g.db.d.guidance[0].party else "村庄东桥  ·  挑战暮星鸮"
 	if 2 not in bells:return "竹溪林  ·  奏响竹笛"
 	if 7 not in bells:return "风车岭  ·  重启风车"
@@ -45,7 +47,9 @@ func ready():
 	for id in KEY_ZONES:
 		if id not in bells:return false
 	return true
+var stamp_awarded=false
 func talk(g,title,texts,fight=false):
+	stamp_awarded=false
 	g.mode="dialog"
 	g.moving=false
 	heading=title
@@ -158,7 +162,7 @@ func victory(g):
 		after=["星龙收起双翼。三只小小的身影跟着铃声，从雾里一前一后钻出来。","最小的那只咬住了铃绳，尾尖亮了两下。守塔人翻开值夜簿，认出了海峡那边的求救灯号。","灯塔重新照亮了湾口。铃医师把旧铃绳系在你的背包上。","铃绳上还系着半张海图。领航员说，海峡的两座灯已经很久没有一同亮过了。","终章 · 到潮灯港登船，点亮两岛北灯，再回码头与领航员会合。"]
 	elif g.badges<=g.zone:
 		g.badges=g.zone+1
-		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。点击左上目标前往竹溪林，先向带问号的竹匠打听曲调。"] if g.zone==0 else ["月辉鸮用喙轻敲船舷。两短一长，和守夜簿里记下的灯号一样。","月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。古矿场东南的列车通车了！按 V 翻到第四页，可追踪云岭线。"]
+		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。点击左上目标前往竹溪林，先向带问号的竹匠打听曲调。","月影湖有船前往洄音埠。想帮小鱼回家，可以按 V 翻到第五页，追踪「逆流的月牙」。"] if g.zone==0 else ["月辉鸮用喙轻敲船舷。两短一长，和守夜簿里记下的灯号一样。","月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。古矿场东南的列车通车了！按 V 翻到第四页，可追踪云岭线。"]
 func follow(g):
 	if after.size():
 		talk(g,"旅途见闻",after)

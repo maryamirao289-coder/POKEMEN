@@ -18,6 +18,8 @@ func go():
 		key(KEY_C)
 		await snap("coast")
 		key(KEY_C)
+		await snap("dawn")
+		key(KEY_C)
 		await snap("audioprefs")
 		key(KEY_R)
 		key(KEY_RIGHT)
@@ -41,6 +43,9 @@ func go():
 	if group in ["all","front"]:await snap("intro")
 	clear_text()
 	g.t=2.7
+	if group=="finder":await index_scenes()
+	if group=="museum":await museum_scenes()
+	if group=="river":await river_scenes()
 	if group=="rail":
 		g.badges=2
 		g.travel(g.db.rail.entry)
@@ -385,3 +390,181 @@ func go():
 	await create_timer(0.45).timeout
 	print("PASS VISUAL ",group)
 	quit()
+
+func index_scenes():
+	g.badges=2
+	g.coins=510
+	for a in g.db.d.items:
+		if a.id%4==1:g.bag[a.id]=4
+	key(KEY_B)
+	g.panels.move_to(g,108)
+	await snap("store")
+	key(KEY_F)
+	await snap("allballs")
+	key(KEY_4)
+	key(KEY_END)
+	await snap("materials")
+	key(KEY_C)
+	key(KEY_PLUS)
+	key(KEY_T)
+	await snap("craftitem")
+	key(KEY_ESCAPE)
+	while g.mode!="map":key(KEY_ESCAPE)
+	g.pos=Vector2i(10,13)
+	await snap("craftwalk")
+	key(KEY_C)
+	key(KEY_F)
+	key(KEY_5)
+	key(KEY_END)
+	await snap("allbooks")
+	for i in 3:key(KEY_T)
+	await snap("waterbooks")
+	key(KEY_B)
+	await snap("bookshop")
+	key(KEY_F)
+	key(KEY_3)
+	key(KEY_END)
+	await snap("gear")
+	key(KEY_1)
+	await snap("supply")
+
+func museum_scenes():
+	g.badges=2
+	g.rail.stops=g.db.d.railstops.size()
+	for r in g.db.d.railstops:
+		if r.duel:g.realm.defeated.append(r.zone)
+	open_river()
+	g.guide.tracked=g.db.river.task
+	for row in g.db.d.exhibits:
+		g.realm.minutes=1260 if row.id in [6,13,15] else 650
+		g.mode="map"
+		g.realm.room=0
+		g.zone=row.zone
+		g.pos=g.post.arrive(g,g.zone,"I")
+		assert(g.pos.x>=0,"Exterior "+str(row.zone))
+		g.face=g.guide.point(g,g.zone,"I")-g.pos
+		await snap("entry%d"%g.zone)
+		key(KEY_E)
+		assert(g.realm.room==row.zone and g.mode=="map","Room "+str(row.zone))
+		await snap("room%d"%g.zone)
+		g.museum.visit(g,"W")
+		if g.zone==30:await snap("evidence")
+		clear_text()
+		g.museum.visit(g,"J")
+		clear_text()
+		g.museum.visit(g,"G")
+		assert(g.mode=="identify")
+		if g.zone in [22,30,37]:await snap("quiz%d"%g.zone)
+		if g.zone==30:
+			key(KEY_1)
+			await snap("wrong")
+			key(KEY_ESCAPE)
+			key(KEY_O)
+			await snap("album")
+			key(KEY_ESCAPE)
+			g.museum.visit(g,"G")
+		key(KEY_1+g.museum.options.find(row.species))
+		assert(g.museum.done(row.id))
+		if g.zone==30:
+			g.t+=0.4
+			await snap("awarded")
+		clear_text()
+	key(KEY_O)
+	await snap("seals")
+	key(KEY_J)
+	await snap("seal-rewards")
+	g.menu("journal")
+	await snap("logbook")
+
+func river_scenes():
+	g.badges=1
+	for id in [2,11]:
+		g.units.append(g.db.create(id,8,g.next_uid))
+		g.next_uid+=1
+	var cfg=g.db.river
+	g.travel(cfg.entry)
+	g.pos=Vector2i(cfg.entry_x,cfg.entry_y+1)
+	g.guide.tracked=cfg.task
+	await snap("pier")
+	for row in g.db.d.fishways:
+		g.mode="map"
+		g.zone=row.zone
+		g.badges=g.db.d.zones[g.zone].badges
+		if row.id in [1,3,6]:
+			g.units.append(g.db.create(g.db.d.fishways[row.id-1].family,g.db.d.regions[g.zone].rank,g.next_uid))
+			g.next_uid+=1
+		for u in g.party():
+			u.lv=g.db.d.regions[g.zone].rank
+			u.moves=g.db.suggested(u)
+		g.heal()
+		g.realm.minutes=620
+		g.pos=g.post.arrive(g,g.zone,"X")
+		assert(g.save_game(),"Before lock "+str(g.zone))
+		await snap("zone%d"%g.zone)
+		if row.duel:g.realm.defeated.append(g.zone)
+		g.river.pool.begin(g,row.id)
+		key(KEY_F)
+		await snap("lock%d"%g.zone)
+		g.river.met|=(1<<row.id)
+		g.river.opened|=(1<<row.id)
+		g.river.best[row.id]=g.river.pool.distance(row.initial,row.ladder)
+		g.river.levels[row.id]=row.ladder
+		g.river.turns[row.id]=g.river.best[row.id]
+		g.river.rebuild(g,row.zone)
+		g.mode="map"
+		g.pos=g.post.arrive(g,g.zone,"F")
+		assert(g.save_game(),"Shore "+str(g.zone))
+		if row.id in [2,7]:g.realm.minutes=1260
+		await snap("shore%d"%g.zone)
+		g.pos=g.post.arrive(g,g.zone,"W")
+		assert(g.save_game(),"Shutters "+str(g.zone))
+		await snap("walk%d"%g.zone)
+		if row.id==3:
+			g.menu("atlas")
+			await snap("atlas18")
+			g.river.fishing[0]=3
+			g.river.fishing[1]=2
+			g.river.fishing[3]=1
+			g.guide.open_river_log(g)
+			await snap("fishing18")
+			g.menu("tracking")
+			g.choice=cfg.task
+			await snap("tracking18")
+			g.river.ask(g,"supply")
+			await snap("supply18")
+		if row.id==6:
+			g.river.ask(g,"watch","夜晚")
+			await snap("watch18")
+			g.sea.interact(g,"F")
+			g.bag[g.db.d.navigation[0].bait]=3
+			await snap("cast18")
+			key(KEY_B)
+			g.t=g.sea.until-0.44
+			await snap("float18")
+			g.t=g.sea.until+0.39
+			await snap("bite18")
+			key(KEY_ESCAPE)
+			g.realm.minutes=1260
+			g.sea.interact(g,"F")
+			key(KEY_E)
+			g.t=g.sea.until+0.44
+			await snap("night18")
+			key(KEY_ESCAPE)
+			assert(not g.save_error)
+	g.menu("dex")
+	g.panels.move_to(g,g.db.dex.size()-1)
+	await snap("dex18")
+	key(KEY_R)
+	for i in 9:key(KEY_DOWN)
+	await snap("book18")
+	g.menu("workshop")
+	g.panels.move_to(g,g.db.d.recipes.size()-1)
+	await snap("recipe18")
+	g.mode="map"
+	g.units[0]=g.db.create(298,41,g.units[0].uid)
+	g.units[0].moves=g.db.suggested(g.units[0])
+	g.heal()
+	g.encounter(336,43)
+	await snap("battle18")
+	key(KEY_F)
+	await snap("info18")

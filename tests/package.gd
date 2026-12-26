@@ -5,8 +5,13 @@ func _initialize():
 	go.call_deferred()
 func go():
 	var out=OS.get_cmdline_user_args()
-	if out.size()!=1 or not out[0].is_absolute_path():
-		printerr("Specify a local directory for the temporary save after --")
+	if out.size() not in [1,3] or not out[0].is_absolute_path():
+		printerr("Specify a temporary save directory and optional version and database digest after --")
+		quit(1)
+		return
+	var version=ProjectSettings.get_setting("application/config/version")
+	if out.size()==3 and (version!=out[1] or FileAccess.get_sha256("res://data/balance.json")!=out[2]):
+		printerr("The packaged version or database differs from this checkout.")
 		quit(1)
 		return
 	var file=out[0].path_join("package-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())+".json")
@@ -16,19 +21,21 @@ func go():
 	game.set_process_input(false)
 	game.ui.effects=false
 	var db=game.db
-	assert(ProjectSettings.get_setting("application/config/version")=="1.7.0")
-	assert(db.dex.size()==514 and db.d.spirits.size()==273 and db.d.skills.size()==216)
-	assert(db.d.items.size()==100 and db.d.recipes.size()==40)
-	assert(game.audio.scores.size()==28 and db.d.sounds.size()==43)
+	assert(not str(version).is_empty())
+	assert(db.dex.size()==642 and db.d.spirits.size()==337 and db.d.skills.size()==240)
+	assert(db.d.items.size()==128 and db.d.recipes.size()==60)
+	assert(game.audio.scores.size()==33 and db.d.sounds.size()==43)
 	for entry in game.audio.scores+db.d.sounds:
 		var stream=game.audio.fetch(entry.source,false)
 		assert(stream and stream.get_length()>0.03,entry.source)
-	for sheet in range(9,17):
+	for sheet in range(9,17)+[49,50,51,52,53]:
 		for icon in 16:
 			var path="res://assets/scenery/tile-%02d-%02d.png"%[sheet,icon]
 			var image=load(path)
 			assert(image and image.get_width()>=8,path)
-	for index in 28:
+	var opening=load("res://assets/panoramas/title-river.png")
+	assert(opening and opening.get_size()==Vector2(480,270))
+	for index in 44:
 		var path="res://assets/panoramas/scene-%02d.png"%index
 		var image=load(path)
 		assert(image and image.get_width()>=480,path)
@@ -37,7 +44,19 @@ func go():
 	assert(not FileAccess.file_exists("res://tests/harness.gd"))
 	assert(not FileAccess.file_exists("res://tests/manuals.gd"))
 	assert(FileAccess.file_exists("res://data/rail.json"))
-	assert(db.d.railstops.size()==8 and db.books.size()==48)
+	assert(db.d.railstops.size()==8 and db.books.size()==60)
+	assert(FileAccess.file_exists("res://data/river.json"))
+	assert(db.river.origin==30 and db.d.fishways.size()==8 and db.d.zones.size()==38)
+	assert(db.d.itinerary.size()==45 and db.d.quests.size()==54)
+	assert(db.d.exhibits.size()==16 and db.d.harbor.size()==38)
+	for hall in db.d.exhibits:
+		assert(game.post.arrive(game,hall.zone,"I").x>=0)
+		assert(game.post.arrive(game,-hall.zone,"X").x>=0)
+		for code in ["W","J","U","G"]:assert(game.guide.point(game,-hall.zone,code).x>=0)
+	for row in db.d.fishways:
+		assert(game.guide.point(game,row.zone,"W").x>=0)
+		assert(game.guide.point(game,row.zone,"F").x>=0)
+		assert(game.post.arrive(game,row.zone,"X").x>=0)
 	for stop in db.d.railstops:
 		assert(game.guide.point(game,stop.zone,"O").x>=0)
 		assert(game.guide.point(game,stop.zone,"N").x>=0)
@@ -84,11 +103,41 @@ func go():
 	restored.rail.activate(restored,"N")
 	var saved=restored.Saves.read(restored,file)
 	assert(saved.rail.stage==1 and saved.zone==db.rail.origin)
+	restored.river.sail(restored,[db.river.origin,"X"])
+	restored.river.activate(restored,"N")
+	restored.river.activate(restored,"W")
+	assert(restored.mode=="fishway")
+	for step in 3:
+		var pool=restored.river.pool
+		pool.hint()
+		pool.transfer(restored,pool.direction)
+	assert(restored.river.open(0) and restored.Saves.read(restored,file).river.best[0]==3)
+	restored.river.activate(restored,"I")
+	assert(restored.realm.room==db.river.origin)
+	for code in ["W","J","G"]:restored.museum.visit(restored,code)
+	assert(restored.mode=="identify")
+	var hall=restored.museum.row_at(restored)
+	restored.museum.answer=restored.museum.options.find(hall.species)
+	restored.museum.decide(restored)
+	assert(restored.museum.done(hall.id) and restored.Saves.read(restored,file).exhibits[hall.id]==4)
+	restored.museum.visit(restored,"X")
+	assert(not restored.realm.room)
+	restored.menu("shop")
+	restored.panels.move_to(restored,109)
+	input.keycode=KEY_F
+	restored._input(input)
+	assert(restored.panels.pending=="finder" and restored.panels.finder.selected()==109)
+	input.keycode=KEY_C
+	restored._input(input)
+	assert(restored.mode=="workshop" and db.d.recipes[restored.choice].item==109)
+	input.keycode=KEY_T
+	restored._input(input)
+	assert(restored.Saves.read(restored,file).work.plan==restored.choice)
 	restored.encounter(db.d.spirits.back().id,43)
 	assert(restored.mode=="battle")
 	restored.free()
 	for tail in ["",".tmp",".bak",".bak.tmp"]:
 		if FileAccess.file_exists(file+tail):DirAccess.remove_absolute(file+tail)
 	await create_timer(0.4).timeout
-	print("PASS PACKAGED: 514 sprites, 128 tiles, 28 scenes, 71 audio files, 216 skills, starter, isolated save, reload, 8 rail maps, check-in, final family battle")
+	print("PASS PACKAGED: 642 sprites, 208 tiles, 44 scenes + title, 76 audio files, 240 skills, starter, isolated save, reload, 8 rail and 8 river maps, 16 museums, fishway, stamp, finder, recipe pin, final family battle")
 	quit()

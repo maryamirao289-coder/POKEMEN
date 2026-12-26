@@ -96,6 +96,8 @@ func lake():
 			var a=215+i*14
 			oval(a,88+i*17%42,6,3,"217675")
 			star(a,85+i*17%42,"ffe8b0" if i%2 else "ffabb6")
+	var pier=Vector2i(g.db.river.entry_x,g.db.river.entry_y)
+	view.river_view.landing(pier.x*16+8,pier.y*16+14,pier,g.db.river.origin)
 	for x in [368,432]:view.lamp(x,104)
 	view.lamp(142,233)
 	view.lamp(192,233)

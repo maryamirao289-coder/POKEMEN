@@ -2,7 +2,7 @@
 
 八批图均由内置 ImageGen 生成。每张透明 PNG 按行排列，每两个连续位置依次为同一家族的初始和进化形态。中文名、个体成长数据在 design/spirits.csv，文件清单在 design/art_manifest.csv。旧家族的编号保持不变。
 
-在项目根目录运行 `godot --headless --script tools/slice-atlas.gd -- 31` 可生成预览。序号依次为 31 至 38，加 `--write` 才会输出独立资源。导入器用透明轮廓自动分割，将实色按硬边有限色板缩至 80×80 格，朝向统一为向右。游戏在对手一侧翻转显示。下列是生成的完整提示词。
+在项目根目录运行 `godot --headless --script tools/slice-atlas.gd -- 31` 可生成预览。序号依次为 31 至 38，加 `--write` 才会输出独立资源。预览按图组编号保存在 `local-archive/previews/`。使用 `--write` 时需加 `--preview` 才会同时输出预览。导入器用透明轮廓自动分割，将实色按硬边有限色板缩至 80×80 格，朝向统一为向右。游戏在对手一侧翻转显示。下列是生成的完整提示词。
 
 ## rail-01.png · 煤雀站
 

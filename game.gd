@@ -8,6 +8,8 @@ const Saves=preload("res://systems/saves.gd")
 const World=preload("res://systems/world.gd")
 var db=preload("res://systems/catalog.gd").new()
 var rail=preload("res://systems/rail.gd").new()
+var museum=preload("res://systems/museum.gd").new()
+var river=preload("res://systems/river.gd").new()
 var post=preload("res://systems/post.gd").new()
 var work=preload("res://systems/workshop.gd").new()
 var canvas=preload("res://view/canvas.gd").new()
@@ -22,7 +24,7 @@ var myths=preload("res://systems/myths.gd").new()
 var panels=preload("res://systems/menus.gd").new()
 var ui=preload("res://systems/interface.gd").new()
 var sea=preload("res://systems/ocean.gd").new()
-var path="user://windbell17.json"
+var path="user://"+Saves.CURRENT_NAME
 var records=preload("res://systems/records.gd").new()
 var slots=preload("res://systems/slots.gd").new()
 var trusted={}
@@ -80,6 +82,8 @@ func _ready():
 	coins=db.d.exploration[0].coins
 	story.setup(db)
 	post.setup(db)
+	river.setup(db)
+	museum.restore(db)
 	work.setup(db)
 	port.setup(db)
 	add_child(canvas)
@@ -144,7 +148,7 @@ func menu(key):
 	member=active
 	panels.open(self)
 	if key=="omens":myths.open(self)
-	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin)
+	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin)
 func size_of():
 	match mode:
 		"team":return units.size()
@@ -186,6 +190,9 @@ func _input(e):
 	if mode=="battle" and inspect_turn:
 		if e is InputEventKey and e.pressed and not e.echo or e is InputEventMouseButton and e.pressed:inspect_turn=false
 		return
+	if mode in ["album","identify"]:museum.input(self,e);return
+	if mode=="fishway":river.pool.input(self,e);return
+	if mode=="river_prompt":river.prompt_input(self,e);return
 	if mode=="lamps":post.lamps.input(self,e);return
 	if mode=="shipping":post.input(self,e);return
 	if mode=="omens":myths.input(self,e);return
@@ -229,8 +236,9 @@ func _input(e):
 		elif ok:audio.cue(self,"click")
 	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
 	if mode=="atlas":
+		if k==KEY_L and guide.river_page:guide.open_river_log(self);return
 		if k==KEY_TAB:
-			guide.open_chart(self,not guide.rail_page,guide.mail_page and not guide.rail_page)
+			guide.cycle_chart(self)
 			return
 		if k==KEY_G:mode="map";return
 		if ok:guide.follow_goal(self);return
@@ -260,15 +268,18 @@ func _input(e):
 		story.input(self,k,ok,x)
 		return
 	if mode=="map":
-		if k==KEY_Y:menu("omens");choice=maxi(0,omen)
+		if k==KEY_O:museum.album(self)
+		elif k==KEY_Y:menu("omens");choice=maxi(0,omen)
 		elif k==KEY_V:menu("tracking");choice=guide.tracked
 		elif k==KEY_U and records.pin>=0:
 			menu("dex")
 			panels.move_to(self,records.pin)
 		elif k==KEY_ESCAPE:ui.settings(self)
 		elif k==KEY_T:realm.rest(self)
-		elif k==KEY_L:menu("journal")
-		elif k==KEY_C:menu("workshop")
+		elif k==KEY_L:
+			if zone>=db.river.origin:guide.open_river_log(self)
+			else:menu("journal")
+		elif k==KEY_C:work.open(self)
 		elif k==KEY_R:
 			story.quiet=not story.quiet
 			save_game()
@@ -350,7 +361,7 @@ func _process(dt):
 	port.tick(self,dt)
 	t+=dt
 	if mode=="fish" and t-dt<sea.until and sea.until<=t and t<=sea.until+sea.window/1000.0:audio.cue(self,"bite")
-	if mode=="fish" and t>sea.until+sea.window/1000.0:leave("鱼儿溜走了。")
+	if mode=="fish" and t>sea.until+sea.window/1000.0:sea.retry(self)
 	timer-=dt
 	delay-=dt
 	if mode=="map" and guide.receipt.size():

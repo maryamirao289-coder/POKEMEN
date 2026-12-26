@@ -152,11 +152,14 @@ func meadow():
 		r(x+d-2,y-4,5,2,["fff4b6","fd8171","ffe084"][i%3])
 		r(x+d-1,y-5,3,4,["fff4b6","ffc1a0","ffd540"][i%3])
 		r(x+d,y-4,1,1,"e88845")
+	companions(false)
+
+func companions(river):
 	for i in 3:
 		var x=43+i*73
-		var y=218+i%2*6
-		oval(x,y,25,5,"69a551")
-		oval(x,y,19,3,"477c50")
+		var y=(243 if river else 218)+i%2*6
+		oval(x,y,25,5,"36674080" if river else "69a551")
+		oval(x,y,19,3,"2549589a" if river else "477c50")
 		view.creature(g.starters[i],x,y+roundi(sin(time*1.8+i*2)*2),4)
 	for i in 12:
 		var x=fmod(time*(4+i%4)+i*73,230)
@@ -178,7 +181,7 @@ func logo():
 	for i in 10:
 		r(44+i/2,64+i,156-i,1,"ee7954" if i<7 else "c85442")
 	banner(60,58,124,22,"204960","e0ac55")
-	label("云   岭   线",122,73,11,"ffefbd",true)
+	label("洄  声  水  道",122,73,11,"ffefbd",true)
 	for x in [71,172]:star(x,69,"ffcc53")
 
 func knot(x,y):
@@ -220,7 +223,7 @@ func options():
 	banner(240,11,224,248,"1a344a","7eb4af")
 	label("游戏设置",352,34,14,GOLD,true)
 	tile_button(Layout.AUDIO_BUTTON,"R 音量与唱片架")
-	tile_button(Layout.STYLE_BUTTON,"C 海岸" if not g.ui.classic else "C 晨曦")
+	tile_button(Layout.STYLE_BUTTON,"C 切换 · "+g.ui.THEMES[(g.ui.theme+1)%g.ui.THEMES.size()])
 	var names=["背景音乐","战斗演出","操作音效","动态效果","近处路牌","窗口显示","返回"]
 	var values=["关" if g.realm.muted else "开",str(g.ui.battle_speed).trim_suffix(".0")+" 倍","开" if g.ui.effects else "关","标准" if g.ui.motion else "减弱","开" if g.ui.markers else "关","全屏" if g.ui.full else "窗口","Esc"]
 	for i in names.size():
@@ -236,6 +239,54 @@ func options():
 	fit(g.note if g.note else hint,352,247,196,9,GOLD if g.note else PAPER,true)
 
 const BAY=preload("res://assets/panoramas/scene-27.png")
+const MILL=preload("res://assets/panoramas/title-river.png")
+
+# The wheel has an oval side profile. Clip its spokes to the inner rim and
+# the fixed stone support, so the moving water stays in front of the mill.
+func watermill():
+	view.draw_texture(MILL,Vector2.ZERO)
+	var phase=time*0.58
+	for dy in range(-24,23):
+		var dx=roundi(17*sqrt(1.0-dy*dy/625.0))
+		var y=167+dy
+		if y<173:r(109-dx,y,dx*2+1,1,"492736")
+		else:
+			if dx>8:r(109-dx,y,dx-8,1,"492736")
+			if dx>14:r(123,y,dx-14,1,"492736")
+	for spoke in 10:
+		var a=spoke*TAU/10-phase
+		var dir=Vector2(0.68*cos(a),sin(a))
+		for layer in 2:
+			for d in range(3,26):
+				var x=109+roundi(d*dir.x)
+				var y=167+roundi(d*dir.y)
+				if y>=172 and x>=100 and x<=122:continue
+				if not layer:r(x-1,y-1,3,3,"884128")
+				else:r(x,y-1,1,2,"ef9e43")
+	oval(110,167,6,6,"69311f")
+	oval(111,166,5,5,"e48232")
+	oval(112,165,4,4,"ffbc52")
+	r(112,164,3,4,"814430")
+	r(113,165,2,2,"e4813c")
+	for i in 16:
+		var y=posmod(i*41+int(time*57),57)+137
+		var x=81+maxi(0,151-y)*2/3+i%6
+		r(x,y,1,3,"d9ffff" if i%2 else "70e4ef")
+	for i in 9:
+		var t=fposmod(i*0.41+time*1.83,1.0)
+		r(82+roundi((i-4)*t*3),194-roundi(sin(t*PI)*(i%4+3)),2,2,"fbffff")
+	for i in 26:
+		var x=94+i*37%146+roundi(sin(time+i)*3)
+		var y=193+i*11%32
+		if sin(time*2+i*21)>0.16:r(x,y,4+i%5,1,"fffac3aa" if x in range(171,196) else "c2fff59a")
+		if sin(time*3+i*11)>0.89:star(x,y,"ffed99" if i%2 else "ddffff")
+	for i in 11:
+		var age=fposmod(time*0.14+i*0.17,1.0)
+		var x=roundi(17+i*43%227+age*66+5*sin(i+time*1.8))
+		var y=roundi(70+age*147+i%4*8)
+		if y<93 and x>65:continue
+		r(x,y,2,1,"f76891")
+		r(x+int(sin(i+time*3)>0),y-1,2,1,"ffd2dd")
 
 func dawn():
 	# Face the village towards the starters. The menu occupies the open bay.
@@ -260,7 +311,10 @@ func tile_button(rect,text_value,active=false):
 	fit(text_value,rect.get_center().x,rect.get_center().y+3,rect.size.x-5,9,color,true)
 
 func title_background():
-	if not g.ui.classic:
+	if g.ui.theme==g.ui.TitleScene.RIVER:
+		watermill()
+		return
+	if g.ui.theme==g.ui.TitleScene.DAWN:
 		dawn()
 		return
 	coast()
@@ -355,7 +409,9 @@ func draw():
 	if g.mode=="options" and g.ui.listening.showing:
 		records()
 		return
-	meadow()
+	if g.ui.theme==g.ui.TitleScene.RIVER:
+		if g.mode=="title":companions(true)
+	else:meadow()
 	logo()
 	if g.mode=="title":menu()
 	else:options()

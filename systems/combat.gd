@@ -8,6 +8,10 @@ static func speed(db,u):
 
 static func bonus(db,a,b,m):
 	match m.effect:
+		"溯":
+			if a.hp*db.stat(b,0)<b.hp*db.stat(a,0):return db.tech.upstream_power
+		"截":
+			if a.energy<b.energy:return db.tech.cut_power
 		"迎":
 			if a.fresh:return db.tech.opening_power
 		"昂":
@@ -92,6 +96,18 @@ static func strike(db,a,b,m,safe=false):
 				var recoil=mini(maxi(0,a.hp-1),ceili(n*db.tech.recoil/100.0))
 				a.hp-=recoil
 				if recoil:extra="反冲 -"+str(recoil)
+			"洄":
+				if link:
+					var before=a.energy
+					a.energy=mini(db.rules.energy_max,a.energy+db.tech.echo_energy)
+					extra="接力回能 +%d"%(a.energy-before)
+			"沐":
+				if a.state:
+					var before=a.hp
+					a.state=""
+					a.left=0
+					a.hp=mini(db.stat(a,0),a.hp+ceili(db.stat(a,0)*db.tech.clean_hp/100.0))
+					extra="净化 +%d"%(a.hp-before)
 			"充":
 				var was=a.energy
 				a.energy=mini(db.rules.energy_max,a.energy+db.d.campaign[0].drain)
@@ -195,6 +211,10 @@ static func ai(db,u,v):
 				if not u.barrier and m.power:value=cfg.shield_value
 			"强","速":
 				if not u.buff and m.power:value=cfg.control
+			"沐":
+				if u.state:value=cfg.control+(cfg.recover if u.hp<db.stat(u,0) else 0)
+			"洄":
+				if resonates(v,m):value=cfg.charge*db.tech.echo_energy
 			"涤","净":
 				if u.state:value=cfg.control
 			"离":
@@ -261,10 +281,7 @@ static func begin(g,id,lv,boss=false):
 	v.hp=db.stat(v,0)
 	var climate=g.realm.local_weather(g)
 	g.climate=climate
-	var minutes=g.realm.minutes
-	var dusk=g.db.field.dusk
-	var dawn=g.db.field.dawn
-	g.stage=Vector2i(g.guide.node(g),2 if g.realm.night() else 1 if minutes>=dusk-120 or minutes<dawn+60 else 0)
+	g.stage=g.realm.scene_key(g)
 	v.sky=climate
 	for u in g.party():
 		if g.realm.trainer>=0 and g.realm.round_index>0:break
@@ -291,6 +308,13 @@ static func ball_active(g,id,hp=-1,turn=-1):
 	match g.db.ball_by_id[id].condition:
 		"始终":return true
 		"夜晚":return g.realm.night()
+		"白昼":return not g.realm.night()
+		"满能":return g.enemy.energy==g.db.rules.energy_max
+		"水栖":return "水" in g.db.types(g.enemy.id)
+		"同属":
+			var ally=g.db.d.spirits[g.lead().id]
+			var other=g.db.d.spirits[g.enemy.id]
+			return ally.primary in [other.primary,other.secondary] or (ally.secondary!="-" and ally.secondary in [other.primary,other.secondary])
 		"雨","雪","风","雾":return g.enemy.sky==g.db.ball_by_id[id].condition
 		"缠斗":return turn>=g.db.tech.late_round
 		"低血":return hp*100<=g.db.stat(g.enemy,0)*g.db.tech.low_hp
@@ -403,11 +427,20 @@ static func act(g,frames=[],cleanse=false):
 	if v.hp<=0:g.reward(false)
 	elif u.hp<=0:
 		if g.party().any(func(p):return p.hp>0):g.select_battle("替补")
-		else:
-			g.zone=0
-			g.realm.room=0
-			g.steps=0
-			g.pos=Vector2i(10,9)
-			g.heal()
-			g.guide.stop()
-			g.leave("全队倒下，已由铃医师救回村庄。")
+		else:rescue(g)
+
+static func rescue(g):
+	var remote=g.zone>=g.db.mail.origin
+	var cell=g.post.arrive(g,g.zone,"H") if remote else Vector2i(-1,-1)
+	g.realm.room=0
+	g.steps=0
+	g.heal()
+	g.guide.stop()
+	if cell.x>=0 and not g.blocked(cell):
+		g.pos=cell
+		g.face=g.guide.point(g,g.zone,"H")-cell
+		g.leave("全队已在"+g.guide.place(g,g.zone)+"营地恢复。按 Q 调整阵容，V 继续任务。")
+	else:
+		g.zone=0
+		g.pos=Vector2i(10,9)
+		g.leave("全队倒下，已由铃医师救回村庄。")

@@ -41,7 +41,7 @@ func go():
 			data[keyname][field]=["x"]
 			reject(data,field)
 			failed+=2
-	for j in 20:
+	for j in 28:
 		var a=valid.duplicate(true)
 		match j:
 			0:a.post.stamps=9
@@ -64,6 +64,14 @@ func go():
 			17:a.zone=21;a.pos=[4,5]
 			18:a.realm.room=14
 			19:a.realm.day=2147483648
+			20:a.work.plan=2
+			21:a.work.batches=2
+			22:a.work.plan=g.db.d.recipes.size();a.work.batches=1
+			23:a.work.plan=0;a.work.batches=g.db.economy.purchase_limit+1
+			24:a.erase("exhibits")
+			25:a.claimed=[50]
+			26:a.claimed=[51]
+			27:a.claimed=[52]
 		reject(a,j)
 		failed+=1
 	assert(FileAccess.get_file_as_string(file)==original)

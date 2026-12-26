@@ -4,7 +4,7 @@ func go():
 	boot()
 	key(KEY_SPACE)
 	clear_text()
-	assert(g.db.dex.size()==514 and g.db.number(g.lead())==1)
+	assert(g.db.dex.size()==642 and g.db.number(g.lead())==1)
 	key(KEY_I)
 	key(KEY_ENTER)
 	assert(g.choice==1 and g.db.dex[1].advanced)

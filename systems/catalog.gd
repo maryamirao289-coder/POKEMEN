@@ -13,6 +13,9 @@ var tech
 var mail
 var rail
 var rail_families={}
+var river
+var river_families={}
+var sources=[]
 var notes={}
 var mail_families={}
 var by_product={}
@@ -50,11 +53,13 @@ func _init():
 	tech=d.technique[0]
 	mail=d.mailrun[0]
 	rail=d.railway[0]
+	river=d.waterway[0]
+	sources=d.isles+d.fishways
 	for note in d.naturalist:notes[note.species]=note.text
 	for recipe in d.recipes:
 		by_product[recipe.item]=recipe
 		if recipe.exclusive:restricted[recipe.item]=true
-	for isle in d.isles:restricted[isle.material]=true
+	for isle in sources:restricted[isle.material]=true
 	training=d.training[0]
 	field=d.field[0]
 	dex=d.forms
@@ -90,7 +95,8 @@ func _init():
 		pools[a.species].append(a)
 	for pool in pools.values():pool.sort_custom(func(a,b):return a.level<b.level or (a.level==b.level and a.id<b.id))
 	for e in d.encounters:
-		if e.zone>=rail.origin:rail_families[e.species]=e.zone
+		if e.zone>=river.origin:river_families[e.species]=e.zone
+		elif e.zone>=rail.origin:rail_families[e.species]=e.zone
 		elif e.zone>=mail.origin:mail_families[e.species]=e.zone
 		if not areas.has(e.zone):areas[e.zone]=[]
 		areas[e.zone].append(e)
@@ -100,6 +106,10 @@ func _init():
 		habitats[e.species].append({"node":-e.room,"weight":e.weight,"low":e.low,"high":e.high})
 	for e in d.ocean:
 		habitats[e.species].append({"node":-e.room,"weight":100,"low":e.low,"high":e.high})
+	for spot in d.fisheries:
+		for phase in ["白天","夜晚"]:
+			var family=spot.sun if phase=="白天" else spot.moon
+			habitats[family].append({"node":spot.zone,"water":phase,"weight":100,"low":spot.low,"high":spot.high})
 	for o in d.omens:habitats[o.species].append({"node":o.zone,"omen":o.id,"weight":0,"low":o.level,"high":o.level})
 func roll(zone):return weighted(areas[zone])
 
@@ -237,7 +247,7 @@ func equip(u,slot,id):
 			return true
 	return false
 func description(m):
-	var text={"留":"野外留手","垒":"以防作攻","昂":"残血增伤","顺":"借天时","援":"换人传盾","印":"异属接力","隙":"低能追击","迎":"登场增伤","倾":"反冲","涤":"净身","乘":"快时增伤","逆":"慢时增伤","离":"驱散","借":"异常增伤","奏":"满能增伤","充":"回能","裂":"碎盾增伤","汲":"夺能","追":"残血追击","无":"","眠":"睡眠","灼":"灼伤","毒":"中毒","缓":"减速","麻":"麻痹","破":"破防","弱":"虚弱","盾":"护盾","吸":"吸血","强":"强攻","愈":"回血","净":"净化","速":"加速"}
+	var text={"溯":"逆境增伤","截":"能差增伤","沐":"净化回血","洄":"接力回能","留":"野外留手","垒":"以防作攻","昂":"残血增伤","顺":"借天时","援":"换人传盾","印":"异属接力","隙":"低能追击","迎":"登场增伤","倾":"反冲","涤":"净身","乘":"快时增伤","逆":"慢时增伤","离":"驱散","借":"异常增伤","奏":"满能增伤","充":"回能","裂":"碎盾增伤","汲":"夺能","追":"残血追击","无":"","眠":"睡眠","灼":"灼伤","毒":"中毒","缓":"减速","麻":"麻痹","破":"破防","弱":"虚弱","盾":"护盾","吸":"吸血","强":"强攻","愈":"回血","净":"净化","速":"加速"}
 	return "%s%s %d威 %d%%命中  %d能 %s%s"%[m.element,m.kind,m.power,m.accuracy,m.cost,text[m.effect],str(m.chance)+"%" if m.chance in range(1,100) else ""]
 
 func climate_factor(u,element):
@@ -256,8 +266,8 @@ func suggested(u):
 	var style="物" if stat(u,1)>=stat(u,3) else "特"
 	var picks=[]
 	var prefs={
-		"盾":"盾吸逆净涤愈垒援","控":"眠毒麻灼弱破印","速":"乘速借汲裂追迎隙",
-		"灵":"充汲涤借弱离顺印","攻":"追裂逆破强奏昂隙","珍稀":"汲充乘吸奏顺","神兽":"离奏涤乘逆借迎"
+		"盾":"盾吸逆净涤愈垒援沐溯","控":"眠毒麻灼弱破印洄","速":"乘速借汲裂追迎隙截",
+		"灵":"充汲涤借弱离顺印沐洄","攻":"追裂逆破强奏昂隙溯截","珍稀":"汲充乘吸奏顺","神兽":"离奏涤乘逆借迎"
 	}
 	var preferred=prefs.get(s.role,"")
 	var elements=[]
@@ -269,12 +279,18 @@ func suggested(u):
 			var m=d.skills[mid]
 			if purpose=="free" and (m.cost or not m.power):continue
 			var stab=rules.stab/100.0 if m.element!="无" else 1.0
-			var strength=m.power*stab*m.accuracy/100.0*(1.0 if style==m.kind else tactics.style_floor/100.0)
+			var natural=style==m.kind
+			# Shell strikes scale with defense. Recoil should not crowd out
+			# reliable hits just because the listed power is higher.
+			if m.effect=="垒":
+				natural=(s.defense if m.kind=="物" else s.resist)>=maxi(s.atk,s.magic)
+			var strength=m.power*stab*m.accuracy/100.0*(1.0 if natural else tactics.style_floor/100.0)
+			if m.effect=="倾":strength*=1.0-tech.recoil/100.0
 			var score=strength
 			match purpose:
 				"force":
 					if m.effect in "乘逆" and ((m.effect=="乘")==(s.speed>=tactics.speed_mark)):score+=tactics.conditional
-					elif m.effect in "借追隙昂":score+=tactics.conditional*0.5
+					elif m.effect in "借追隙昂截溯":score+=tactics.conditional*0.5
 					if m.effect=="迎":score+=tactics.first_bonus if m.cost<=rules.start else -tactics.first_bonus
 					if m.cost>rules.start+math.hit_energy:score-=tactics.extra_cost
 				"tactic":
@@ -303,6 +319,10 @@ func suggested(u):
 func effect_text(m):
 	var t=math
 	var basic={
+		"溯":"自身体力占比更低时增伤 %d%%"%(tech.upstream_power-100),
+		"截":"出招前能量少于对手时增伤 %d%%"%(tech.cut_power-100),
+		"沐":"若自身有异常，净化并回复 %d%% 体力"%tech.clean_hp,
+		"洄":"触发异属性印记时返还 %d 能量"%tech.echo_energy,
 		"留":"野外收服时至少留 1 点体力","垒":"以自身"+("物防" if m.kind=="物" else "特防")+"代替攻击计算伤害",
 		"昂":"自身体力 ≤%d%% 时增伤 %d%%"%[tech.brave_hp,tech.brave_power-100],
 		"顺":"天气有利时再增伤 %d%%"%(tech.clear_power-100),

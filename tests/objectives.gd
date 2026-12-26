@@ -33,7 +33,7 @@ func go():
 	g.badges=2
 	g.ui.effects=false
 	nav=g.guide
-	assert(nav.count(g)==36)
+	assert(nav.count(g)==45)
 	for i in nav.count(g):
 		assert(nav.next(g,i).size()==3)
 		assert(nav.prize(g,i).xp>=0 and nav.detail(g,i))

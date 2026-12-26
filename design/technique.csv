@@ -1,2 +1,2 @@
-id,brave_hp,brave_power,clear_power,mark_power,empty_energy,empty_power,opening_power,recoil,late_round,low_hp,work_level,master_level
-0,36,152,137,140,1,142,146,19,5,20,18,36
+id,brave_hp,brave_power,clear_power,mark_power,empty_energy,empty_power,opening_power,recoil,late_round,low_hp,work_level,master_level,upstream_power,cut_power,clean_hp,echo_energy
+0,36,152,137,140,1,142,146,19,5,20,18,36,137,141,12,2

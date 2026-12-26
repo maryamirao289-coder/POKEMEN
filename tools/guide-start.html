@@ -60,15 +60,28 @@ td.win,td.win:first-child{background:#cbebdd;font-weight:700}td.loss{background:
 .weather .on{color:#163a48;background:#ffdf91}
 .weather span{display:block;font-weight:bold;font-size:18px}
 @media(max-width:850px){.split,.columns{grid-template-columns:1fr}.columns{gap:10px}article,aside,.card{padding:16px}main{padding-top:12px}header{padding:18px}header img{opacity:.6}nav button{padding:5px 10px}.team{gap:5px}.weather{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tanks{display:flex;align-items:center;justify-content:space-between;margin:14px 0;background:#1a364e;color:#e6f9ee;border-radius:8px;padding:16px 9px}
+.reservoir{flex:1;display:grid;gap:9px;text-align:center;font:600 13px/1.1 Consolas,monospace}
+.well{position:relative;margin:auto;width:86%;height:144px;border:2px solid #4d798c;border-top:0;border-radius:1px 1px 4px 4px;background:#112a43}
+.well:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 calc(var(--unit) - 1px),#5baaa761 calc(var(--unit) - 1px) var(--unit))}
+.well i{position:absolute;left:-3px;right:-3px;height:3px;background:#ffcd67;box-shadow:0 1px #836238;z-index:1}
+.water{position:absolute;width:100%;bottom:0;background:linear-gradient(#64d8ce,#277a9e);border-radius:2px}
+.level .well{border-color:#65e4b4}.level{color:#80edc8}
+.valves{display:grid;gap:18px}.valves button{background:#b4eedc;color:#133c4b;line-height:1;font-weight:800;padding:9px 8px;border:0}
+.valves button.hint,.valves button:hover:not(:disabled){background:#ffcd67}
+button:disabled{opacity:.42;cursor:default}
+.lock-actions{display:flex;gap:9px;flex-wrap:wrap}
+.lock-actions button:first-child{background:#c6efdc}
 </style></head>
 <body><main>
-<header><img alt="" id="banner"><small>星灵物语　·　云岭线　 V/*VERSION*/</small><h1>出发之前</h1>
+<header><img alt="" id="banner"><small>星灵物语　·　洄声水道　 V/*VERSION*/</small><h1>出发之前</h1>
 <p id="counts"></p><a href="野外手册.html">野外手册 ↗</a><a href="星灵形态图鉴.html">形态图鉴 ↗</a></header>
 <nav aria-label="旅行准备">
 <button data-view="start">前几步</button>
 <button data-view="squad">队伍搭配</button>
 <button data-view="capture">收服测算</button>
 <button data-view="weather">天气与相遇</button>
+<button data-view="fishway">鱼梯练习</button>
 <button data-view="keys">操作速查</button>
 </nav><div id="view"></div>
 <footer>所有数据都取自本版游戏。此页在本地计算，不访问网络和玩家存档。单击物品与伙伴名称可查看手册。</footer>
@@ -91,7 +104,7 @@ const keys=s=>s.split('|').map(x=>'<kbd>'+x+'</kbd>').join(' ')
 const controls=(fields,x)=>'<div class="split"><aside>'+fields+'</aside><article id="output">'+x+'</article></div>'
 const P=db('campaign'),F=db('field'),C=db('combat'),tech=db('technique'),stats=db('stats')
 const first=D.starters.map(s=>D.forms.find(f=>f.family===s.species))
-$('banner').src=src(art.covers[27])
+$('banner').src=src(art.covers[D.fishways.at(-1).backdrop])
 $('counts').textContent=D.forms.length+' 个形态　/　'+D.skills.length+' 种招式　/　'+D.items.length+' 种物品'
 let page='start'
 
@@ -107,7 +120,9 @@ function start(){
  '<p>按 '+keys('1|2|3|4')+' 直接出招，按 '+keys('F')+' 查看详细效果。零耗能招式可积攒能量。不要一直耗能，留意对方的弱点和剩余体力。</p>'+
  '<p>收服野生星灵时，目标体力越低，成功率越高。默认在体力高于 '+C.safe_hp+'% 时留手。降到这条线或以下后，普通攻击可能直接击倒目标。按 '+keys('B')+' 查看收服球，'+keys('R')+' 选中当前最合适的一颗，确认后才会投出。</p>'+
  '<div class="summary">想提前试算？切到「收服测算」页面，调整目标体力、回合数和天气，对比所有收服球。</div>'+
+ '<h3>一枚徽章后，沿洄声水道溯流</h3><p>从'+zone(db('waterway').entry)+'的乌篷船出发，按 '+keys('V')+' 到第五页追踪'+link('q'+db('waterway').task,'逆流的月牙')+'。在水道按 '+keys('L')+' 查看河岸钓记，点选鱼群可以自动前往。<a href="#fishway">先来练习调水 ↗</a></p>'+
  '<h3>两枚徽章后的云岭线</h3><p>去'+zone(db('railway').entry)+'东南站台，或在 '+keys('V')+' 第四页追踪'+link('q'+db('railway').task,'春天的第一列车')+'。查线途中按 '+keys('G')+' 切到云岭线，查看各站开放情况。已到访的车站可在 '+keys('M')+' 快速旅行。</p>'+
+ '<h3>寻找风物馆里的小访客</h3><p>车站和水道有带「馆」字的房屋。按 '+keys('O')+' 打开集印册，选中印记后按 '+keys('E')+' 带路。两条线索都读完后，找馆员辨认来客。'+link('h'+D.railstops.length,'试猜洄音水磨的访客')+'。</p>'+
  '<h3>保存和找回进度</h3><p>地图按 '+keys('F5')+' 快速保存。按 '+keys('F6')+' 管理手动档，选中槽位后按 '+keys('F5')+' 写入，'+keys('F9')+' 读取。若有历史记录，用 '+keys('V')+' 翻到备份和旧版存档页。删除只对可写档位开放。</p></article></div>'
 }
 
@@ -116,13 +131,19 @@ function keyboard(){
   ['探索地图',[
    ['WASD|↑↓←→','移动。点击地图会自动寻路，点击 NPC 会靠近并互动。'],
    ['Enter|空格|E|Z','确认或互动。Esc 返回，鼠标右键也可取消。'],
-   ['G|Tab','世界地图。切换风铃群岛、候风邮路和云岭线，鼠标滚轮缩放，拖动查看，Home 复位。'],
+   ['G|Tab','世界地图。切换风铃群岛、候风邮路、云岭线和洄声水道，鼠标滚轮缩放，拖动查看，Home 复位。'],
+   ['←|→|↑|↓','鱼梯中，左右选闸，上键向右放水，下键向左放水。点击两池间的箭头也能移水。'],
+   ['F|退格|R','调水时看提示、撤销、重置。Esc 记住水位退出。'],
+   ['L|1|2','河岸钓记里，上下选河岸，1 昼钓，2 夜钓。E 去水闸，B 找鱼碑，F 找训练师，Q 看委托。'],
+   ['O|Tab','风物集印册。切换云岭线和洄声水道，按 E 前往，集印后按 I 查看家族，J 领取委托报酬。'],
    ['M|N','M 查看旅行地点与分布，N 开关小地图。'],
    ['V|Y|J|L','任务追踪、异闻、调查委托、旅途手记。'],
    ['Q|K|I','队伍与仓库、技能配置、图鉴。图鉴内按 R 展开家族图册。'],
    ['Q|C','从队伍进入编队。数字找家族，Tab 按状态、T 按属性筛选，R 排序，V 查看个体值。'],
    ['E|L','编队中按 E 预览换位，L 打开常用阵容。R 记录当前阵容，E 调用。清除方案只删方案，伙伴都会保留。'],
    ['H|B|C','背包、商店、随行工坊。'],
+   ['F|Tab|T','在以上三个界面按 F 速查道具。Tab 切换类别，T 筛选库存或技能书属性。按 C 看配方，G 去采集。'],
+   ['T|C','工坊内按 T 追踪配方和份数，回地图按 C 继续。背包或商店里按 T 找适用伙伴。'],
    ['R|T|Tab','开关避敌、切换日夜并恢复、轮换首发。'],
    ['Esc|P|F11','游戏设置、音乐开关、全屏切换。在设置中按 R 打开唱片架。'],
    ['F5|F6','快速保存、手动存档管理。']
@@ -151,15 +172,15 @@ function capture(){
  '<label>体力上限<input id="max" min="1" type="number" value="55"></label>'+
  '<label>回合数<input id="turn" min="1" type="number" value="1"></label>'+
  '<label>天气<select id="sky">'+choose(D.climates.map(x=>[x.condition,x.condition]),'晴')+'</select></label>'+
- [['dark','夜晚'],['status','有异常状态'],['new','尚未结缘此形态'],['rare','超稀有星灵']].map(([k,n])=>'<label class="check"><input type="checkbox" id="'+k+'" '+(k==='new'?'checked':'')+'>'+n+'</label>').join('')+
+ [['dark','夜晚'],['status','有异常状态'],['new','尚未结缘此形态'],['rare','超稀有星灵'],['water','目标含水属性'],['charged','目标能量已满'],['shared','双方有相同属性']].map(([k,n])=>'<label class="check"><input type="checkbox" id="'+k+'" '+(k==='new'?'checked':'')+'>'+n+'</label>').join('')+
  '</div><hr><div id="forecast"></div><p><small>仅适用于可收服的野生目标。神兽试炼胜利后直接结缘。多颗球概率相同，优先列出标价更低的球。</small></p>'
  mount.innerHTML=controls(inputs,'')
  calculate()
 }
 
-function chanceList(hp,max,turn,sky,dark,status,fresh,rare){
+function chanceList(hp,max,turn,sky,dark,status,fresh,rare,water=false,charged=false,shared=false){
  const base=P.base+Math.round(P.weak*(1-hp/max))+(status?P.status:0)-(rare?P.rare:0)
- const enabled={始终:true,首轮:turn===1,缠斗:turn>=tech.late_round,低血:hp*100<=max*tech.low_hp,异常:status,新种:fresh,夜晚:dark}
+ const enabled={始终:true,首轮:turn===1,缠斗:turn>=tech.late_round,低血:hp*100<=max*tech.low_hp,异常:status,新种:fresh,夜晚:dark,白昼:!dark,水栖:water,满能:charged,同属:shared}
  return D.balls.map(b=>{
    const i=D.items[b.item]
    const boost=(enabled[b.condition]??(b.condition===sky))?i.value:0
@@ -168,7 +189,7 @@ function chanceList(hp,max,turn,sky,dark,status,fresh,rare){
 }
 function calculate(){
  const max=num($('max').value),hp=num($('hp').value,max),turn=num($('turn').value)
- const rows=chanceList(hp,max,turn,$('sky').value,$('dark').checked,$('status').checked,$('new').checked,$('rare').checked)
+ const rows=chanceList(hp,max,turn,$('sky').value,$('dark').checked,$('status').checked,$('new').checked,$('rare').checked,$('water').checked,$('charged').checked,$('shared').checked)
  const winner=rows[0]
  $('forecast').innerHTML='<h3>推荐 '+thing(winner.i.id)+'</h3><p>目标剩余 '+hp+' / '+max+'，约 '+(100*hp/max).toFixed(1)+'%。</p><div class="summary">'+winner.b.text+'。单次收服率 <b>'+winner.rate+'%</b>。</div>'+
  '<p>'+(hp*100>C.safe_hp*max?'默认留手开启时，致命攻击保留 1 点体力。':'一般攻击可能直接击倒目标。可使用带「留」效果的招式。')+'</p>'
@@ -238,8 +259,11 @@ function forecast(){
  const windows=Array.from(D.regions[id].climate,(_,k)=>k*F.forecast_minutes)
  const night=t>=F.dusk||t<F.dawn
  const calendar=D.omens.filter(o=>o.zone===id)
- $('local').innerHTML=hero(D.railstops.find(r=>r.zone===id)?.backdrop??id,'sky')+'<h3>'+zone(id)+' · '+sky+'</h3>'+caps([night?'夜晚':'白天','高草每步 '+rate+'%'])+
+ const gate=D.fishways.find(r=>r.zone===id)
+ const poolSide=gate&&D.fisheries[gate.id]
+ $('local').innerHTML=hero(gate?.backdrop??D.railstops.find(r=>r.zone===id)?.backdrop??id,'sky')+'<h3>'+zone(id)+' · '+sky+'</h3>'+caps([night?'夜晚':'白天','高草每步 '+rate+'%'])+
  '<p><small>这里按地表天气和普通遭遇表计算。避敌期间不会随机遇敌。异闻、特殊钓点和追踪加成另算。</small></p>'+
+ (gate?'<h3>鱼梯与钓台</h3><p><a href="#fishway-'+gate.id+'">'+gate.name+'</a>通水后，'+(night?'夜钓':'昼钓')+'可遇到 '+partner(night?poolSide.moon:poolSide.sun)+'，Lv.'+poolSide.low+'–'+poolSide.high+'。提竿窗口 '+poolSide.bite_ms/1000+' 秒。</p>':'')+
  (calendar.length?'<h3>当地异闻</h3>'+calendar.map(o=>'<p>'+link('o'+o.id,D.spirits[o.species].name)+'　'+o.condition+' '+(o.condition===sky||o.condition===(night?'夜晚':'白天')?'✓':'')+'</p>').join(''):'')
 
  const pod=d=>'<div class="weather">'+windows.map(m=>'<div class="'+(d===day&&m<=t&&t<m+F.forecast_minutes?'on':'')+'">'+timeString(m)+'<span>'+skyAt(id,d,m)+'</span></div>').join('')+'</div>'
@@ -248,11 +272,89 @@ function forecast(){
  table('伙伴 野生等级 遭遇后占比 单步概率',pool.map(e=>[partner(e.species),e.low+'～'+e.high,e.weight+'%',(e.weight*rate/100).toFixed(2)+'%']))+
  '<div class="summary">单步概率为每步遇敌率乘以遭遇后占比。天气每 '+F.forecast_minutes/60+' 小时一档，白天从 '+timeString(F.dawn)+' 到 '+timeString(F.dusk)+'。异闻的勾号只说明天气或时段匹配，其他条件可点伙伴名查看。</div>'
 }
+// Local practice never reads or writes player data. The per-edge sum
+// gives the number of single-unit transfers left across that boundary.
+let exercise=0,heights=[],rewind=[],suggestion=null
+function remaining(state,goal){
+ let diff=0,total=0
+ for(let i=0;i<state.length-1;i++){
+   diff+=state[i]-Number(goal[i])
+   total+=Math.abs(diff)
+ }
+ return total
+}
+function canFlow(i,d){
+ return i>=0&&i<heights.length-1&&Math.abs(d)===1&&
+   Math.min(heights[i]-d,heights[i+1]+d)>=0&&Math.max(heights[i]-d,heights[i+1]+d)<=db('waterway').height
+}
+function advise(){
+ let diff=0
+ const row=D.fishways[exercise]
+ for(let i=0;i<heights.length-1;i++){
+   diff+=heights[i]-Number(row.ladder[i])
+   const d=Math.sign(diff)
+   if(canFlow(i,d))return [i,d]
+ }
+ return null
+}
+function practice(id){
+ exercise=Number.isInteger(id)&&D.fishways[id]?id:0
+ const row=D.fishways[exercise],route=D.fisheries[exercise]
+ const inputs='<h2>鱼梯练习</h2><label>选择河岸<select id="waterway">'+choose(D.fishways.map(x=>[x.id,D.zones[x.zone].name+' · '+x.name]),row.id)+'</select></label><hr>'+
+ hero(row.backdrop,'sky')+'<h3>'+zone(row.zone)+' · '+row.name+'</h3><p>'+row.intro+'</p>'+
+ caps(['昼钓 '+partner(route.sun),'夜钓 '+partner(route.moon)])+
+ '<small>可提前练习所有鱼梯。进入游戏后，按 V 到第五页追踪 '+link('q'+db('waterway').task,'逆流的月牙')+'。</small>'
+ mount.innerHTML=controls(inputs,'')
+ restart()
+}
+function restart(){
+ heights=Array.from(D.fishways[exercise].initial,Number)
+ suggestion=null
+ rewind=[]
+ paintLock()
+}
+function flow(i,d){
+ const row=D.fishways[exercise]
+ if(!remaining(heights,row.ladder)||!canFlow(i,d))return
+ rewind.push(heights.slice())
+ heights[i]-=d
+ heights[i+1]+=d
+ suggestion=null
+ paintLock()
+}
+function paintLock(){
+ const row=D.fishways[exercise],cap=db('waterway').height
+ const left=remaining(heights,row.ladder),ideal=remaining(Array.from(row.initial,Number),row.ladder)
+ const tanks=heights.map((v,i)=>{
+   const goal=Number(row.ladder[i])
+   const button=d=>'<button class="'+(suggestion&&suggestion[0]===i&&suggestion[1]===d?'hint':'')+'" aria-label="从第'+(d>0?i+1:i+2)+'池移到第'+(d>0?i+2:i+1)+'池" data-gate="'+i+'" data-dir="'+d+'" '+(!left||!canFlow(i,d)?'disabled':'')+'>'+(d>0?'→':'←')+'</button>'
+   const gate=i<heights.length-1?'<div class="valves">'+button(1)+button(-1)+'</div>':''
+   return '<div class="reservoir '+(v===goal?'level':'')+'"><span>'+(i+1)+'</span><div class="well"><div class="water" style="height:'+(100*v/cap)+'%"></div><i style="bottom:'+(100*goal/cap)+'%"></i></div><span>'+v+' / '+goal+'</span></div>'+gate
+ }).join('')
+ const tip=suggestion?'第 '+(suggestion[0]+(suggestion[1]===1?1:2))+' 池，向'+(suggestion[1]===1?'右':'左')+'移动一格水。':'点击两池间的箭头，每次只能让一格水流到相邻的池子。'
+ const ending=rewind.length===ideal?'鱼梯接通，正好用了最少步数！':'鱼梯接通。重新挑战还能少走 '+(rewind.length-ideal)+' 步。'
+ $('output').innerHTML='<div class="top"><h2>让水面与金线齐平</h2>'+img(D.forms.find(f=>f.family===row.family).id,60)+'</div>'+
+ caps(['已走 '+rewind.length+' 步','最少 '+ideal+' 步','当前还需 '+left+' 步'])+
+ '<div class="scroll"><div class="tanks" style="--unit:'+(100/cap)+'%;min-width:'+(heights.length*80-10)+'px">'+tanks+'</div></div>'+
+ '<small>下方数字为当前水位 / 目标水位。绿色边框表示水位正确。</small><p class="summary" role="status">'+(left?tip:ending)+'</p>'+
+ '<div class="lock-actions"><button id="suggest" '+(!left?'disabled':'')+'>提示一步</button><button id="undo" '+(rewind.length?'':'disabled')+'>撤销</button><button id="reset">重置</button>'+
+ (!left?'<button id="nextLock">下一座鱼梯</button>':'')+'</div>'
+}
+function practiceAction(b){
+ if(b.id==='reset')restart()
+ else if(b.id==='suggest'){suggestion=advise();paintLock()}
+ else if(b.id==='undo'&&rewind.length){heights=rewind.pop();suggestion=null;paintLock()}
+ else if(b.id==='nextLock')location.hash='fishway-'+((exercise+1)%D.fishways.length)
+ else if(b.hasAttribute('data-gate'))flow(+b.dataset.gate,+b.dataset.dir)
+}
+
 function openTab(){
  const code=location.hash.slice(1)
- page=['start','squad','capture','weather','keys'].includes(code)?code:'start'
+ const lock=code.match(/^fishway(?:-(\d+))?$/)
+ page=lock?'fishway':['start','squad','capture','weather','keys'].includes(code)?code:'start'
  document.querySelectorAll('[data-view]').forEach(el=>{el.classList.toggle('on',el.dataset.view===page);el.setAttribute('aria-pressed',String(el.dataset.view===page))})
  if(page==='squad')roster()
+ else if(page==='fishway')practice(Number(lock[1]||0))
  else if(page==='capture')capture()
  else if(page==='weather')weather()
  else mount.innerHTML=page==='keys'?keyboard():start()
@@ -261,6 +363,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b)return
  if(b.dataset.view)location.hash=b.dataset.view
+ else if(page==='fishway')practiceAction(b)
  else if(page==='squad'){
    if(b.id==='join'&&$('who').value&&members.length<db('rules').max_party)members.push(+$('who').value)
    else if(b.id==='empty')members=[]
@@ -271,6 +374,7 @@ document.addEventListener('click',e=>{
  }
 })
 mount.addEventListener('input',e=>{
+ if(page==='fishway'&&e.target.id==='waterway')location.hash='fishway-'+e.target.value
  if(page==='capture')calculate()
  if(page==='squad'&&e.target.id==='query')listChoices()
  if(page==='weather')forecast()

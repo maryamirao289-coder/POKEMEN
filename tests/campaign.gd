@@ -141,7 +141,7 @@ func trial(z,target_level):
 		train([2,7,13][mini(z,2)],target_level+1+i)
 	assert(false,"guardian progression failed at "+str(z))
 
-func play(index,stop_at_lake=false):
+func fresh_bay(index):
 	start_index=index
 	battles=0
 	rounds=0
@@ -168,6 +168,8 @@ func play(index,stop_at_lake=false):
 	assert(not g.db.evolved(g.units[0]))
 	trial(0,4)
 	log_stage("Bay")
+
+func reach_lake():
 	for z in [2,7]:
 		undertake(z,"N")
 		undertake(z,"L")
@@ -175,6 +177,10 @@ func play(index,stop_at_lake=false):
 		train(z,8 if z==2 else 13,6)
 	trial(1,13)
 	log_stage("Lake")
+
+func play(index,stop_at_lake=false):
+	fresh_bay(index)
+	reach_lake()
 	g.free()
 	if stop_at_lake:return
 	boot()

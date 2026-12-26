@@ -32,7 +32,7 @@ dex.el('group').value = '神兽'
 dex.exec('draw()')
 assert.equal(grid.innerHTML.match(/<img /g).length, data.trials.length)
 dex.el('group').value=''
-for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.length]]){
+for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.length],['river',data.fishways.length]]){
   dex.el('region').value=region
   dex.exec('draw()')
   assert.equal(grid.innerHTML.match(/<img /g).length,count*16)
@@ -59,6 +59,20 @@ for(const [type,total] of Object.entries(lengths)){
     pages++
   }
 }
+assert.equal(lengths.h,data.exhibits.length)
+for(const hall of data.exhibits){
+  field.exec("go('h"+hall.id+"')")
+  assert.equal((detail.innerHTML.match(/data-guess=/g)||[]).length,3)
+  assert.ok(detail.innerHTML.includes(hall.text)&&detail.innerHTML.includes(hall.hint))
+  assert.ok(detail.innerHTML.includes('<details id="answer">'))
+  for(const id of hall.roster.split('|').map(Number)){
+    const result=field.exec('verdict(D.exhibits['+hall.id+'],'+id+')')
+    assert.equal(result.startsWith('认对了'),id===hall.species)
+  }
+  field.exec("go('z"+hall.zone+"')")
+  assert.ok(detail.innerHTML.includes('data-entry="h'+hall.id+'"'))
+}
+console.log('PASS MUSEUM',data.exhibits.length,'halls, clues, guesses, hidden answers, habitat links')
 field.exec("go('p0')")
 for(const f of data.forms){
   field.el('search').value='#'+String(f.id).padStart(3,'0')
@@ -85,10 +99,29 @@ console.log('PASS CRAFT COSTS',data.recipes.length,'recipes,',data.stations.leng
 
 const start=readGuide('出发之前')
 assert.ok(start.el('view').innerHTML.includes('野外第一战'))
-for (const tag of ['squad','capture','weather','keys']){
+for (const tag of ['squad','capture','weather','keys','fishway']){
   start.exec("location.hash='#"+tag+"';openTab()")
   assert.ok(!/undefined|NaN|null/.test(start.el('view').innerHTML.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'')),tag)
 }
+for (const row of data.fishways) {
+  field.exec("go('z"+row.zone+"')")
+  assert.ok(detail.innerHTML.includes('#fishway-'+row.id))
+  for (const [species,slot] of [[data.fisheries[row.id].sun,'昼钓'],[data.fisheries[row.id].moon,'夜钓']]){
+    field.exec("go('p"+species+"')")
+    assert.ok(detail.innerHTML.includes('开闸后 · '+slot))
+  }
+  start.exec("location.hash='#fishway-"+row.id+"';openTab()")
+  assert.equal(start.exec("exercise"),row.id)
+  const minimum=start.exec("remaining(heights,D.fishways[exercise].ladder)")
+  start.exec("flow(...advise());practiceAction({id:'undo'})")
+  assert.equal(start.exec("heights.join('')"),row.initial)
+  for(let i=0;i<minimum;i++)start.exec("flow(...advise())")
+  assert.equal(start.exec("heights.join('')"),row.ladder)
+  assert.ok(start.el('output').innerHTML.includes('最少步数'))
+  start.exec("restart()")
+  assert.equal(start.exec("heights.join('')"),row.initial)
+}
+console.log('PASS PRACTICE',data.fishways.length,'fishways, day/night habitats, optimal hints, undo and reset')
 if (process.argv[2]) {
   const expected=JSON.parse(fs.readFileSync(path.resolve(process.argv[2]),'utf8'))
   for(const input of expected.capture){

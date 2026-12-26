@@ -25,6 +25,8 @@ func title(g,i):return g.db.d.itinerary[i].name
 func prize(g,i):
 	var j=g.db.d.itinerary[i]
 	match j.kind:
+		"洄游":return g.db.river
+		"河岸":return g.db.d.river_jobs[j.ref]
 		"云岭":return g.db.rail
 		"查线":return g.db.d.railstops[j.ref]
 		"邮路":return g.db.mail
@@ -54,6 +56,7 @@ func relic(g,z):
 	return [z,"L",g.story.fields[z-2].land]
 
 func next(g,i):
+	if i>=g.db.river.task:return g.river.objective(g,i)
 	if i>=g.db.rail.task:return g.rail.objective(g,i)
 	if i>=g.db.mail.task:return g.post.next(g,i)
 	var j=g.db.d.itinerary[i]
@@ -131,6 +134,7 @@ func gate(g,i,a):
 	return ""
 
 func progress(g,i):
+	if i>=g.db.river.task:return g.river.progress(g,i)
 	if i>=g.db.rail.task:return g.rail.progress(g,i)
 	if i>=g.db.mail.task:return g.post.progress(g,i)
 	var j=g.db.d.itinerary[i]
@@ -155,6 +159,7 @@ func progress(g,i):
 	return [int(next(g,i).is_empty()),1]
 
 func detail(g,i):
+	if i>=g.db.river.task:return g.river.hint(g,i)
 	if i>=g.db.rail.task:return g.rail.hint(g,i)
 	if i>=g.db.mail.task:return g.post.task_hint(g,i)
 	var j=g.db.d.itinerary[i]

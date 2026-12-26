@@ -6,7 +6,7 @@
 
 ## 重新切图
 
-用 Godot 4.7 在项目根目录执行 `godot --headless --path . --script tools/slice-atlas.gd -- 1 --write`，将 1 替换为对应的图组号。省略 `--write` 可只生成检查图。工具根据不透明轮廓分组，去除过渡像素，收敛色板，统一像素边缘、朝向和落脚点。检查图在 `local-archive/v16-qa`。重切图后用 Godot 编辑器重新导入。
+用 Godot 4.7 在项目根目录执行 `godot --headless --path . --script tools/slice-atlas.gd -- 1 --write`，将 1 替换为对应的图组号。省略 `--write` 可只生成检查图。工具根据不透明轮廓分组，去除过渡像素，收敛色板，统一像素边缘、朝向和落脚点。检查图按图组编号保存在 `local-archive/previews/`。使用 `--write` 时需加 `--preview` 才会同时输出检查图。重切图后用 Godot 编辑器重新导入。
 
 ## 生成提示
 

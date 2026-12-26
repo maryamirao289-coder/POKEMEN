@@ -1,0 +1,286 @@
+"""Release and regression entry point. Python 3.8+, standard library only."""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+from build_space import CASES, directory, regular, sha256, sweep, workspace
+from publish import publish, release_lock
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = "Windbell automated report v1\n"
+
+
+def engine_path(request):
+    found = shutil.which(request)
+    if not found and request == "godot":
+        # WinGet's desktop entry is normally a versioned console executable.
+        for location in os.get_exec_path():
+            if not location:
+                continue
+            names = sorted(Path(location).glob("Godot_v4*_console.exe"), reverse=True)
+            if names:
+                found = names[0]
+                break
+    if not found:
+        raise RuntimeError("Godot not found. Supply --godot with the console executable path.")
+    return Path(found).absolute()
+
+
+def project_version(root):
+    config = (root / "project.godot").read_text(encoding="utf-8-sig")
+    match = re.search(r'^config/version="(\d+\.\d+\.\d+)"\s*$', config, re.M)
+    if not match:
+        raise ValueError("Expected a numeric major.minor.patch in project.godot")
+    return match[1]
+
+
+def previous_pack(previous, folder):
+    """Read one explicitly supplied local build, without unpacking guide copies."""
+    if not regular(previous):
+        raise ValueError("Previous release not found: " + str(previous))
+    if previous.suffix.lower() == ".exe":
+        return previous
+    if previous.suffix.lower() != ".zip":
+        raise ValueError("Expected a trusted Windbell 1.7 EXE or release ZIP")
+    with zipfile.ZipFile(previous) as archive:
+        members = [info for info in archive.infolist() if info.filename == "Windbell-v17.exe"]
+        if len(members) != 1 or not members[0].file_size:
+            raise ValueError("Expected one Windbell-v17.exe at the root of the 1.7 release ZIP")
+        target = folder / "upgrade.exe"
+        with archive.open(members[0]) as source, target.open("xb") as output:
+            shutil.copyfileobj(source, output, 1024 * 1024)
+        return target
+
+
+class Runner:
+    def __init__(self, root, folder, opts):
+        self.root, self.folder, self.opts = root, folder, opts
+        self.started = time.monotonic()
+        self.lines = [datetime.now().isoformat(timespec="seconds")]
+
+    def prepare(self):
+        self.version = project_version(self.root)
+        self.engine = engine_path(self.opts.godot)
+        self.lines.extend([self.version, str(self.engine)])
+        self.command("release safeguards", [sys.executable, "-B", "-X", "utf8",
+                                            "tests/test_release.py"], godot=False)
+
+    def say(self, text):
+        self.lines.append(text)
+        print(text, flush=True)
+
+    def save_report(self, error):
+        # At most a success and a failure per command. Never include executables
+        # or save files in a report, even when verbose console logging is enabled.
+        status = "failed" if error else "passed"
+        reports = directory(self.root, "local-archive", "reports")
+        target = reports / (self.opts.action + "-" + status + ".log")
+        if regular(target):
+            with target.open("rb") as stream:
+                if stream.read(len(HEADER)) != HEADER.encode():
+                    raise ValueError("Preserving unrecognized report " + str(target))
+        if error:
+            self.lines.append("FAIL " + error)
+        self.lines.append("%s in %.1fs" % (status, time.monotonic() - self.started))
+        tmp = self.folder / "report.tmp"
+        tmp.write_bytes((HEADER + "\n".join(self.lines) + "\n").encode("utf-8"))
+        tmp.replace(target)
+        print("报告已保存", target, flush=True)
+
+    def command(self, title, args, *, cwd=None, export=False, godot=True):
+        env = os.environ.copy()
+        if godot:
+            env["WINDBELL_RUN_ID"] = self.folder.name[3:]
+            if not export:  # real editor templates are needed for --export-release
+                profile = str(self.folder / "profile")
+                env.update(APPDATA=profile, LOCALAPPDATA=profile, XDG_DATA_HOME=profile,
+                           XDG_CONFIG_HOME=profile, XDG_CACHE_HOME=profile)
+            log = self.folder / ("godot-" + title + ".log" if title in CASES else "godot.log")
+            if regular(log):
+                log.unlink()
+            args = [self.engine, "--log-file", log, *args]
+        start = time.monotonic()
+        proc = subprocess.run([str(a) for a in args], cwd=cwd or self.root, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              encoding="utf-8", errors="replace", timeout=1800,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        lines = proc.stdout.splitlines()
+        summary = [s for s in lines if re.search(r"\b(PASS|SOAK|WARNING)\b", s)]
+        bad = [s for s in lines if re.search(r"\b(ERROR|FAIL|FAILED)\b", s)]
+        # Keep each test's heading and details together even with parallel workers.
+        heading = "[%s %.1fs]" % (title, time.monotonic() - start)
+        self.lines.extend([heading] + (lines if self.opts.keep_logs else summary))
+        if proc.returncode or bad or (not export and not any("PASS" in s for s in summary)):
+            details = "\n".join(dict.fromkeys(bad[:15] + lines[-50:]))
+            raise RuntimeError("%s (exit %d)\n%s" % (title, proc.returncode, details))
+        if summary:
+            print("\n".join(summary), flush=True)
+
+    def script(self, case, *args, graphics=False):
+        flags = (["--audio-driver", "Dummy", "--position", "-2300,-1200", "--resolution",
+                  "960x540"] if graphics else ["--headless"])
+        script = "design/build.gd" if case == "database" else "tests/" + case + ".gd"
+        flags += ["--path", self.root, "--quit-after", "600", "--script", script]
+        if args:
+            flags.extend(["--", *args])
+        self.command(case, flags)
+
+    def package_check(self, package):
+        self.command("package", ["--headless", "--main-pack", package, "--quit-after", "200",
+                                 "--script", self.root / "tests/package.gd", "--",
+                                 self.folder / "saves", self.version,
+                                 sha256(self.root / "data/balance.json")], cwd=self.folder)
+
+    def upgrade_check(self, previous, current):
+        """Let the trusted older build write the fixture, never the live player profile."""
+        for build in (previous_pack(previous, self.folder), current):
+            args = ["--main-pack", build] if build else ["--path", self.root]
+            self.command("upgrade", ["--headless", *args, "--quit-after", "200",
+                                     "--script", self.root / "tests/upgrade.gd", "--",
+                                     self.folder], cwd=self.folder)
+
+    def game_suites(self):
+        jobs = self.opts.jobs
+        self.say("运行 %d 组游戏测试，最多同时运行 %d 组" % (len(CASES), jobs))
+        if jobs == 1:
+            for case in CASES:
+                self.script(case)
+        else:
+            # Each headless test has its own log and PID-qualified save. Wait for
+            # running workers to exit before the enclosing workspace is removed.
+            with ThreadPoolExecutor(max_workers=jobs) as pool:
+                pending = []
+                try:
+                    for case in CASES:
+                        pending.append(pool.submit(self.script, case))
+                    for done in as_completed(pending):
+                        done.result()
+                finally:
+                    for job in pending:
+                        job.cancel()
+        self.say("PASS %d game suites" % len(CASES))
+
+    def checks(self, package=None, guides=False, skip=False):
+        self.script("database", "--check")
+        if guides:
+            self.command("guide freshness", ["node", "tools/refresh-guides.cjs", "--check"], godot=False)
+        if package:
+            if not regular(package):
+                raise ValueError("Package not found: " + str(package))
+            self.package_check(package)
+        if self.opts.upgrade_from:
+            self.upgrade_check(self.opts.upgrade_from, package)
+        if not skip:
+            if not (self.root / ".godot/imported").is_dir():
+                self.say("Importing resources on first run")
+                self.command("import", ["--headless", "--path", self.root, "--import"], export=True)
+            self.game_suites()
+            if self.opts.long:
+                self.script("voyage")
+                self.script("voyage", "alternate")
+                self.script("upstream")
+                self.script("large_save")
+                self.script("simulate")
+                self.script("trials", "120")
+            if guides:
+                self.script("almanac", self.folder)
+                self.command("almanac comparison", ["node", "tools/test-guides.cjs",
+                                                    self.folder / "expected.json"], godot=False)
+        if self.opts.graphics:  # optional interactive rendering checks
+            self.script("pointer", graphics=True)
+            self.script("hitboxes", graphics=True)
+
+    def bundle(self):
+        package = self.opts.package
+        if package is None:
+            package = self.folder / "game.exe"
+            self.say("正在独立工作区导出 Windows 游戏，请稍候")
+            self.command("export", ["--headless", "--path", self.root,
+                                   "--export-release", "Windows", package], export=True)
+        if package.suffix.lower() != ".exe" or not regular(package):
+            raise ValueError("Expected a Windows .exe: " + str(package))
+        self.tested_digest = sha256(package)
+        self.checks(package, guides=True, skip=self.opts.skip_game_checks)
+        notices = self.folder / "notices.txt"
+        self.command("attribution", ["--headless", "--path", self.root, "--script",
+                                     "tools/notices.gd", "--quit-after", "40", "--", notices])
+        publish(self, package, notices)
+
+
+def arguments(argv):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    clean = commands.add_parser("clean", help="inspect or reclaim abandoned owned workspaces")
+    clean.add_argument("--dry-run", action="store_true")
+    for name in ("check", "bundle", "data"):
+        sub = commands.add_parser(name)
+        sub.add_argument("--godot", default="godot")
+        sub.add_argument("--keep-logs", action="store_true", help="keep full console output in the rolling report")
+        if name == "data":
+            continue
+        sub.add_argument("--package", type=lambda value: Path(os.path.abspath(value)))
+        sub.add_argument("--upgrade-from", type=lambda value: Path(os.path.abspath(value)),
+                         help="test migration from a trusted Windbell 1.7 EXE or ZIP in isolation")
+        sub.add_argument("--long", action="store_true")
+        sub.add_argument("--jobs", type=int, choices=range(1, 5), default=2 if (os.cpu_count() or 1) >= 4 else 1,
+                         help="parallel headless game tests, use 1 for serial execution")
+        sub.add_argument("--graphics", action="store_true")
+        if name == "check":
+            sub.add_argument("--with-guides", action="store_true")
+        else:
+            sub.add_argument("--skip-game-checks", action="store_true",
+                             help="skip suites, retain database, guide and package checks")
+    opts = parser.parse_args(argv)
+    if getattr(opts, "skip_game_checks", False) and opts.long:
+        parser.error("Choose either --long or --skip-game-checks")
+    return opts
+
+
+def main(argv=None):
+    opts = arguments(argv)
+    if opts.action == "clean":
+        print("Abandoned runs:", sweep(ROOT, opts.dry_run))
+        return
+    with workspace(ROOT) as folder:
+        runner = Runner(ROOT, folder, opts)
+        error = ""
+        try:
+            runner.prepare()
+            if opts.action == "check":
+                runner.checks(opts.package, opts.with_guides)
+            else:
+                with release_lock(ROOT):
+                    if opts.action == "data":
+                        runner.script("database")
+                    else:
+                        runner.bundle()
+        except BaseException as exc:
+            error = str(exc) or type(exc).__name__
+            raise
+        finally:
+            try:
+                runner.save_report(error)
+            except (OSError, ValueError) as exc:
+                print("Report not written:", exc, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    for output in (sys.stdout, sys.stderr):
+        if hasattr(output, "reconfigure"):
+            output.reconfigure(errors="replace")
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit("Cancelled")
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+        sys.exit("FAIL: " + str(exc))

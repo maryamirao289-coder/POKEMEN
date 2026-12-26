@@ -93,7 +93,13 @@ func preview(u,v,m):
 			hint="留 1 点体力，可收服"
 		elif m.effect in ["眠","灼","毒","缓","麻","破","弱"] and not g.Combat.can_inflict(v,m.effect):
 			hint="当前免疫此异常"
-		elif g.Combat.resonates(v,m):hint=v.mark+"印接力  +%d%%"%(db.tech.mark_power-100)
+		elif g.Combat.resonates(v,m):
+			hint=v.mark+"印接力  +%d%%"%(db.tech.mark_power-100)
+			if m.effect=="洄":hint+="  回能 +%d"%db.tech.echo_energy
+		elif m.effect=="沐":hint="净化并恢复 %d%% 体力"%db.tech.clean_hp if u.state else "无异常，暂不回血"
+		elif m.effect=="洄":hint="缺少异属性印，暂不回能"
+		elif m.effect=="溯" and g.Combat.bonus(db,u,v,m)==100:hint="自身体力占比未低于对手"
+		elif m.effect=="截" and g.Combat.bonus(db,u,v,m)==100:hint="自身能量未低于对手"
 		elif g.Combat.bonus(db,u,v,m)>100:hint="增伤已生效  +%d%%"%(g.Combat.bonus(db,u,v,m)-100)
 		elif m.effect=="倾":hint="反冲 -%d，至少留 1 点体力"%mini(u.hp-1,ceili(actual*db.tech.recoil/100.0))
 		elif m.effect=="无":hint="回能 +%d"%db.math.hit_energy if m.cost==0 else ""

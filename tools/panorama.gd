@@ -4,7 +4,7 @@ extends SceneTree
 const ORIGIN="res://art-source/panoramas/vista-%02d.png"
 const RUNTIME="res://assets/panoramas/scene-%02d.png"
 const SIZE=Vector2i(480,176)
-const COUNT=14
+const COUNT=22
 func seam(src):
 	var width=src.get_width()
 	var height=src.get_height()
@@ -22,15 +22,28 @@ func seam(src):
 	return best
 
 func build(src,first,last):
-	var tile=src.get_region(Rect2i(0,first,src.get_width(),last-first))
+	return quantize(src.get_region(Rect2i(0,first,src.get_width(),last-first)),SIZE)
+
+func opening():
+	var src=Image.new()
+	if src.load(ProjectSettings.globalize_path("res://art-source/panoramas/title-river.png"))!=OK:return false
+	var size=Vector2i(480,270)
+	var h=mini(src.get_height(),roundi(src.get_width()*size.y/float(size.x)))
+	var w=mini(src.get_width(),roundi(src.get_height()*size.x/float(size.y)))
+	if h<size.y or w<size.x:return false
+	var region=Rect2i((src.get_width()-w)/2,(src.get_height()-h)/2,w,h)
+	var art=quantize(src.get_region(region),size)
+	return art.save_png(ProjectSettings.globalize_path("res://assets/panoramas/title-river.png"))==OK
+
+func quantize(tile,size):
 	tile.convert(Image.FORMAT_RGB8)
-	tile.resize(SIZE.x,SIZE.y,Image.INTERPOLATE_NEAREST)
+	tile.resize(size.x,size.y,Image.INTERPOLATE_NEAREST)
 	# Reduce stray near-identical shades to a five-bit handheld palette.
 	var data=tile.get_data()
 	for i in data.size():
 		var k=clampi((data[i]+4)>>3,0,31)
 		data[i]=(k<<3)|(k>>2)
-	return Image.create_from_data(SIZE.x,SIZE.y,false,Image.FORMAT_RGB8,data)
+	return Image.create_from_data(size.x,size.y,false,Image.FORMAT_RGB8,data)
 
 func run(pair):
 	var src=Image.new()
@@ -50,11 +63,18 @@ func run(pair):
 
 func _initialize():
 	var args=OS.get_cmdline_user_args()
+	if args and args[0]=="title":
+		if not opening():push_error("Invalid river title");quit(1);return
+		print("PASS TITLE")
+		quit()
+		return
+	if args and not args[0].is_valid_int():quit(1);return
 	var idx=int(args[0]) if args else 0
 	if idx<0 or idx>COUNT:quit(1);return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(RUNTIME.get_base_dir()))
 	for i in range(1,COUNT+1):
 		if idx and i!=idx:continue
 		if not run(i):push_error("Invalid panorama pair "+str(i));quit(1);return
+	if not idx and not opening():push_error("Invalid river title");quit(1);return
 	print("PASS PANORAMA ",idx if idx else COUNT)
 	quit()

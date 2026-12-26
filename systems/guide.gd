@@ -1,5 +1,7 @@
 extends "res://systems/objectives.gd"
 const OMEN=-2
+const WATER_ROUTE=-3
+var water_goal=[]
 var arrived=false
 var paused=[]
 var receipt=[]
@@ -7,6 +9,7 @@ var left=0.0
 var follow_id=-1
 var mail_page=false
 var rail_page=false
+var river_page=false
 var zoom=100
 var pan=Vector2.ZERO
 var drag=false
@@ -15,6 +18,7 @@ func setup(g):
 	stages.resize(g.db.d.trails.size())
 	stages.fill(0)
 func stop():
+	water_goal=[]
 	arrived=false
 	destination=[]
 	paused=[]
@@ -37,7 +41,9 @@ func resume(g):
 		g.ui.local=a[4]
 		g.ui.find_path(g,a[1])
 	elif destination.size():
-		if follow_id==OMEN and arrived:
+		if follow_id==WATER_ROUTE and arrived:
+			water_trip(g,water_goal)
+		elif follow_id==OMEN and arrived:
 			if g.omen<0:stop();return
 			var a=g.myths.destination(g,g.db.d.omens[g.omen])
 			if a==destination:stop();return
@@ -64,8 +70,15 @@ func follow_goal(g):
 	if g.omen>=0:g.myths.depart(g,g.db.d.omens[g.omen])
 	else:track(g,tracked)
 
-func open_chart(g,mail,train=false):
-	rail_page=train
+func cycle_chart(g):
+	if river_page:open_chart(g,false)
+	elif rail_page:open_chart(g,true,true,true)
+	elif mail_page:open_chart(g,true,true)
+	else:open_chart(g,true)
+
+func open_chart(g,mail,train=false,water=false):
+	river_page=water
+	rail_page=train and not water
 	mail_page=mail
 	pan=Vector2.ZERO
 	zoom=100
@@ -73,7 +86,8 @@ func open_chart(g,mail,train=false):
 	g.note=""
 
 func chart_ids(g):
-	if rail_page:return range(g.db.rail.origin,g.db.d.zones.size())
+	if river_page:return range(g.db.river.origin,g.db.d.zones.size())
+	if rail_page:return range(g.db.rail.origin,g.db.river.origin)
 	return range(g.db.mail.origin,g.db.rail.origin) if mail_page else range(g.db.mail.origin)
 
 func visit_chart(g,id):
@@ -93,6 +107,18 @@ func chart_island(g):
 	return g.db.mail.origin+mini(g.post.stamps,g.db.d.isles.size()-1)
 
 func chart_stop(g,i):
+	if river_page:
+		match i:
+			0:visit_chart(g,g.db.river.entry)
+			1:g.menu("tracking");g.choice=g.db.river.task
+			2:
+				g.menu("dex")
+				g.panels.tab=g.panels.FILTERS.dex.find("水道")
+				g.panels.rebuild(g)
+			3:
+				g.menu("workshop")
+				g.panels.move_to(g,g.work.key_recipe(g,g.db.d.fishways[0].material))
+		return
 	if rail_page:
 		match i:
 			0:visit_chart(g,g.db.rail.entry)
@@ -167,6 +193,27 @@ func record(g):
 			g.story.lines.append("委托完成，获得 %d 金币、%s ×%d、同行经验 +%d。"%[job.coins,g.db.d.items[job.item].name,job.amount,job.xp])
 			if tracked==job.id+3:tracked=0
 	g.save_game()
+# A destination from the journal may sit beyond a closed branch. Keep the
+# original request while visiting keepers and solving the necessary locks.
+func water_trip(g,goal):
+	if not goal:stop();return
+	var z=absi(goal[0])
+	var i=z-g.db.river.origin
+	if g.db.d.zones[z].badges>g.badges:
+		g.note="需要 %d 枚徽章，先在 V 第一页追踪主线。"%g.db.d.zones[z].badges
+		stop()
+		return
+	# A museum exhibit and an outdoor lock both use W, on different maps.
+	var must_open=goal[0]>=0 and goal[1] in ["F","B","O","W"]
+	if g.river.missing(g,i)!=i or (must_open and not g.river.open(i)):
+		var step=g.river.target(g,i)
+		if follow_id==WATER_ROUTE and destination==step:stop();return
+		start(g,step,WATER_ROUTE)
+		if destination:water_goal=goal
+		return
+	if follow_id==WATER_ROUTE and must_open and goal[1]=="W":stop();return
+	start(g,goal)
+
 func track(g,i):
 	g.omen=-1
 	if next(g,i).is_empty():
@@ -194,7 +241,7 @@ func start(g,a,task=-1):
 	if absi(a[0])>=g.db.mail.origin:
 		var why=g.post.gate(g,absi(a[0]))
 		if why:
-			g.msg(why+("   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin else "   ·   V 追踪邮路"))
+			g.msg(why+("   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
 			stop()
 			return
 	if a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:
@@ -270,16 +317,21 @@ func finish(g,old):
 		stop()
 		return
 	if follow_id==LEAGUE:stop();return
-	if follow_id>g.db.mail.task and destination[1] is Array:
+	if follow_id>g.db.mail.task and follow_id<g.db.rail.task and destination[1] is Array:
 		g.msg("按 R 恢复遇敌，尝试与指定家族结缘。" if g.story.quiet else "在草丛中寻找目标家族，I 图鉴可标记寻踪。")
 		stop()
 		return
-	if g.mode in ["dialog","battle","tune","map","lamps","shipping"]:
+	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish"]:
 		arrived=true
 		waiting=true
 	else:stop()
 
-const LOG_PAGES=["旅人档案","风铃与航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简"]
+const LOG_PAGES=["旅人档案","风铃与航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记"]
+const RIVER_LOG=7
+func open_river_log(g):
+	g.menu("journal")
+	g.choice=RIVER_LOG
+	g.river.page=clampi(g.zone-g.db.river.origin,0,g.db.d.fishways.size()-1)
 const SCRAPBOOK=6
 var letter_index=0
 func letter_action(g,read):
@@ -303,8 +355,19 @@ func mouse(g,p):
 	if layout.TASK_CLOSE.has_point(p):return KEY_ESCAPE
 	if layout.TASK_CLAIM.has_point(p):return KEY_J
 	if g.mode=="journal":
+		if layout.SEAL_LOG.has_point(p):return KEY_O
 		for i in LOG_PAGES.size():
 			if layout.log_tab(i).has_point(p):g.choice=i;g.note="";return 0
+		if g.choice==RIVER_LOG:
+			for i in g.db.d.fisheries.size():
+				if layout.river_row(i).has_point(p):
+					g.river.page=i
+					g.note=""
+					return 0
+			for i in 2:
+				if layout.fishing_record(i).has_point(p):return [KEY_1,KEY_2][i]
+			for i in 4:
+				if layout.river_action(i).has_point(p):return [KEY_E,KEY_B,KEY_F,KEY_Q][i]
 		if g.choice==SCRAPBOOK:
 			for i in g.db.d.isles.size():
 				if layout.letter(i).has_point(p):
@@ -327,6 +390,7 @@ func mouse(g,p):
 
 func log_input(g,k,ok,x,y):
 	var journal=g.mode=="journal"
+	if journal and k==KEY_O:g.museum.album(g);return
 	if k==KEY_ESCAPE or (journal and k==KEY_L) or (not journal and k==KEY_V):
 		g.mode="map"
 		g.timer=0
@@ -338,6 +402,23 @@ func log_input(g,k,ok,x,y):
 	if k==KEY_V:g.menu("tracking");g.choice=tracked;return
 	if journal:
 		g.note=""
+		if g.choice==RIVER_LOG:
+			if y:
+				g.river.page=wrapi(g.river.page+y,0,g.db.d.fisheries.size())
+				return
+			var i=g.river.page
+			var z=g.db.river.origin+i
+			if k==KEY_Q:
+				g.menu("tracking")
+				g.choice=g.db.river.task+1+i
+				return
+			if k in [KEY_1,KEY_2,KEY_KP_1,KEY_KP_2]:
+				var when="白天" if k in [KEY_1,KEY_KP_1] else "夜晚"
+				water_trip(g,[z,"F",when+"河钓",when])
+				return
+			if ok or k in [KEY_B,KEY_F]:
+				water_trip(g,[z,"W" if ok else "O" if k==KEY_B else "T"])
+				return
 		if g.choice==SCRAPBOOK:
 			if ok or k==KEY_B:letter_action(g,ok);return
 			if y:letter_index=wrapi(letter_index+y,0,g.db.d.stations.size());return

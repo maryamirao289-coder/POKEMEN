@@ -1,5 +1,5 @@
 extends SceneTree
-# Native source importer. Run with --script tools/slice-atlas.gd -- 1 [--write].
+# Native source importer. Run with --script tools/slice-atlas.gd -- 1 [--write] [--preview].
 # Source art is immutable. A connected silhouette determines its own extent,
 # not an arbitrary crop at the 25% mark (antennae often cross that mark).
 const SIZE=80
@@ -8,7 +8,7 @@ const PALETTE=20
 const FIRST=145
 const SHEET="res://art-source/isles/isles-%02d.png"
 const OUT="res://assets/spirits/"
-const QA="res://local-archive/v16-qa/"
+const PREVIEWS="res://local-archive/previews/"
 const CUT=140
 var width
 var height
@@ -23,7 +23,11 @@ const SIZES={
 	9:[[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[92,61],[93,62],[94,62],[94,62],[34,26],[48,34],[54,40],[48,37]],
 	10:[[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[26,24],[30,28],[27,24],[24,21],[23,29],[32,24],[26,31],[26,29]],
 	11:[[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16]],
-	12:[[44,35],[46,42],[46,40],[40,34],[25,19],[23,19],[23,21],[25,23],[20,19],[28,26],[30,27],[14,20],[34,24],[29,26],[26,26],[29,27]]
+	12:[[44,35],[46,42],[46,40],[40,34],[25,19],[23,19],[23,21],[25,23],[20,19],[28,26],[30,27],[14,20],[34,24],[29,26],[26,26],[29,27]],
+	50:[[53,43],[48,47],[52,44],[52,46],[50,46],[52,46],[52,46],[48,49],[28,24],[32,19],[17,20],[18,25],[16,15],[18,23],[22,23],[35,28]],
+	51:[[35,36],[35,35],[31,35],[34,32],[35,35],[33,29],[30,39],[36,34],[23,16],[27,23],[19,15],[32,25],[23,29],[20,21],[36,23],[23,27]],
+	52:[[50,46],[52,43],[52,43],[52,43],[52,44],[52,45],[52,43],[52,46],[28,31],[13,20],[20,24],[24,22],[22,23],[21,22],[24,22],[27,26]],
+	53:[[26,26],[25,25],[24,26],[27,22],[24,25],[26,21],[24,26],[26,26],[25,25],[24,25],[22,25],[26,25],[24,25],[25,26],[27,25],[25,26]]
 }
 
 func find_shapes():
@@ -193,9 +197,11 @@ func _initialize():
 	var args=OS.get_cmdline_user_args()
 	if not args.size() or not args[0].is_valid_int():quit(1);return
 	sheet=int(args[0])
-	if sheet not in range(1,17) and sheet not in range(31,39):quit(1);return
-	scenery=sheet in range(9,17)
-	var path_name="res://art-source/rail/rail-%02d.png"%(sheet-30) if sheet>=31 else SHEET%sheet
+	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54):quit(1);return
+	scenery=sheet in range(9,17) or sheet>=49
+	var path_name=SHEET%sheet
+	if sheet>=41:path_name="res://art-source/river/river-%02d.png"%(sheet-40)
+	elif sheet>=31:path_name="res://art-source/rail/rail-%02d.png"%(sheet-30)
 	var source=Image.load_from_file(ProjectSettings.globalize_path(path_name))
 	if source==null:quit(1);return
 	source.convert(Image.FORMAT_RGBA8)
@@ -213,6 +219,7 @@ func _initialize():
 		var row=list.get_csv_line()
 		if row.size()>=3:names[int(row[0])]=[row[1],row[2]]
 	var start=209+(sheet-31)*8 if sheet>=31 else FIRST+(sheet-1)*8
+	if sheet>=41:start=273+(sheet-41)*8
 	if "--write" in args and not scenery and not names.has(start+7):
 		printerr("Missing species definitions")
 		quit(1)
@@ -233,9 +240,10 @@ func _initialize():
 			var path=SCENERY+"tile-%02d-%02d.png"%[sheet,i] if scenery else OUT+"%03d_%s_%s.png"%[family+1,"AB"[i%2],names[family][i%2]]
 			if img.save_png(ProjectSettings.globalize_path(path))!=OK:quit(1);return
 		print("%02d"%i," ",slot.bounds," ",slot.area)
-	var zoom=2 if sheet==9 else 4 if scenery else 3
-	preview.resize(extent*4*zoom,extent*4*zoom,Image.INTERPOLATE_NEAREST)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(QA))
-	if preview.save_png(ProjectSettings.globalize_path(QA+"sheet%02d.png"%sheet))!=OK:quit(1);return
+	if "--write" not in args or "--preview" in args:
+		var zoom=2 if sheet==9 else 4 if scenery else 3
+		preview.resize(extent*4*zoom,extent*4*zoom,Image.INTERPOLATE_NEAREST)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PREVIEWS))
+		if preview.save_png(ProjectSettings.globalize_path(PREVIEWS+"sheet%02d.png"%sheet))!=OK:quit(1);return
 	print("PASS ATLAS ",sheet)
 	quit()

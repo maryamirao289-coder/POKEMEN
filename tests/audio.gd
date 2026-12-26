@@ -35,7 +35,21 @@ func go():
 	click(330,198)
 	assert(g.mode=="options")
 	click(175,244)
-	assert(g.ui.classic)
+	assert(g.ui.theme==g.ui.TitleScene.COAST)
+	key(KEY_C)
+	assert(g.ui.theme==g.ui.TitleScene.DAWN)
+	click(175,244)
+	assert(g.ui.theme==g.ui.TitleScene.RIVER)
+	cfg.set_value("display","classic",true)
+	g.ui.load_theme(cfg)
+	assert(g.ui.theme==g.ui.TitleScene.COAST)
+	cfg.set_value("display","theme",g.ui.TitleScene.DAWN)
+	g.ui.load_theme(cfg)
+	assert(g.ui.theme==g.ui.TitleScene.DAWN)
+	for bad in [-1,"sea",123]:
+		cfg.set_value("display","theme",bad)
+		g.ui.load_theme(cfg)
+		assert(g.ui.theme==g.ui.TitleScene.COAST)
 	click(65,244)
 	var m=g.ui.listening
 	assert(m.showing)
@@ -63,9 +77,9 @@ func go():
 		key(KEY_DOWN)
 	assert(m.first==0 and m.disc==0)
 	key(KEY_LEFT)
-	assert(m.first==21)
+	assert(m.first==28)
 	click(345,101)
-	assert(a.preview==23)
+	assert(a.preview==30)
 	click(57,225)
 	assert(a.preview==-1)
 	click(419,23)
@@ -75,6 +89,7 @@ func go():
 	key(KEY_ENTER)
 	clear_text()
 	assert(g.mode=="map")
+	var checked=0
 	for i in g.db.d.soundscape.size():
 		g.zone=i
 		for indoor in [false,true]:
@@ -87,6 +102,7 @@ func go():
 				var expected=row.room_night if night else row.room_day
 				if not indoor:expected=row.land_night if night else row.land_day
 				assert(a.last_bgm==expected)
+				checked+=1
 				check_mix(a)
 	g.zone=0
 	g.realm.room=0
@@ -140,5 +156,5 @@ func go():
 	assert(a.last_cue=="success" and not g.playing() and not a.finale)
 	g.free()
 	await create_timer(.32).timeout
-	print("PASS AUDIO 71 resources, 104 selections, 28 previews, 3 speeds, controls, fades and cues")
+	print("PASS AUDIO 76 resources, ",checked," selections, 33 previews, 3 speeds, controls, fades and cues")
 	quit()

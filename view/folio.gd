@@ -47,6 +47,8 @@ func draw(panel):
 	if link.has("omen"):
 		var o=db.d.omens[link.omen]
 		subtitle="%s    %s    Lv.%d"%[o.name,o.condition,o.level]
+	elif link.has("water"):
+		subtitle="%s河钓    Lv.%d–%d    %s"%[link.water,link.low,link.high,"钓台已开放" if g.river.open(link.node-db.river.origin) else "需接通鱼梯"]
 	else:
 		var where="海钓" if link.node<=-11 else "洞穴" if link.node<0 else "草丛"
 		var weight=link.weight if link.node<0 else db.share(g,link.node,a.id)
@@ -65,22 +67,21 @@ func draw(panel):
 		var b=db.d.items[books[i]]
 		var skill=db.d.skills[b.value]
 		var box_rect=Layout.folio_book(i)
+		var x=box_rect.position.x
 		var y=box_rect.position.y
-		r(242,y,212,12,GOLD if i==current else "dbe7d9" if i%2 else "ede8cf")
-		r(245,y,16,12,type_color(skill.element))
-		label(skill.element,253,y+10,8,INK,true)
-		fit(skill.name,267,y+10,67,9)
-		label(skill.kind,337,y+10,9,SLATE)
-		label("%d 能"%skill.cost,365,y+10,9,SLATE)
+		var hover=box_rect.has_point(g.ui.pointer)
+		r(x,y,105,19,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
+		chip(skill.element,x+2,y+2,14,type_color(skill.element))
+		fit(skill.name,x+19,y+13,48,9)
 		var source="工坊" if b.id in db.restricted else "商店"
-		right("持有 ×%d"%g.bag[b.id] if g.bag[b.id] else source,448,y+10,8,TEAL)
+		right("×%d"%mini(999,g.bag[b.id]) if g.bag[b.id] else source,x+100,y+13,8,TEAL)
 	if books:
 		var item=books[current]
 		var skill=db.d.skills[db.d.items[item].value]
-		if books.size()<=4:
+		if books.size()<=5:
 			fit("技能书可教给同属性的伙伴",243,153,206,9,SLATE)
 			fit("学习后按 K 配置，最多携带四招",243,168,206,9,SLATE)
-		fit("%s   威力 %d   命中 %d%%"%[skill.name,skill.power,skill.accuracy],243,201,134,9,TEAL)
+		fit("%s攻  %d威  %d%%命中  %d能"%[skill.kind,skill.power,skill.accuracy,skill.cost],243,201,134,9,TEAL)
 		fit(db.effect_text(skill),243,215,136,8)
 		panel.btn(Layout.FOLIO_OPEN,"E","背包" if g.bag[item] else "工坊" if item in db.restricted else "商店",GOLD)
 	var actions=[["←","上家族"],["→","下家族"],["N","换地点" if spots.size()>1 else "单地点"],["G","异闻" if link.has("omen") else "导航"],["L","招式"],["Esc","关闭"]]

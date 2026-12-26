@@ -16,7 +16,7 @@ func go():
 	seed(1607)
 	directory=file.get_basename()
 	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))==OK)
-	file=directory+"/windbell17.json"
+	file=directory+"/windbell18.json"
 	boot()
 	key(KEY_SPACE)
 	clear_text()
@@ -52,6 +52,8 @@ func go():
 	var v6=g.Saves.snapshot(g)
 	v6.version=6
 	v6.bag.resize(88)
+	v6.work.ready.resize(24)
+	v6.erase("river")
 	v6.bag[87]=16543
 	v6.coins=601
 	for name in ["rail","formations","roster"]:v6.erase(name)
@@ -75,7 +77,7 @@ func go():
 	assert(not g.slots.pending)
 	key(KEY_F9)
 	key(KEY_ENTER)
-	assert(g.mode=="map" and g.coins==602 and g.Saves.parse(file).version==7)
+	assert(g.mode=="map" and g.coins==602 and g.Saves.parse(file).version==8)
 	key(KEY_F6)
 	key(KEY_TAB)
 	key(KEY_TAB)
@@ -88,8 +90,43 @@ func go():
 	key(KEY_F9)
 	key(KEY_ENTER)
 	assert(g.mode=="map" and g.coins==400 and not g.post.delivered and not g.work.made)
+	# A pre-waterway save at the final railway station has 100 inventory
+	# entries, 24 harvest clocks and no fishway record. Preserve all three.
+	g.badges=2
+	g.zone=29
+	g.pos=g.post.arrive(g,29,"X")
+	g.rail.stops=8
+	g.rail.returned=true
+	for r in g.db.d.railstops:
+		if r.duel:g.realm.defeated.append(r.zone)
+	g.units.append(g.db.create(272,49,g.next_uid))
+	g.next_uid+=1
+	g.records.pin=513
+	g.guide.tracked=35
+	var v7=g.Saves.snapshot(g).duplicate(true)
+	v7.version=7
+	v7.bag.resize(100)
+	v7.bag[99]=5
+	v7.work.ready.resize(24)
+	v7.work.ready[23]=g.records.steps+10
+	v7.work.harvested=1
+	v7.erase("river")
+	v7.erase("exhibits")
+	v7.work.erase("plan")
+	v7.work.erase("batches")
+	var recent=directory+"/windbell17.json"
+	save_copy(recent,v7)
+	var migrated=g.Saves.read(g,recent)
+	assert(migrated and migrated.version==8 and migrated.zone==29 and migrated.rail.returned)
+	assert(migrated.units[-1].id==272 and migrated.records.pin==513 and migrated.realm.track==35)
+	assert(migrated.work.plan==-1 and not migrated.work.batches and migrated.exhibits.count(0)==16)
+	assert(migrated.bag.size()==128 and migrated.bag[99]==5 and migrated.bag.slice(100).count(0)==28)
+	assert(migrated.work.ready.size()==48 and migrated.work.ready[23]==g.records.steps+10)
+	assert(migrated.work.ready.slice(24).count(0)==24 and migrated.river.opened==0)
+	g.Saves.restore(g,migrated)
+	assert(g.save_game() and g.Saves.read(g,file).rail.returned)
 	for entry in sources:assert(FileAccess.get_file_as_string(entry)==sources[entry])
 	g.free()
 	await create_timer(0.1).timeout
-	print("PASS TRANSFER read-only v4/v5/v6 pages, station 8, workshop, mail, #386, overflow and v7 save")
+	print("PASS TRANSFER read-only v4/v5/v6/v7 pages, #514, railway, station 8, workshop, mail, #386, overflow and v8 save")
 	quit()

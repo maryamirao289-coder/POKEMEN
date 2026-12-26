@@ -1,8 +1,14 @@
 # 风铃湾远景原画
 
-使用内置 ImageGen 生成的原创双景图集。每次生成一个横幅，上下两幅画面。透明背景关闭。前 22 景对应地域编号，22 到 26 依次为港区矿道、晶洞、海上及两座海岛，27 为开场远景。
+使用内置 ImageGen 生成的原创双景图集。每次生成一个横幅，上下两幅画面。透明背景关闭。前 22 景对应地域编号，22 到 26 依次为港区矿道、晶洞、海上及两座海岛，27 为开场远景，28 至 35 对应洄声水道，36 至 43 对应云岭线。
 
-源画位于此目录的 `vista-01.png` 至 `vista-14.png`。在项目根目录运行 `godot --headless --path . --script tools/panorama.gd` 可自动识别地平分界，去除接缝，按最近邻采样到 480 × 176 并压缩为每通道 5 位的像素调色板。单独处理第 8 张时加 `-- 8`。游戏仅加载 `assets/panoramas` 中的成图。重新生成时拼接以下共用提示词和对应组的英文段落。保留原稿可以精确重建资源。
+源画位于此目录的 `vista-01.png` 至 `vista-22.png`。在项目根目录运行 `godot --headless --path . --script tools/panorama.gd` 可自动识别地平分界，去除接缝，按最近邻采样到 480 × 176 并压缩为每通道 5 位的像素调色板。单独处理第 8 张时加 `-- 8`。游戏仅加载 `assets/panoramas` 中的成图。重新生成时拼接以下共用提示词和对应组的英文段落。保留原稿可以精确重建资源。
+
+## 洄声水道标题画
+
+`title-river.png` 单独生成，运行 `godot --headless --path . --script tools/panorama.gd -- title` 生成 480 × 270 标题背景。转轮、流水、花瓣与三位初始伙伴由 `view/front.gd` 实时绘制。按 C 可以在游戏设置里切换三幅标题风景。
+
+Create an original game title-screen BACKGROUND ONLY. Full bleed 16:9 landscape canvas. Pure gorgeous handcrafted 16-bit handheld JRPG pixel art, visible hard square pixels, logical 480 × 270 resolution, small clusters of 2–5 pixels, clean crisp stair stepped edges, no smoothing, no gradients. Flat opaque colors in a limited hue-shifted palette. Luminous bright spring morning in a fantasy river valley inspired by southern Chinese water towns. Composition is essential. Focus the scene in the LEFT HALF of the wide image. At x=17% y=48% a lovely tiny traditional ivory white plaster watermill with deep indigo blue curved tiled roofs and red lanterns sits just above a clear sparkling jade river, its wooden waterwheel with amber rim is at x=21% y=55%. Beside it a low stone moon bridge arches over a single stream at x=34% y=54%. Path to blue distant mountain peaks and a tiny waterfall, ribbons of mist. A few pale pink blossom trees and gentle willow leaves, vivid blue green banks. Mirror streaks of water with bright gold light dots. Keep top 30% on the left open with soft stepped clouds, a pale apricot sunrise and beautiful clear cerulean sky. The scene continues across the right half with river and paddy hills, smaller and more distant secondary details. Keep all features of the watermill, waterwheel and bridge entirely in the left 43 percent of the frame. A low grassy river bank along the bottom quarter is the foreground. Clearly readable silhouette shapes, nostalgic joyful exploratory mood, polished vivid color design. Do not paint any people, animals or characters. No letters or symbols, no text, no title, no menu, no UI, no border, no frame, no logos, no watermark, no brushwork or painterly texture, no photographic or smooth gradients.
 
 ## 共用提示词
 
@@ -63,3 +69,35 @@ TOP HALF: Twin Sails Strait on the ocean. A double masted Chinese coastal fishin
 ## 第 14 组
 
 TOP HALF: Thundereef Isle, a ring of blue black basalt columns sculpted by crashing surf, violet evening thunderclouds behind a tiny golden lighthouse on the middle promontory, a few electric streaks and brilliant cobalt ribbons. Foreground open purple tide pools and level obsidian shelf. BOTTOM HALF: Panoramic view welcoming a traveler to the entire magnificent Windbell archipelago from a high flower meadow. A curving pale coastal path among tiny yellow flowers, clustered red-roof cottages and a tiny brass bell watchtower on a far hillside to the RIGHT, golden mountains reflected in opalescent teal water. Warm sunrise with cream clouds filling most of sky, soft rose gold horizon and birds like tiny dots, dark leafy edge at far left. Full-bleed pixel art, no logos or lettering.
+
+## 第 15 组
+
+TOP HALF: The old moon migration watermill wharf in early summer. A chunky dark blue tiled watermill with an ochre wooden water wheel stands on the opposite shore at center of a celadon river, distant willows, cedar arched bridges, an empty covered wooden skiff with red tassel, cream plaster houses and soft green mountains under turquoise sky. Broad still shallow water and flat sand in front. BOTTOM HALF: Sunlit rice polders at harvest, luminous gold terraces rippling from left to right divided by thin turquoise irrigation canals. One thatched granary and two straw cone stacks, small white rural cottages and blue hills. Straw-strewn golden green grassy levee across the bottom.
+
+## 第 16 组
+
+TOP HALF: Firefly lantern marsh. Deep teal reeds with golden cattails and lotus leaves in a tranquil green bay. A small jade roofed boathouse on stilts and glowing orange fish-shaped hanging paper lanterns, fireflies like little yellow stars in tree shade, luminous aquamarine sky and a blue mountain. Broad still water at front. BOTTOM HALF: Warm hot spring town of dyers. A red tiled dyehouse with a red stone chimney, cream walls. Long strips of hanging crimson and gold silk, steam above a hot turquoise pool, distant ruddy terraces and amber maples against an azure sky. The lower third is flat ochre earth.
+
+## 第 17 组
+
+TOP HALF: Windy riverside kite field. Two big orange and blue fish-shaped paper kites with long ribbon tails floating above a tiny kite workshop. Willow green bluffs across a strip of cyan river, little golden pennants in the wind and rolling white cumulus. Open light grassy foreground. BOTTOM HALF: Still subterranean river in a glorious geode cavern. Chunky indigo basalt and violet crystal clusters around a dark arch, small cyan waterfalls at the center glowing from a skylight, an old wooden walk and golden lantern in middle distance. Soft purple-gray gravel floor across the bottom. Calm and readable.
+
+## 第 18 组
+
+TOP HALF: Sapphire waterfall in the snowy land of kingfishers. A wide high turquoise cascade divided by snowcovered rock needles, ice arches, spears of glacial blue ice, little dark pines dusted in snow. A field of sparkling pale blue snow and ice across the bottom. BOTTOM HALF: Secret star spring observatory. A tiny white marble star temple with a midnight blue hemispherical dome and golden crescent on a tiny lake island, reflected in the pale violet alpine lake, high snowcaps, violet and rose trees, pale amber stars in a sky of turquoise and indigo. A broad empty shallow lavender shore in front with just a few ripples.
+
+## 第 19 组
+
+TOP HALF: Old narrow gauge country mountain mine railway, red tile train station with one yellow circular clock and a tiny old black steam engine on the middle distant tracks, a water tower and red semaphore, chestnut cliffs, warm sunlight over an open honey-colored gravel foreground. BOTTOM HALF: Windy highland green prairie with a curved railway viaduct and a tiny red train at the center in the middle distance. Round shrubs, little white yurts, a few wind-flattened grass tufts, rolling greens and mountains, large summer clouds; flat green pasture in front.
+
+## 第 20 组
+
+TOP HALF: The great salt mirror, beautiful aqua salt lake in the dry blue mountains. Small train of wooden salt wagons on an elevated rail embankment far away, chalk white angular cubic salt formations, and reflections of cotton clouds. Flat pale blue salt flats in front. BOTTOM HALF: Shaded cypress swamp wetland in late summer, jade green water between giant red brown bald cypresses and their knees. Dappled sunlight, a timber rail bridge far away with a small water level gauge, red marks only. A long quiet bank and a few pink lotus leaves in front.
+
+## 第 21 组
+
+TOP HALF: A high altitude cloud garden, a glorious greenhouse with a mint glass arched conservatory dome and white framework nestled in flowerbeds of pink camellias. Pink trees, turquoise mountain peaks emerging from a sea of white clouds, green open grassy foreground. BOTTOM HALF: Cobalt mountain pass with copper signal towers, wooden poles with brass lightning rods running along a rickety wooden train trestle across a high chasm and slate thunderclouds, distant gold sparks and lavender mountains. Washed blue-grey open flat stone ground in front.
+
+## 第 22 组
+
+TOP HALF: A shadowy blue oriental porcelain canyon. Red clay pottery climbing kiln built into the slopes left of center, a faint friendly orange furnace glow. A small rail car, a single blue and white porcelain milestone with stylized cobalt floral details, violet cliffs and dark indigo pines, flat lavender gravel foreground. BOTTOM HALF: Railway end station on top of a snowy mountain divide. Turquoise and violet aurora shimmering over snowy peaks, starlight. A cozy isolated red wooden station with golden lights in windows and a short blue train, little green saplings growing in rows by the tracks. Open snow field in front.

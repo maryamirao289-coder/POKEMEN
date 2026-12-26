@@ -47,7 +47,7 @@ func setup(g):
 	for z in g.db.d.zones.size():
 		if z>=g.db.mail.origin:
 			# The atlas has a separate page for ferry-connected districts.
-			var position=g.guide.data.rail[z-g.db.rail.origin] if z>=g.db.rail.origin else g.guide.data.isles[z-g.db.mail.origin]
+			var position=g.guide.data.river[z-g.db.river.origin] if z>=g.db.river.origin else g.guide.data.rail[z-g.db.rail.origin] if z>=g.db.rail.origin else g.guide.data.isles[z-g.db.mail.origin]
 			coords.append(Vector2i(int(position[0]),int(position[1])))
 			routes.append({})
 			trainers[z]=g.guide.point(g,z,"T")
@@ -92,6 +92,9 @@ func clock_text():return format_time(minutes)
 func format_time(t):return "%02d:%02d"%[int(t)/60,int(t)%60]
 func is_night(t):return t>=field.dusk or t<field.dawn
 func night():return is_night(minutes)
+func scene_key(g):
+	var tint=2 if night() else 1 if minutes>=field.dusk-120 or minutes<field.dawn+60 else 0
+	return Vector2i(g.guide.node(g),tint)
 func weather_at(z,d,t):
 	var table=regions[z].climate
 	var i=(d*field.day_shift+floori(t/field.forecast_minutes)+z*field.weather_shift)%table.length()
@@ -210,10 +213,14 @@ func win(g):
 	if trainer not in defeated:
 		defeated.append(trainer)
 		var held=g.Inventory.receive(g,a.item,a.amount)
-		var lane="岭印" if trainer>=g.db.rail.origin else "邮印" if trainer>=g.db.mail.origin else "胜印"
-		var total=g.db.d.railstops.size() if lane=="岭印" else g.db.d.isles.size() if lane=="邮印" else TRAINERS.size()-g.db.d.isles.size()-g.db.d.railstops.size()
+		var lane="溪印" if trainer>=g.db.river.origin else "岭印" if trainer>=g.db.rail.origin else "邮印" if trainer>=g.db.mail.origin else "胜印"
+		var total=TRAINERS.keys().filter(func(z):return z<g.db.mail.origin).size()
+		if lane=="岭印":total=g.db.d.railstops.size()
+		if lane=="邮印":total=g.db.d.isles.size()
+		if lane=="溪印":total=g.db.d.fishways.size()
 		var count=g.Progress.goal(g,{"condition":lane})
 		var status="%s进度 %d / %d。"%( [lane,count,total] )
+		if lane=="溪印" and g.db.d.fishways[trainer-g.db.river.origin].duel:status+="去水闸边调节水位吧。"
 		if lane=="岭印" and g.rail.stage==3 and trainer==g.db.rail.origin+g.rail.stops:status+="回到"+g.db.d.regions[trainer].npc+"身边提交记录。"
 		g.story.after=["获得 "+a.npc+" 的"+lane+"、%s ×%d。"%[g.db.d.items[a.item].name,a.amount]+held,status]
 	trainer=-1

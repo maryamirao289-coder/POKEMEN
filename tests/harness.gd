@@ -4,12 +4,25 @@ var file
 const QA_DIR="res://tests/.runs"
 func _initialize():
 	if DisplayServer.get_name()!="headless":DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS,true)
-	var dir=ProjectSettings.globalize_path(QA_DIR)
+	var base=QA_DIR
+	# The runner passes only a random ID, never a user-controlled save path.
+	var run=OS.get_environment("WINDBELL_RUN_ID")
+	if not run.is_empty():
+		if run.length()!=32 or not run.is_valid_hex_number(false):
+			printerr("Invalid test run ID")
+			quit(1)
+			return
+		base=QA_DIR+"/wb-"+run+"/saves"
+		if not FileAccess.file_exists(base.get_base_dir()+"/.windbell-run"):
+			printerr("Missing test workspace")
+			quit(1)
+			return
+	var dir=ProjectSettings.globalize_path(base)
 	if DirAccess.make_dir_recursive_absolute(dir)!=OK:
 		printerr("Cannot create isolated test saves: ",dir)
 		quit(1)
 		return
-	file=QA_DIR+"/%s-%d-%d.json"%[get_script().resource_path.get_file().get_basename(),OS.get_process_id(),Time.get_ticks_usec()]
+	file=base+"/%s-%d-%d.json"%[get_script().resource_path.get_file().get_basename(),OS.get_process_id(),Time.get_ticks_usec()]
 	go.call_deferred()
 func go():
 	assert(false,"Override go in a test")
@@ -26,6 +39,18 @@ func boot():
 	root.add_child(g)
 	# Tests dispatch their own events. Never let desktop input steer a fixture.
 	g.set_process_input(false)
+# Map/UI fixtures that need every downstream area accessible. Full play and
+# save migration tests reach these same states through normal key events.
+func open_river():
+	var data=g.river.serialize().duplicate(true)
+	for r in g.db.d.fishways:
+		if r.duel and r.zone not in g.realm.defeated:g.realm.defeated.append(r.zone)
+		data.met|=1<<r.id
+		data.opened|=1<<r.id
+		data.levels[r.id]=r.ladder
+		data.turns[r.id]=g.river.pool.distance(r.initial,r.ladder)
+		data.best[r.id]=data.turns[r.id]
+	g.river.restore(g,data)
 func shot(name):
 	if DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().is_empty():return
 	g.timer=0

@@ -13,6 +13,11 @@ func moving_tiles(g,region):
 		for i in range(first,first+4):cells.append(g.port.at(i))
 	return cells
 
+func invalidate(region):
+	grids.erase(region)
+	weights.erase(region)
+	previous.erase(region)
+
 func prepare(g):
 	var region=g.guide.node(g)
 	var cfg=g.db.d.guidance[0]

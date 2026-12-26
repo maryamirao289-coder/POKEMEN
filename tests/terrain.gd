@@ -22,7 +22,7 @@ func go():
 		assert(land.blades.size()>0)
 		shapes+=land.blades.size()
 		if z>=2:
-			var expected=5 if z==g.db.rail.entry else 3 if z>=g.db.rail.origin else 4
+			var expected=5 if z==g.db.rail.entry else 2 if z>=g.db.river.origin else 3 if z>=g.db.rail.origin else 4
 			assert(land.landmarks.size()==expected,str([z,land.landmarks]))
 		for portal in g.realm.routes[z]:
 			assert(g.realm.ground(z,portal) in ["p","="])

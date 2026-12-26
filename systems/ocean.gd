@@ -2,6 +2,8 @@ extends RefCounted
 var flags=0
 var until=0.0
 var window=0.0
+var feedback=""
+var baited=false
 func interact(g,c):
 	var room=g.realm.room
 	match c:
@@ -36,33 +38,64 @@ func interact(g,c):
 				flags|=bit
 				g.port.talk(g,g.port.NAMES[room],["收好漂流信，带回潮灯港登船处。" if c=="Q" else "铜铃沿着海风传来回应。灯芯上刻着和风铃湾灯塔相同的星纹。" if room==12 else "雷光照亮海峡，远方传来第三声船笛。完成风铃归湾后回码头报信。"])
 		"F":
+			feedback=""
 			g.mode="cast"
 			g.moving=false
 		_:g.msg("靠近标记按 E。南侧出口返航。")
+func inland(g):return not g.realm.room and g.zone>=g.db.river.origin
+func fishery(g):
+	return g.db.d.fisheries[g.zone-g.db.river.origin] if inland(g) else g.db.d.ocean[g.realm.room-11]
+func fish_id(g):
+	var row=fishery(g)
+	if inland(g):return row.moon if g.realm.night() else row.sun
+	return row.species
+func advanced(g,id,row):
+	var lv=g.db.d.spirits[id].evolve
+	return lv>0 and row.low>=lv
+func catch_name(g,id,row):
+	var family=g.db.d.spirits[id]
+	if advanced(g,id,row):return family.evolved
+	if family.evolve>0 and row.high>=family.evolve:return family.name+" / "+family.evolved
+	return family.name
+func retry(g,early=false):
+	feedback="提竿太早了。等浮漂下沉，看到感叹号再收竿。" if early else "鱼脱钩了。下次请在金色进度条走完前收竿。"
+	g.mode="cast"
+	g.audio.cue(g,"back")
 func fish(g,k,ok):
-	if k==KEY_ESCAPE:g.leave("收起鱼竿");return
-	var row=g.db.d.ocean[g.realm.room-11]
+	if k==KEY_ESCAPE:
+		g.guide.stop()
+		g.leave("收起鱼竿")
+		return
+	var row=fishery(g)
 	if g.mode=="cast":
 		if not ok and k!=KEY_B:return
 		var bait=g.db.d.navigation[0].bait
-		if k==KEY_B and not g.bag[bait]:return
+		feedback=""
+		baited=k==KEY_B
 		window=row.bite_ms
-		if k==KEY_B:
-			g.Inventory.spend(g,bait,1)
+		if baited:
+			if not g.Inventory.spend(g,bait,1):
+				feedback=g.db.d.items[bait].name+"用完了。可以按 E 免费抛竿，或返回后按 B 补给。"
+				return
 			window+=g.db.d.items[bait].value
 			g.save_game()
 		until=g.t+row.wait_ms/1000.0
 		g.mode="fish"
 		g.audio.cue(g,"ping")
 	elif ok:
-		if g.t<until:g.leave("提竿太早，鱼群散开了。")
-		elif g.t>until+window/1000.0:g.leave("鱼儿溜走了。")
+		if g.t<until:retry(g,true)
+		elif g.t>until+window/1000.0:retry(g)
 		else:
 			g.records.fishing+=1
-			g.encounter(row.species,randi_range(row.low,row.high))
+			if inland(g):g.river.fishing[g.zone-g.db.river.origin]|=2 if g.realm.night() else 1
+			g.encounter(fish_id(g),randi_range(row.low,row.high))
 func journal(g):
 	return "双岛灯 %d/2（星龙后交付），家书 %d/2，收服帆尾鱼与闪刺豚。潮灯港东侧登船处交付。"%[int(bool(flags&1))+int(bool(flags&2)),int(bool(flags&4))+int(bool(flags&8))]
 func mouse(g,e):
 	var p=e.position
-	if g.mode=="cast" and p.x>240:return KEY_B
-	return KEY_ENTER if g.mode in ["map","dialog","cast","fish","result"] else 0
+	if g.mode in ["cast","fish"] and g.Layout.FISH_CLOSE.has_point(p):return KEY_ESCAPE
+	if g.mode=="cast":
+		if g.Layout.BAIT_PAID.has_point(p):return KEY_B
+		if g.Layout.BAIT_FREE.has_point(p):return KEY_ENTER
+		return 0
+	return KEY_ENTER if g.mode in ["map","dialog","fish","result"] else 0

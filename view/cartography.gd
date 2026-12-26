@@ -15,7 +15,7 @@ func mapart(id):
 	if id in atlas:return atlas[id]
 	var island=id>=g.db.mail.origin
 	var grid=g.realm.ground_map[id]
-	var mountain=id>=g.db.rail.origin
+	var mountain=id>=g.db.rail.origin and id<g.db.river.origin
 	var biome=g.db.d.biomes[id]
 	var ground=Color(biome.ground).lerp(Color("eade84"),0.18)
 	var shade=Color(biome.shade).lerp(ground,0.3)
@@ -52,7 +52,7 @@ func mapart(id):
 		match tile:
 			"#":col=leaf if sample%5 else shade
 			"g":col=shade
-			"=","p","N","Q","T","B":col=path
+			"=","p","N","Q","T","B",":":col=path
 			"h","D":col=rock
 			_:
 				if sample%5==0:col=ground.lightened(0.12)
@@ -61,11 +61,11 @@ func mapart(id):
 	for item in land:
 		var x=item[0]
 		var y=item[1]
-		if item[2]=="D":
+		if item[2]==("N" if id>=g.db.river.origin else "D"):
 			img.fill_rect(Rect2i(x-3,y-7,9,9),Color(INK))
 			img.fill_rect(Rect2i(x-2,y-3,7,4),Color(PAPER))
 			img.fill_rect(Rect2i(x-4,y-6,11,3),Color("cc5447"))
-		if item[2] in ["L","O","R"]:
+		if item[2] in ["L","O","R","W"]:
 			img.fill_rect(Rect2i(x-1,y-5,5,8),Color(INK))
 			img.fill_rect(Rect2i(x,y-4,3,6),Color(PAPER))
 			img.fill_rect(Rect2i(x-1,y-6,5,3),Color("ff8720"))
@@ -86,7 +86,10 @@ func draw():
 	if nav.rail_page:highlands()
 	else:ocean()
 	for id in ids:
-		if nav.mail_page:
+		if nav.river_page:
+			for link in nav.data.links:
+				if int(link[0])==id and int(link[1]) in ids:connection(id,int(link[1]),trail)
+		elif nav.mail_page:
 			if id+1 in ids:connection(id,id+1,trail)
 		else:
 			for d in [Vector2i.RIGHT,Vector2i.DOWN]:
@@ -147,7 +150,16 @@ func connection(src,dst,path):
 	var limit=maxi(int(delta.x),int(delta.y))
 	var step=(b-a).normalized()
 	var col=GOLD if active else "93ccd0"
-	if nav.rail_page:
+	if nav.river_page:
+		# Two tributaries cross the gaps between rows diagonally.
+		for j in range(0,limit+1):
+			var at=a.lerp(b,float(j)/maxi(limit,1))
+			r(at.x-3,at.y-3,7,7,"143c54")
+		for j in range(0,limit+1):
+			var at=a.lerp(b,float(j)/maxi(limit,1))
+			r(at.x-1,at.y-1,3,3,GOLD if active else "5ab9ba")
+			if j%11==0:r(at.x-1,at.y-1,2,1,PAPER)
+	elif nav.rail_page:
 		var normal=step.orthogonal()
 		for j in range(0,limit,4):
 			var p=a+step*j
@@ -185,6 +197,7 @@ func place(id,area,focus,current,target,along):
 	var height=roundi(area.size.y)
 	var large=nav.zoom>=150
 	var lit=id-g.db.rail.origin<g.rail.stops if nav.rail_page else idx>=0 and idx<g.post.stamps
+	if nav.river_page:lit=g.river.open(id-g.db.river.origin)
 	if along or focus or current:
 		var ring=GOLD if along or current else MINT
 		oval(x,y,wide/2-2,height/2,Color(ring,0.25))
@@ -202,6 +215,7 @@ func place(id,area,focus,current,target,along):
 	var name=z.name
 	var tag=""
 	if lock:tag="需%d章"%z.badges if z.badges>g.badges else "未开"
+	elif nav.river_page:tag="已通" if lit else "调水"
 	elif nav.rail_page:tag="通车" if lit else "查线"
 	elif mail:tag="已亮" if lit else "待亮"
 	elif id in g.realm.defeated:tag="胜"
@@ -224,10 +238,12 @@ func place(id,area,focus,current,target,along):
 		for t in 3:r(x-2+t,top+7+t,5-t*2,1,GOLD)
 	elif mail:
 		if lit:star(x+22,by-13+roundi(sin(time*2+idx)),GOLD)
-		if large and by>82 and not nav.rail_page:scenery(11,8+idx,x-17,by-6)
+		if large and by>82 and nav.river_page:scenery(49,id-g.db.river.origin,x-17,by-6)
+		elif large and by>82 and not nav.rail_page:scenery(11,8+idx,x-17,by-6)
 	if large:
 		var meta=g.realm.weather(id)+"  "+("已到访" if visited else "未到访")
-		if nav.rail_page:meta+=" · Lv.%d"%g.db.d.regions[id].rank
+		if nav.river_page:meta+=" · "+g.db.d.items[g.db.d.fishways[id-g.db.river.origin].material].name
+		elif nav.rail_page:meta+=" · Lv.%d"%g.db.d.regions[id].rank
 		elif mail:meta+=" · "+g.db.d.items[g.db.d.isles[idx].material].name
 		var width=91 if mail else 62
 		var top=by-35 if mail else by+15
@@ -251,12 +267,15 @@ func toolbar(trail,here):
 	r(0,0,480,42,DEEP)
 	var base=trail.any(func(id):return absi(id)<g.db.mail.origin)
 	var mail=trail.any(func(id):return absi(id)>=g.db.mail.origin and absi(id)<g.db.rail.origin)
-	var rail=trail.any(func(id):return id>=g.db.rail.origin)
+	var rail=trail.any(func(id):return id>=g.db.rail.origin and id<g.db.river.origin)
+	var water=trail.any(func(id):return id>=g.db.river.origin)
 	button(g.Layout.ATLAS_BASE,"风铃群岛",not nav.mail_page,base)
-	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page,mail)
+	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page and not nav.river_page,mail)
 	button(g.Layout.ATLAS_RAIL,"云岭线",nav.rail_page,rail)
+	button(g.Layout.ATLAS_RIVER,"洄声水道",nav.river_page,water)
 	var caption="信灯 %d/%d"%[g.post.stamps,g.db.d.isles.size()] if nav.mail_page else g.realm.clock_text()
-	if nav.rail_page:caption="车站 %d/%d"%[g.rail.stops,g.db.d.railstops.size()]
+	if nav.river_page:caption="L 钓记 %d/%d"%[g.river.fishing_count(),g.river.fishing.size()*2]
+	elif nav.rail_page:caption="车站 %d/%d"%[g.rail.stops,g.db.d.railstops.size()]
 	button(Rect2(250,7,78,27),"%d%% 全景"%nav.zoom if nav.zoom!=100 else caption)
 	for b in [[332,46,"－"],[382,44,"＋"],[430,46,"返回"]]:
 		button(Rect2(b[0],7,b[1],27),b[2])
@@ -268,7 +287,11 @@ func footer(target,trail,here,hover):
 		var name=nav.place(g,PORTS[i])
 		var focus=PORTS[i]==here
 		var route=PORTS[i] in trail
-		if nav.rail_page:
+		if nav.river_page:
+			name=["月影湖","洄游任务","水道图鉴","河岸工坊"][i]
+			focus=i==0 and here==g.db.river.entry
+			route=i==0 and g.db.river.entry in trail
+		elif nav.rail_page:
 			name=["古矿场","查线任务","云岭图鉴","编队"][i]
 			focus=i==0 and here==g.db.rail.entry
 			route=false
@@ -290,8 +313,11 @@ func footer(target,trail,here,hover):
 	if hover>=0:
 		var why=g.post.gate(g,hover)
 		var z=g.db.d.zones[hover]
-		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
-		if not why and nav.rail_page:line+="   ·   推荐 Lv.%d"%g.db.d.regions[hover].rank
+		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往河岸" if nav.river_page else "点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
+		if not why and nav.river_page:
+			var region=g.db.d.fishways[hover-g.db.river.origin]
+			line+="   ·   推荐 Lv.%d   ·   采集 %s"%[g.db.d.regions[hover].rank,g.db.d.items[region.material].name]
+		elif not why and nav.rail_page:line+="   ·   推荐 Lv.%d"%g.db.d.regions[hover].rank
 		elif not why and nav.mail_page:line+="    ·    采集 "+g.db.d.items[g.db.d.isles[hover-g.db.mail.origin].material].name
 		color="ffc395" if why else MINT
 	elif g.note:line=g.note;color=GOLD

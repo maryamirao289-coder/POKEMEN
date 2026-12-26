@@ -15,6 +15,8 @@ static func cell(g,z,p):
 	if z>=2:
 		if p in g.db.sites[z]:return "S"
 		var tile=g.story.tile(z,p)
+		if z>=g.db.river.origin:
+			if tile in [":","B","O","F"] and not g.river.open(z-g.db.river.origin):return "~"
 		if road:return "=" if tile in ["~","="] else "p"
 		return tile
 	var x=p.x
@@ -22,6 +24,7 @@ static func cell(g,z,p):
 	if not z and x in [19,20,21]:return "=" if road or y==9 else "~"
 	if road:return "p"
 	if z==1:
+		if p==Vector2i(g.db.river.entry_x,g.db.river.entry_y):return "F"
 		if x>=12 and y<=8 and x<=27 and y>=3:
 			if p==Vector2i(25,7):return "A"
 			return "=" if x>=23 and x<=26 and y>=6 else "~"
@@ -44,8 +47,8 @@ static func forest(g,p):return g.realm.ground(g.zone,p)=="#"
 static func blocked(g,p):
 	if g.realm.room>=3:return g.port.blocked(g.realm.room,p)
 	if g.realm.room:return g.realm.interior_wall(p)
-	if g.zone>=g.db.mail.origin:return g.realm.ground(g.zone,p) not in [".","p","=","g"]
-	return g.realm.ground(g.zone,p) in ["#","~","H","N","L","B","A","h","S","R"] or g.realm.resident(g,g.zone,p)
+	if g.zone>=g.db.mail.origin:return g.realm.ground(g.zone,p) not in [".","p","=",":","g"]
+	return g.realm.ground(g.zone,p) in ["#","~","H","N","L","B","A","h","S","R","F"] or g.realm.resident(g,g.zone,p)
 
 static func walk(g,v):
 	g.face=v
@@ -54,7 +57,7 @@ static func walk(g,v):
 	var world=g.realm
 	if world.room>=3:
 		if world.room>=g.db.mail.origin and world.room==g.zone and g.port.tile(world.room,p)=="X":
-			g.post.travel(g,g.zone,"D")
+			g.post.travel(g,g.zone,"I" if world.room>=g.db.rail.origin else "D")
 			return
 		if world.room in [9,10] and p.y==14 and abs(p.x-14)<=1:
 			g.port.go(g,3,6 if world.room==9 else 19,7)
@@ -116,6 +119,7 @@ static func focus(g):
 	var z=g.zone
 	var u=g.ui
 	var direct=u.targeted
+	if room>=g.db.rail.origin:return g.museum.focus(g)
 	if room>=g.db.mail.origin:return g.post.focus(g,true)
 	if room>=3:
 		var title=g.port.hint(g)
@@ -140,6 +144,10 @@ static func focus(g):
 				distance=delta.length()
 				if delta==g.face:break
 		if best>=0:return ["交谈 · "+w.LOCALS[best][2],"local",best]
+	if z>=g.db.river.origin:return g.river.focus(g)
+	if z==g.db.river.entry:
+		var boat=g.river.focus(g)
+		if boat:return boat
 	if z>=g.db.rail.origin:return g.rail.focus(g)
 	if z==g.db.rail.entry:
 		var train=g.rail.focus(g)
@@ -171,6 +179,10 @@ static func focus(g):
 
 static func interact(g):
 	var action=focus(g)
+	if g.realm.room>=g.db.rail.origin:
+		if action:g.museum.visit(g,action[2])
+		else:g.msg(g.museum.hint(g))
+		return
 	if g.realm.room>=g.db.mail.origin:
 		if action:g.post.cabin(g,action[2])
 		else:g.msg("调查来信、订单板、炉火或工作台。南侧的门通往室外。")
@@ -180,6 +192,7 @@ static func interact(g):
 		return
 	if action.is_empty():
 		if g.realm.room:g.msg("走到柜台前按 E 办理业务。向下走出门。")
+		elif g.zone>=g.db.river.origin:g.msg("靠近守闸人、水闸或乌篷船按 E。V 第五页查看河岸委托。")
 		elif g.zone>=g.db.rail.origin:g.msg("靠近站务员、站台或查线点按 E。V 第四页查看云岭线。")
 		elif g.zone>=g.db.mail.origin:g.msg("靠近信灯、居民、素材或渡口按 E。C 工坊    V 邮路")
 		elif g.zone>=2:g.msg("靠近向导、遗迹、宝箱或营地按 E。按 L 查看手记。")
@@ -189,6 +202,7 @@ static func interact(g):
 	match action[1]:
 		"pier":g.port.go(g,3,14,3)
 		"isle":g.post.activate(g,action[2])
+		"river":g.river.activate(g,action[2])
 		"rail":g.rail.activate(g,action[2])
 		"site":g.myths.visit(g,action[2])
 		"ruin":g.story.interact(g,action[2])

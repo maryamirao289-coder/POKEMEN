@@ -12,7 +12,9 @@ var camera=Vector2.ZERO
 var origin="title"
 var effects=true
 var listening=preload("res://systems/listening.gd").new()
-var classic=false
+enum TitleScene {RIVER,COAST,DAWN}
+const THEMES=["洄声水道","海岸灯塔","晨曦山村"]
+var theme=TitleScene.RIVER
 var battle_speed=1.0
 var motion=true
 var full=false
@@ -39,7 +41,7 @@ func setup(g):
 	if not production:return
 	config.load("user://preferences.cfg")
 	g.audio.preferences(config,true)
-	classic=config.get_value("display","classic",false)==true
+	load_theme(config)
 	effects=config.get_value("audio","effects",true)==true
 	markers=config.get_value("map","markers",true)==true
 	g.guide.mini=config.get_value("map","mini",true)==true
@@ -51,10 +53,14 @@ func setup(g):
 	full=config.get_value("display","full",false)==true
 	if full:DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	title(g)
+func load_theme(settings):
+	var old=TitleScene.COAST if settings.get_value("display","classic",false)==true else TitleScene.RIVER
+	var saved=settings.get_value("display","theme",old)
+	theme=saved if saved is int and saved>=0 and saved<THEMES.size() else old
 func preferences(g):
 	if not production:return
 	g.audio.preferences(config,false)
-	config.set_value("display","classic",classic)
+	config.set_value("display","theme",theme)
 	config.set_value("audio","effects",effects)
 	config.set_value("audio","mute",g.realm.muted)
 	config.set_value("map","markers",markers)
@@ -90,7 +96,7 @@ func front(g,k,ok,y,x):
 	if g.mode=="options":
 		if k==KEY_R:listening.open(g);return
 		if k==KEY_C:
-			classic=not classic
+			theme=(theme+1)%THEMES.size()
 			preferences(g)
 			return
 		if k==KEY_T and origin=="map":
@@ -139,6 +145,8 @@ func front(g,k,ok,y,x):
 func reset(g):
 	g.records=preload("res://systems/records.gd").new()
 	g.rail.restore({})
+	g.river.restore(g,{})
+	g.museum.restore(g.db)
 	g.post.setup(g.db)
 	g.work.setup(g.db)
 	g.recovery=""
@@ -261,10 +269,17 @@ func plan(g,screen,precise=false):
 				p=Vector2i(6 if p.x<10 else 14,7)
 			if not precise and g.zone in [0,1] and p.x==25 and p.y in range(5 if g.zone else 7,8 if g.zone else 10):p.y=7 if g.zone else 9
 			if not g.zone:interact=p in [Vector2i(6,7),Vector2i(14,7),Vector2i(12,8),Vector2i(25,9),g.port.ENTRY]
-			if g.zone==1:interact=p in [Vector2i(6,11),Vector2i(25,7)]
-			if g.zone>=g.db.mail.origin:
+			if g.zone==1:interact=p in [Vector2i(6,11),Vector2i(25,7),Vector2i(g.db.river.entry_x,g.db.river.entry_y)]
+			if g.zone>=g.db.river.origin:
+				var tile=g.realm.ground(g.zone,p)
+				if tile=="h":p=g.guide.point(g,g.zone,"I")
+				elif not precise and tile not in g.river.STOPS:
+					var lower=p+Vector2i.DOWN
+					if g.realm.ground(g.zone,lower) in ["N","Q","T","H","W","O","I"]:p=lower
+				interact=g.realm.ground(g.zone,p) in g.river.STOPS
+			elif g.zone>=g.db.mail.origin:
 				var cell=g.realm.ground(g.zone,p)
-				if cell=="h" or cell=="D":p=g.guide.point(g,g.zone,"D")
+				if cell=="h" or cell=="D":p=g.guide.point(g,g.zone,"I" if g.zone>=g.db.rail.origin else "D")
 				elif cell=="l":p.y+=1
 				elif not precise and cell not in g.post.STOPS:
 					var lower=p+Vector2i.DOWN
@@ -371,11 +386,13 @@ func mouse(g,e):
 	if g.mode=="atlas":
 		if p.y<42:
 			if g.Layout.ATLAS_BASE.has_point(p):g.guide.open_chart(g,false);return 0
+			if g.Layout.ATLAS_RIVER.has_point(p):g.guide.open_chart(g,true,true,true);return 0
 			if g.Layout.ATLAS_RAIL.has_point(p):g.guide.open_chart(g,true,true);return 0
 			if g.Layout.ATLAS_MAIL.has_point(p):g.guide.open_chart(g,true);return 0
 			if p.x>=430:return KEY_ESCAPE
 			if p.x>=382:g.guide.scale_map(g,1)
 			elif p.x>=332:g.guide.scale_map(g,-1)
+			elif p.x>=250 and g.guide.river_page and g.guide.zoom==100:g.guide.open_river_log(g)
 			elif p.x>=250:g.guide.zoom=100;g.guide.pan=Vector2.ZERO
 			return 0
 		if g.Layout.ATLAS_GO.has_point(p):return KEY_ENTER

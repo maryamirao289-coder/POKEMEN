@@ -19,7 +19,7 @@ func list(grid,indoors=false):
 	for row in grid.size():
 		for col in grid[row].length():
 			var code=grid[row][col]
-			if code in ("JWUZXG" if indoors else "NQHLTXYDBOabcuvw#"):
+			if code in ("JWUZXG" if indoors else "NQHLTXYDBOIabcuvw#"):
 				points.append([code,Vector2i(col,row)])
 	return points
 
@@ -78,6 +78,14 @@ func landscape(feet):
 		var x=cell.x*16+8
 		var y=cell.y*16+14
 		match code:
+			"I":
+				oval(x,y,25,5,"162a4257")
+				scenery(52,island.id,x,y)
+				hit(x,y,48,42,cell)
+				r(x-8,y-2,16,3,"673e39")
+				r(x-7,y-2,14,2,"ffd777")
+				effect.append([x,y-11,1])
+				if g.ui.markers:view.marker(x+14,y-9,"馆",MINT if g.museum.done(island.id) else GOLD,cell)
 			"D":
 				oval(x,y-1,41,5,"18283753")
 				r(x-11,y-1,22,4,WOOD)
