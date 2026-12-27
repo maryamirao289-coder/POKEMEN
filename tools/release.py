@@ -13,11 +13,43 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from build_space import CASES, directory, regular, sha256, sweep, workspace
+from build_space import CASES, directory, plain, regular, sha256, sweep, workspace
 from publish import publish, release_lock
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = "Windbell automated report v1\n"
+
+
+def source_fingerprints(root):
+    """Track game inputs across a long export without copying the project."""
+    inputs = {}
+    for name in ("Main.tscn", "project.godot", "game.gd", "export_presets.cfg"):
+        path = root / name
+        if regular(path):
+            inputs[name] = sha256(path)
+    # Explicit roots keep QA saves, local builds and independent projects out.
+    folders = [root / name for name in ("data", "design", "systems", "view", "assets", "music")]
+    while folders:
+        folder = folders.pop()
+        if not plain(folder):
+            continue
+        for path in folder.iterdir():
+            if not plain(path):
+                continue
+            if path.is_dir():
+                folders.append(path)
+            elif path.suffix in (".csv", ".json", ".gd", ".gdshader", ".tscn", ".tres", ".png", ".wav"):
+                inputs[path.relative_to(root).as_posix()] = sha256(path)
+    return inputs
+
+
+def confirm_sources(root, previous):
+    current = source_fingerprints(root)
+    changed = sorted(key for key in previous.keys() | current.keys()
+                     if previous.get(key) != current.get(key))
+    if changed:
+        raise ValueError("测试期间游戏文件发生变更，请重新打包。已保留原试玩包。"
+                         + "、".join(changed[:5]))
 
 
 def engine_path(request):
@@ -51,11 +83,11 @@ def previous_pack(previous, folder):
     if previous.suffix.lower() == ".exe":
         return previous
     if previous.suffix.lower() != ".zip":
-        raise ValueError("Expected a trusted Windbell 1.7 EXE or release ZIP")
+        raise ValueError("Expected a trusted Windbell 1.7 or 1.8 EXE or release ZIP")
     with zipfile.ZipFile(previous) as archive:
-        members = [info for info in archive.infolist() if info.filename == "Windbell-v17.exe"]
+        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe")]
         if len(members) != 1 or not members[0].file_size:
-            raise ValueError("Expected one Windbell-v17.exe at the root of the 1.7 release ZIP")
+            raise ValueError("Expected one Windbell-v17.exe or Windbell-v18.exe at the root of the ZIP")
         target = folder / "upgrade.exe"
         with archive.open(members[0]) as source, target.open("xb") as output:
             shutil.copyfileobj(source, output, 1024 * 1024)
@@ -105,7 +137,7 @@ class Runner:
                 profile = str(self.folder / "profile")
                 env.update(APPDATA=profile, LOCALAPPDATA=profile, XDG_DATA_HOME=profile,
                            XDG_CONFIG_HOME=profile, XDG_CACHE_HOME=profile)
-            log = self.folder / ("godot-" + title + ".log" if title in CASES else "godot.log")
+            log = self.folder / ("godot-" + title + ".log" if title in CASES or title in ("peer-host", "peer-guest") else "godot.log")
             if regular(log):
                 log.unlink()
             args = [self.engine, "--log-file", log, *args]
@@ -140,6 +172,29 @@ class Runner:
                                  "--script", self.root / "tests/package.gd", "--",
                                  self.folder / "saves", self.version,
                                  sha256(self.root / "data/balance.json")], cwd=self.folder)
+
+    def peer_check(self, package=None):
+        """Two independent game processes, never listening on a LAN interface."""
+        for mode in ("full", "selection"):
+            self.peer_series(package, mode)
+
+    def peer_series(self, package, mode):
+        location = ["--main-pack", package] if package else ["--path", self.root]
+        flags = ["--headless", *location, "--quit-after", "200",
+                 "--script", self.root / "tests/peers.gd", "--", self.folder]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            peers = [pool.submit(self.command, "peer-" + role, [*flags, role, mode], cwd=self.folder)
+                     for role in ("host", "guest")]
+            for task in as_completed(peers):
+                task.result()
+        traces = [self.folder / ("peer-%s.json" % role) for role in ("host", "guest")]
+        if not all(regular(path) and path.stat().st_size for path in traces) or sha256(traces[0]) != sha256(traces[1]):
+            raise RuntimeError("PvP peers disagree on turn checks, scores or battle history")
+        self.say("PASS PvP " + mode + " peer traces agree across processes")
+        # Reuse this work area only after both processes have exited.
+        for path in [*traces, self.folder / "peer-port.txt"]:
+            if regular(path):
+                path.unlink()
 
     def upgrade_check(self, previous, current):
         """Let the trusted older build write the fixture, never the live player profile."""
@@ -185,11 +240,13 @@ class Runner:
                 self.say("Importing resources on first run")
                 self.command("import", ["--headless", "--path", self.root, "--import"], export=True)
             self.game_suites()
+            self.peer_check(package)
             if self.opts.long:
                 self.script("voyage")
                 self.script("voyage", "alternate")
                 self.script("upstream")
                 self.script("large_save")
+                self.script("championship")
                 self.script("simulate")
                 self.script("trials", "120")
             if guides:
@@ -199,8 +256,11 @@ class Runner:
         if self.opts.graphics:  # optional interactive rendering checks
             self.script("pointer", graphics=True)
             self.script("hitboxes", graphics=True)
+            self.script("league_ui", graphics=True)
+            self.script("sand_ui", graphics=True)
 
     def bundle(self):
+        sources = source_fingerprints(self.root)
         package = self.opts.package
         if package is None:
             package = self.folder / "game.exe"
@@ -214,6 +274,8 @@ class Runner:
         notices = self.folder / "notices.txt"
         self.command("attribution", ["--headless", "--path", self.root, "--script",
                                      "tools/notices.gd", "--quit-after", "40", "--", notices])
+        confirm_sources(self.root, sources)
+        self.say("PASS SOURCE %d game inputs unchanged" % len(sources))
         publish(self, package, notices)
 
 
@@ -230,7 +292,7 @@ def arguments(argv):
             continue
         sub.add_argument("--package", type=lambda value: Path(os.path.abspath(value)))
         sub.add_argument("--upgrade-from", type=lambda value: Path(os.path.abspath(value)),
-                         help="test migration from a trusted Windbell 1.7 EXE or ZIP in isolation")
+                         help="test migration from a trusted Windbell 1.7 or 1.8 EXE or ZIP in isolation")
         sub.add_argument("--long", action="store_true")
         sub.add_argument("--jobs", type=int, choices=range(1, 5), default=2 if (os.cpu_count() or 1) >= 4 else 1,
                          help="parallel headless game tests, use 1 for serial execution")

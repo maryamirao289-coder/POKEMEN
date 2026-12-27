@@ -28,7 +28,7 @@ func go():
 	seed(61115)
 	directory=file.get_basename()
 	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))==OK)
-	file=directory+"/windbell18.json"
+	file=directory+"/windbell19.json"
 	boot()
 	key(KEY_SPACE)
 	clear_text()

@@ -114,6 +114,7 @@ func ruins(id,data):
 		var x=item[1]
 		var y=item[2]
 		match item[0]:
+			"E":view.sand_view.entrance(x,y,Vector2i(x/16,y/16))
 			"R":
 				if g.zone==id:view.trains.platform(x,y,Vector2i(x/16,y/16),"R")
 			"L":view.landmark(x,y,id,id in g.story.bells)

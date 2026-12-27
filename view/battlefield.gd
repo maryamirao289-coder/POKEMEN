@@ -4,6 +4,7 @@ var layers={}
 var painted={}
 const PORT_SCENES={-4:22,-5:23,-11:24,-12:25,-13:26}
 func scene_id(node):
+	if node>=g.db.sand.origin:return g.db.d.ruins[node-g.db.sand.origin].backdrop
 	if node>=g.db.river.origin:return g.db.d.fishways[node-g.db.river.origin].backdrop
 	if node>=g.db.rail.origin:return g.db.d.railstops[node-g.db.rail.origin].backdrop
 	return node if node>=0 else PORT_SCENES.get(node,-1)

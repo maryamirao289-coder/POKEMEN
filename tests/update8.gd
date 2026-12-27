@@ -86,7 +86,7 @@ func balls():
 	key(KEY_B)
 	key(KEY_RIGHT)
 	key(KEY_RIGHT)
-	assert(g.cursor==12 and g.db.balls.size()==16)
+	assert(g.cursor==12 and g.db.balls.size()==20)
 	key(KEY_4)
 	assert(g.bag[111]==1 and g.picker=="")
 	g._process(2.5)
@@ -171,6 +171,7 @@ func ledger():
 	assert(g.save_game() and g.Saves.read(g,file).river.fishing.count(3)==8)
 
 func camps():
+	open_sand()
 	g.sea.flags|=g.db.d.survey[0].flag
 	g.post.stamps=g.db.d.isles.size()
 	g.rail.stops=g.db.d.railstops.size()

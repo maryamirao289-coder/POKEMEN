@@ -8,6 +8,10 @@ static func speed(db,u):
 
 static func bonus(db,a,b,m):
 	match m.effect:
+		"拦":
+			if b.fresh:return db.tech.intercept
+		"砺":
+			if a.barrier:return db.tech.tempered
 		"溯":
 			if a.hp*db.stat(b,0)<b.hp*db.stat(a,0):return db.tech.upstream_power
 		"截":
@@ -61,9 +65,14 @@ static func damage(db,a,b,m):
 static func can_inflict(b,effect):
 	return b.state=="" and not ((b.boss or b.awake>0) and effect=="眠")
 
-static func strike(db,a,b,m,safe=false):
+# Link matches run both copies of a turn on a private RNG. Neither peer
+# imports combat state or a script object from the other computer.
+static func roll(rng):
+	return rng.randi_range(1,100) if rng else randi_range(1,100)
+
+static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 	if a.state=="眠":return "熟睡中"
-	if a.state=="麻" and randi_range(1,100)<=db.math.paralysis:return "麻痹"
+	if a.state=="麻" and roll(rng)<=db.math.paralysis:return "麻痹"
 	# An earlier action can drain energy after both sides chose their moves.
 	if a.energy<m.cost:return "能量被夺，招式中断"
 	var n=damage(db,a,b,m)
@@ -72,8 +81,8 @@ static func strike(db,a,b,m,safe=false):
 	a.fresh=false
 	var cfg=db.math
 	a.energy=clampi(a.energy-m.cost+(cfg.hit_energy if m.cost==0 else 0),0,db.rules.energy_max)
-	if randi_range(1,100)>m.accuracy:return m.name+" 未中"
-	var crit=n>0 and randi_range(1,100)<=db.rules.critical
+	if roll(rng)>m.accuracy:return m.name+" 未中"
+	var crit=n>0 and roll(rng)<=db.rules.critical
 	if crit:n=roundi(n*db.rules.crit_power/100.0)
 	var shield=b.barrier
 	if n:b.barrier=false
@@ -83,8 +92,21 @@ static func strike(db,a,b,m,safe=false):
 	n=mini(n,b.hp)
 	b.hp-=n
 	var extra=""
-	if m.chance and randi_range(1,100)<=m.chance:
+	if m.chance and roll(rng)<=m.chance:
 		match m.effect:
+			"引":
+				if link:
+					var was=a.hp
+					a.hp=mini(db.stat(a,0),a.hp+ceili(db.stat(a,0)*db.tech.link_heal/100.0))
+					if a.hp>was:extra="回春 +%d"%(a.hp-was)
+			"映":
+				if b.buff and b.duration:
+					a.buff=b.buff
+					a.duration=b.duration
+					if applied!=null:applied.renew=true
+					b.buff=""
+					b.duration=0
+					extra="移取"+("强攻" if a.buff=="强" else "加速")
 			"印":
 				if b.hp>0:
 					b.mark=m.element
@@ -138,6 +160,7 @@ static func strike(db,a,b,m,safe=false):
 			"强","速":
 				a.buff=m.effect
 				a.duration=cfg.buff_turns
+				if applied!=null:applied.renew=true
 				extra="强攻" if m.effect=="强" else "加速"
 			"眠","灼","毒","缓","麻","破","弱":
 				if b.hp>0 and can_inflict(b,m.effect):
@@ -149,19 +172,19 @@ static func strike(db,a,b,m,safe=false):
 	if spared:extra=("留手 "+extra).strip_edges()
 	return m.name+(" 暴击" if crit else "")+(" -"+str(n) if n else "")+(" "+extra if extra else "")
 
-static func action(db,a,b,mid,safe=false):
+static func action(db,a,b,mid,safe=false,rng=null):
 	if a.state in ["毒","灼"]:
 		var dot=db.math.poison if a.state=="毒" else db.math.burn
 		a.hp=maxi(1,a.hp-ceili(db.stat(a,0)*dot/100.0))
 	var before=a.state
-	var duration=a.duration
+	var applied={}
 	a.awake=maxi(0,a.awake-1)
 	if before=="眠":a.awake=db.math.sleep_guard
-	var result=strike(db,a,b,db.d.skills[mid],safe) if mid>=0 else "待机"
+	var result=strike(db,a,b,db.d.skills[mid],safe,applied,rng) if mid>=0 else "待机"
 	if a.left>0 and before==a.state:
 		a.left-=1
 		if a.left==0:a.state=""
-	if a.duration and a.duration==duration:
+	if a.duration and not applied.has("renew"):
 		a.duration-=1
 		if not a.duration:a.buff=""
 	return result
@@ -185,7 +208,7 @@ static func charge_value(db,u,v,hit,scale):
 		else:pending=maxf(pending,expected)
 	return maxf(0.0,pending-direct)*db.tactics.planning/scale
 
-static func ai(db,u,v):
+static func ai(db,u,v,rng=null):
 	var top=-INF
 	var id=u.moves[0]
 	var cfg=db.tactics
@@ -213,6 +236,10 @@ static func ai(db,u,v):
 				if not u.buff and m.power:value=cfg.control
 			"沐":
 				if u.state:value=cfg.control+(cfg.recover if u.hp<db.stat(u,0) else 0)
+			"引":
+				if resonates(v,m) and u.hp<db.stat(u,0):value=cfg.recover
+			"映":
+				if v.buff:value=cfg.control
 			"洄":
 				if resonates(v,m):value=cfg.charge*db.tech.echo_energy
 			"涤","净":
@@ -231,7 +258,7 @@ static func ai(db,u,v):
 			"缓":
 				if can_inflict(v,m.effect) and speed_delta<=0:value=cfg.control
 		var score=(mini(hit,v.hp)+scale*(bonus_score+value*m.chance/100.0)/100.0)*m.accuracy/100.0
-		score+=randf()*scale*cfg.jitter/100.0
+		score+=(rng.randf() if rng else randf())*scale*cfg.jitter/100.0
 		if score>top:
 			top=score
 			id=k
@@ -243,15 +270,15 @@ static func record(frames,player,kind,hp,line,u,v):
 	var effect="停" if line in ["熟睡中","麻痹","能量被夺，招式中断"] else kind
 	frames.append([player,effect,hp-(v.hp if player else u.hp),line,u.duplicate(true),v.duplicate(true)])
 
-static func duel(db,u,v,i,j,safe=false,frames=null):
+static func duel(db,u,v,i,j,safe=false,frames=null,rng=null):
 	var a=db.d.skills[i]
 	var b=db.d.skills[j]
-	var first=a.priority>b.priority if a.priority!=b.priority else speed(db,u)>speed(db,v) or (speed(db,u)==speed(db,v) and randi()%2==0)
+	var first=a.priority>b.priority if a.priority!=b.priority else speed(db,u)>speed(db,v) or (speed(db,u)==speed(db,v) and (rng.randi() if rng else randi())%2==0)
 	var logs=[]
 	for player in [first,not first]:
 		if u.hp<=0 or v.hp<=0:break
 		var hp=v.hp if player else u.hp
-		var line=action(db,u,v,i,safe) if player else action(db,v,u,j)
+		var line=action(db,u,v,i,safe,rng) if player else action(db,v,u,j,false,rng)
 		logs.append(("我方 " if player else "敌方 ")+line)
 		record(frames,player,db.d.skills[i if player else j].element,hp,line,u,v)
 	return "    /    ".join(logs)
@@ -310,6 +337,12 @@ static func ball_active(g,id,hp=-1,turn=-1):
 		"夜晚":return g.realm.night()
 		"白昼":return not g.realm.night()
 		"满能":return g.enemy.energy==g.db.rules.energy_max
+		"草木":return "草" in g.db.types(g.enemy.id)
+		"暗影":return "影" in g.db.types(g.enemy.id)
+		"火岩":
+			var types=g.db.types(g.enemy.id)
+			return "火" in types or "岩" in types
+		"成年":return g.db.evolved(g.enemy)
 		"水栖":return "水" in g.db.types(g.enemy.id)
 		"同属":
 			var ally=g.db.d.spirits[g.lead().id]

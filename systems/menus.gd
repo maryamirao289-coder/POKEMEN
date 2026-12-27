@@ -7,7 +7,7 @@ const FILTERS={
 	"bag":["持有","补给","收服","装备","技能书","素材","全部"],
 	"shop":["全部","补给","收服","装备","技能书","素材","可购买"],
 	"workshop":["全部","可制作","已制作","补给","收服","装备","技能书"],
-	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道"],
+	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海"],
 	"skills":["全部","攻击","辅助","已携带","零消耗"],
 	"quests":["全部","可领取","进行中","已完成"],
 	"travel":["全部","可前往","未到访"]
@@ -123,6 +123,7 @@ func matches_filter(g,i,kind):
 				"邮路":return f.family in db.mail_families
 				"云岭":return f.family in db.rail_families
 				"水道":return f.family in db.river_families
+				"沙海":return f.family in db.sand_families or f.family in db.fossils
 		"quests":
 			if kind=="已完成":return i in g.claimed
 			if i in g.claimed:return false
@@ -188,6 +189,9 @@ func habitat(g):
 	return list[habitat_index%list.size()]
 
 func walk_to_habitat(g,link):
+	if link.has("fossil"):
+		g.guide.track(g,g.db.sand.task+1+link.fossil)
+		return
 	if link.has("omen"):
 		g.menu("omens")
 		g.choice=link.omen
@@ -448,7 +452,9 @@ func input(g,k,ok,x,y,menus):
 			elif k==KEY_T:
 				g.records.pin=-1 if g.records.pin==i else i
 				g.note="已取消标记" if g.records.pin<0 else "已标记 "+f.name+"，按 G 前往栖息地"
-				if g.records.pin>=0 and db.tracking(g,habitat(g).node)==f.family:
+				if g.records.pin>=0 and f.family in db.fossils:
+					g.note="已标记 "+f.name+"。按 G 追踪复原委托。"
+				elif g.records.pin>=0 and db.tracking(g,habitat(g).node)==f.family:
 					g.note="寻踪笛 · 在原栖息地遇敌后，该家族占 %d%%。草丛遇敌率不变。"%db.d.survey[0].share
 				g.save_game()
 

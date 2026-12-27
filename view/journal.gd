@@ -29,7 +29,7 @@ func tracking():
 	var total=nav.count(g)
 	var pages=ceili(float(total)/nav.PAGE)
 	label("%d / %d"%[first/nav.PAGE+1,pages],121,22,10,MINT)
-	chip("Tab   "+["港口与秘境 ›","候风邮路 ›","云岭线 ›","洄声水道 ›","主线与旅行 ›"][first/nav.PAGE],193,10,115,MINT,INK,9)
+	chip("Tab   "+["港口与秘境 ›","候风邮路 ›","云岭线 ›","洄声水道 ›","逐星沙海 ›","主线与旅行 ›"][first/nav.PAGE],193,10,115,MINT,INK,9)
 	r(202,40,1,174,"bdc9b4")
 	for i in range(first,mini(first+nav.PAGE,total)):
 		var y=36+(i-first)*20
@@ -65,7 +65,11 @@ func tracking():
 		elif "风铃归湾" in condition:clue+="   去第一页追踪主线"
 	elif complete:clue="点击其他任务可查看下一站和线索"
 	elif selected==nav.MAIN and not g.badges and target[1]==nav.data.start:clue="在草丛里移动，遇敌后按 B 选择收服球"
-	elif selected==nav.LEAGUE or target[1]=="T":clue="挑战对话中按 F 看阵容或调整首发，Esc 暂离"
+	elif selected==nav.LEAGUE or (target[1] is String and target[1]=="T"):clue="挑战对话中按 F 看阵容或调整首发，Esc 暂离"
+	elif selected>=db.sand.task:
+		if target[1]=="W":clue="左键填色，右键标空。按 F 看提示，Esc 保存进度"
+		elif target[1]=="O":clue="到达遗迹后，可就地等到指定天气或时段"
+		elif target[1]=="D":clue="走进研究室，调查青色复原台"
 	elif selected>=db.river.task:
 		if target[1]=="W":clue="按 F 看调水提示，Esc 保存当前水位"
 		elif target[1]=="F":clue="各处钓台的昼夜鱼群不同，普通拟饵免费"
@@ -84,7 +88,9 @@ func tracking():
 		var z=target[0]
 		var info="当地 "+g.realm.weather(z)+"   推荐 Lv.%d"%db.d.regions[z].rank
 		var required=target[1] in ["T","trainer"]
-		if z>=db.river.origin:
+		if z>=db.sand.origin:
+			if db.d.ruins[z-db.sand.origin].duel:required=true
+		elif z>=db.river.origin:
 			if db.d.fishways[z-db.river.origin].duel:required=true
 		elif z>=db.rail.origin and db.d.railstops[z-db.rail.origin].duel:required=true
 		if z in g.realm.TRAINERS and z not in g.realm.defeated and required:
@@ -114,12 +120,57 @@ func journal():
 		5:battle_notes()
 		6:scrapbook()
 		7:river_page()
+		8:sand_page()
 	r(19,213,440,1,"c5cdb5")
 	for i in 4:
 		var rect=Layout.log_button(i)
 		r(rect.position.x,225,106,25,"a4d7c3" if i else GOLD)
 		keycap(["V","J","Y","G"][i],rect.position.x+7,241)
 		label(["旅行任务","调查委托","异闻录","世界地图"][i],rect.position.x+62,241,10,INK,true)
+
+func sand_page():
+	var book=g.sand
+	var index=book.page
+	var row=db.d.ruins[index]
+	var side=db.d.relics[index]
+	var step=book.jobs[index]
+	for station in db.d.ruins:
+		var i=station.id
+		var cell=Layout.river_row(i)
+		var y=cell.position.y
+		r(20,y,128,17,GOLD if i==index else SOFT if i%2 else LINEN)
+		r(20,y,3,17,TEAL if book.open(i) else "bbae92")
+		label(station.name,29,y+12,9,INK)
+		for j in 3:
+			var done=[book.open(i),book.solved(i),book.jobs[i]==3][j]
+			chip(["浅","深","灵"][j],85+j*20,y+1,17,TEAL if done else "e2d9bc",PAPER if done else MUTED)
+	r(151,68,1,142,"bfcab2")
+	label(row.name+"  ·  "+row.landmark,158,82,11)
+	right("深层 %d/%d    复原 %d/%d"%[book.count(book.deep),book.jobs.size(),book.jobs.count(3),book.jobs.size()],456,82,9,TEAL)
+	r(157,89,299,53,"ecddbc")
+	thumbnail(side.species,185,114,0.64)
+	fit(db.d.spirits[side.species].name+"  Lv.%d"%side.level+"  ·  "+side.subject,214,104,163,10,TEAL)
+	fit(side.landmark+"  ·  "+side.condition+"  ·  "+side.npc,214,119,191,9)
+	fit(db.d.items[row.material].name+"   推荐 Lv.%d"%db.d.regions[row.zone].rank,214,134,125,9,MUTED)
+	scenery(73,index,429,123)
+	var visit=Layout.SAND_VISIT
+	var fresh=book.ending or step==3
+	r(342,124,111,16,GOLD if visit.has_point(g.ui.pointer) else MINT if fresh else "ded0aa")
+	fit("K  "+("回访" if fresh else "倾听")+" · "+db.d.echoes[index].name,397,136,104,9,INK,true)
+	var id=db.sand.task+1+index
+	var status=["去见"+side.npc,"调查"+side.landmark,"前往研究室复原","已结缘"][step] if book.open(index) else "发掘浅层"
+	fit(status+"    ·    "+db.d.itinerary[id].name,158,155,214,9,TEAL)
+	right("已切磋" if row.zone in g.realm.defeated else "需先对战" if row.duel else "可切磋",455,155,9,MUTED)
+	for n in 4:
+		var cell=Layout.river_action(n)
+		var x=cell.position.x
+		r(x,165,72,24,GOLD if not n or cell.has_point(g.ui.pointer) else SOFT)
+		fit(["E 重温" if book.solved(index) else "E 深层" if book.open(index) else "E 发掘","B 图鉴","F 对战","Q 复原"][n],x+36,181,64,10,INK,true)
+	var tip="↑ ↓ 选遗迹，Q 查看复原委托。发掘时按 F 可逐格提示。"
+	if db.d.zones[row.zone].badges>g.badges:tip="需要 %d 枚徽章，按 V 追踪主线。"%db.d.zones[row.zone].badges
+	elif not book.open(index):tip="出发会先带你完成前置任务。第一站  ·  "+book.target(g,index)[2]
+	elif book.count(book.deep)==book.jobs.size():tip="八种深层拓本已集齐。按 J 查看委托奖励。"
+	fit(g.note if g.note else tip,157,204,300,9,RUST if g.note else TEAL)
 
 func river_page():
 	var book=g.river
@@ -271,7 +322,14 @@ func narrative():
 	r(22,top+4,436,23,INK)
 	r(23,top+27,434,2,"e5be6a")
 	star(35,top+15,GOLD)
-	fit(story.heading,45,top+19,321,11,GOLD)
+	var adjustable=g.realm.can_scale(g)
+	fit(story.heading,45,top+19,230 if adjustable else 321,11,GOLD)
+	if adjustable:
+		var box_at=Layout.DIALOG_SCALE
+		var w=g.realm
+		var base=w.TRAINERS[w.pending].level
+		var target="进阶 Lv.%d"%w.scaled_level(g,w.pending) if w.match_level==base else "原级 Lv.%d"%base
+		chip("R  切换至"+target,box_at.position.x,box_at.position.y+3,box_at.size.x,GOLD if box_at.has_point(g.ui.pointer) else MINT,INK,9)
 	right("%d / %d"%[story.page+1,story.lines.size()],444,top+19,10,PAPER)
 	for i in parts.size():
 		fit(parts[i],38,top+46+i*16,404,11)

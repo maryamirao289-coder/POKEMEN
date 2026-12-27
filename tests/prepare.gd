@@ -52,6 +52,9 @@ func go():
 	g.pos=g.realm.trainers[0]+Vector2i.UP
 	key(KEY_E)
 	assert(g.realm.pending==0 and g.mode=="dialog")
+	var default_level=g.realm.match_level
+	key(KEY_R)
+	assert(not g.realm.can_scale(g) and g.realm.match_level==default_level)
 	click(178,234)
 	assert(panel.visible and panel.group==g.realm.TRAINERS[0].roster and panel.kind=="对决")
 	key(KEY_RIGHT)
@@ -65,6 +68,18 @@ func go():
 	var o=g.db.d.omens[0]
 	g.story.finished=true
 	g.story.bells=[2,7,11,13]
+	key(KEY_E)
+	assert(g.realm.pending==0 and g.realm.can_scale(g) and g.realm.match_level==default_level)
+	var rect=g.Layout.DIALOG_SCALE.get_center()
+	click(rect.x,rect.y)
+	assert(g.realm.match_level==40 and "进阶" in g.story.heading)
+	key(KEY_F)
+	assert(panel.visible and panel.level==40 and panel.target.lv==40)
+	key(KEY_ESCAPE)
+	key(KEY_R)
+	assert(g.realm.match_level==default_level and "进阶" not in g.story.heading)
+	key(KEY_ESCAPE)
+	assert(g.realm.pending==-1 and g.mode=="map")
 	g.realm.minutes=1300
 	g.myths.visit(g,o)
 	assert(g.summon==o.id)

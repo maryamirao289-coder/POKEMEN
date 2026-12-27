@@ -95,7 +95,12 @@ func preview(u,v,m):
 			hint="当前免疫此异常"
 		elif g.Combat.resonates(v,m):
 			hint=v.mark+"印接力  +%d%%"%(db.tech.mark_power-100)
+			if m.effect=="引":hint+="  回复 %d%%"%db.tech.link_heal
 			if m.effect=="洄":hint+="  回能 +%d"%db.tech.echo_energy
+		elif m.effect=="引":hint="缺少异属性印，暂不回复"
+		elif m.effect=="拦" and not v.fresh:hint="目标已经出招，暂不增伤"
+		elif m.effect=="砺" and not u.barrier:hint="自身没有护盾，暂不增伤"
+		elif m.effect=="映":hint="移取目标增益" if v.buff else "对手没有强攻或加速"
 		elif m.effect=="沐":hint="净化并恢复 %d%% 体力"%db.tech.clean_hp if u.state else "无异常，暂不回血"
 		elif m.effect=="洄":hint="缺少异属性印，暂不回能"
 		elif m.effect=="溯" and g.Combat.bonus(db,u,v,m)==100:hint="自身体力占比未低于对手"

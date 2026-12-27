@@ -16,6 +16,7 @@ func mapart(id):
 	var island=id>=g.db.mail.origin
 	var grid=g.realm.ground_map[id]
 	var mountain=id>=g.db.rail.origin and id<g.db.river.origin
+	var desert=id>=g.db.sand.origin
 	var biome=g.db.d.biomes[id]
 	var ground=Color(biome.ground).lerp(Color("eade84"),0.18)
 	var shade=Color(biome.shade).lerp(ground,0.3)
@@ -37,7 +38,7 @@ func mapart(id):
 			var x=i*3+5
 			var y=j*3+4
 			land.append([x,y,tile,seed1])
-			img.fill_rect(Rect2i(x-3,y-2,9,10),Color("758896") if mountain else Color("55b4b7"))
+			img.fill_rect(Rect2i(x-3,y-2,9,10),Color("b36f4e") if desert else Color("758896") if mountain else Color("55b4b7"))
 	for item in land:
 		var x=item[0]
 		var y=item[1]
@@ -83,10 +84,11 @@ func draw():
 			var n=absi(edge[0]) if edge[0]<=-cfg.origin else edge[0]
 			if n!=trail[-1]:trail.append(n)
 	var ids=nav.chart_ids(g)
-	if nav.rail_page:highlands()
+	if nav.sand_page:dunes()
+	elif nav.rail_page:highlands()
 	else:ocean()
 	for id in ids:
-		if nav.river_page:
+		if nav.river_page or nav.sand_page:
 			for link in nav.data.links:
 				if int(link[0])==id and int(link[1]) in ids:connection(id,int(link[1]),trail)
 		elif nav.mail_page:
@@ -126,6 +128,20 @@ func highlands():
 		r(x,y,11+i%17,1,"3a6570")
 		r(x-5,y+2,6+i%7,1,"305966")
 
+func dunes():
+	r(0,41,480,156,"623e44")
+	for j in 8:
+		var bottom=26+j*25
+		for i in 121:
+			var top=bottom+roundi(sin((i*4-nav.pan.x)/36.0+j)*6)+posmod(int(nav.pan.y),25)
+			r(i*4,top,4,25,"784c45" if j%2 else "724246")
+			r(i*4,top,4,1,"99604a")
+	for i in 68:
+		var x=posmod(i*101+int(nav.pan.x),492)-6
+		var y=posmod(i*67+int(nav.pan.y),170)+31
+		r(x,y,3+i%6,1,"b87b4d")
+		if i%5==1:r(x-6,y+3,5,1,"b87b4d")
+
 func ocean():
 	r(0,0,480,270,"245773")
 	var shift=nav.pan
@@ -150,14 +166,14 @@ func connection(src,dst,path):
 	var limit=maxi(int(delta.x),int(delta.y))
 	var step=(b-a).normalized()
 	var col=GOLD if active else "93ccd0"
-	if nav.river_page:
-		# Two tributaries cross the gaps between rows diagonally.
+	if nav.river_page or nav.sand_page:
+		# Branching routes may cross the gaps between rows diagonally.
 		for j in range(0,limit+1):
 			var at=a.lerp(b,float(j)/maxi(limit,1))
-			r(at.x-3,at.y-3,7,7,"143c54")
+			r(at.x-3,at.y-3,7,7,"482930" if nav.sand_page else "143c54")
 		for j in range(0,limit+1):
 			var at=a.lerp(b,float(j)/maxi(limit,1))
-			r(at.x-1,at.y-1,3,3,GOLD if active else "5ab9ba")
+			r(at.x-1,at.y-1,3,3,GOLD if active else "df915b" if nav.sand_page else "5ab9ba")
 			if j%11==0:r(at.x-1,at.y-1,2,1,PAPER)
 	elif nav.rail_page:
 		var normal=step.orthogonal()
@@ -197,7 +213,8 @@ func place(id,area,focus,current,target,along):
 	var height=roundi(area.size.y)
 	var large=nav.zoom>=150
 	var lit=id-g.db.rail.origin<g.rail.stops if nav.rail_page else idx>=0 and idx<g.post.stamps
-	if nav.river_page:lit=g.river.open(id-g.db.river.origin)
+	if nav.sand_page:lit=g.sand.open(id-g.db.sand.origin)
+	elif nav.river_page:lit=g.river.open(id-g.db.river.origin)
 	if along or focus or current:
 		var ring=GOLD if along or current else MINT
 		oval(x,y,wide/2-2,height/2,Color(ring,0.25))
@@ -215,6 +232,7 @@ func place(id,area,focus,current,target,along):
 	var name=z.name
 	var tag=""
 	if lock:tag="需%d章"%z.badges if z.badges>g.badges else "未开"
+	elif nav.sand_page:tag="双层" if g.sand.solved(id-g.db.sand.origin) else "已拓" if lit else "发掘"
 	elif nav.river_page:tag="已通" if lit else "调水"
 	elif nav.rail_page:tag="通车" if lit else "查线"
 	elif mail:tag="已亮" if lit else "待亮"
@@ -238,11 +256,13 @@ func place(id,area,focus,current,target,along):
 		for t in 3:r(x-2+t,top+7+t,5-t*2,1,GOLD)
 	elif mail:
 		if lit:star(x+22,by-13+roundi(sin(time*2+idx)),GOLD)
-		if large and by>82 and nav.river_page:scenery(49,id-g.db.river.origin,x-17,by-6)
+		if large and by>82 and nav.sand_page:scenery(71,id-g.db.sand.origin,x-24,by-6)
+		elif large and by>82 and nav.river_page:scenery(49,id-g.db.river.origin,x-17,by-6)
 		elif large and by>82 and not nav.rail_page:scenery(11,8+idx,x-17,by-6)
 	if large:
 		var meta=g.realm.weather(id)+"  "+("已到访" if visited else "未到访")
-		if nav.river_page:meta+=" · "+g.db.d.items[g.db.d.fishways[id-g.db.river.origin].material].name
+		if nav.sand_page:meta+=" · "+g.db.d.items[g.db.d.ruins[id-g.db.sand.origin].material].name
+		elif nav.river_page:meta+=" · "+g.db.d.items[g.db.d.fishways[id-g.db.river.origin].material].name
 		elif nav.rail_page:meta+=" · Lv.%d"%g.db.d.regions[id].rank
 		elif mail:meta+=" · "+g.db.d.items[g.db.d.isles[idx].material].name
 		var width=91 if mail else 62
@@ -268,15 +288,18 @@ func toolbar(trail,here):
 	var base=trail.any(func(id):return absi(id)<g.db.mail.origin)
 	var mail=trail.any(func(id):return absi(id)>=g.db.mail.origin and absi(id)<g.db.rail.origin)
 	var rail=trail.any(func(id):return id>=g.db.rail.origin and id<g.db.river.origin)
-	var water=trail.any(func(id):return id>=g.db.river.origin)
+	var water=trail.any(func(id):return id>=g.db.river.origin and id<g.db.sand.origin)
+	var desert=trail.any(func(id):return id>=g.db.sand.origin)
 	button(g.Layout.ATLAS_BASE,"风铃群岛",not nav.mail_page,base)
-	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page and not nav.river_page,mail)
+	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page and not nav.river_page and not nav.sand_page,mail)
 	button(g.Layout.ATLAS_RAIL,"云岭线",nav.rail_page,rail)
 	button(g.Layout.ATLAS_RIVER,"洄声水道",nav.river_page,water)
+	button(g.Layout.ATLAS_SAND,"逐星沙海",nav.sand_page,desert)
 	var caption="信灯 %d/%d"%[g.post.stamps,g.db.d.isles.size()] if nav.mail_page else g.realm.clock_text()
-	if nav.river_page:caption="L 钓记 %d/%d"%[g.river.fishing_count(),g.river.fishing.size()*2]
+	if nav.sand_page:caption="L 手册"
+	elif nav.river_page:caption="L %d/%d"%[g.river.fishing_count(),g.river.fishing.size()*2]
 	elif nav.rail_page:caption="车站 %d/%d"%[g.rail.stops,g.db.d.railstops.size()]
-	button(Rect2(250,7,78,27),"%d%% 全景"%nav.zoom if nav.zoom!=100 else caption)
+	button(Rect2(274,7,54,27),"%d%% 全景"%nav.zoom if nav.zoom!=100 else caption)
 	for b in [[332,46,"－"],[382,44,"＋"],[430,46,"返回"]]:
 		button(Rect2(b[0],7,b[1],27),b[2])
 
@@ -287,7 +310,11 @@ func footer(target,trail,here,hover):
 		var name=nav.place(g,PORTS[i])
 		var focus=PORTS[i]==here
 		var route=PORTS[i] in trail
-		if nav.river_page:
+		if nav.sand_page:
+			name=["赤砂坡 · 驼队","旧海任务","沙海图鉴","发掘手册"][i]
+			focus=i==0 and here==g.db.sand.entry
+			route=i==0 and g.db.sand.entry in trail
+		elif nav.river_page:
 			name=["月影湖","洄游任务","水道图鉴","河岸工坊"][i]
 			focus=i==0 and here==g.db.river.entry
 			route=i==0 and g.db.river.entry in trail
@@ -313,9 +340,9 @@ func footer(target,trail,here,hover):
 	if hover>=0:
 		var why=g.post.gate(g,hover)
 		var z=g.db.d.zones[hover]
-		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往河岸" if nav.river_page else "点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
-		if not why and nav.river_page:
-			var region=g.db.d.fishways[hover-g.db.river.origin]
+		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往驼道" if nav.sand_page else "点击前往河岸" if nav.river_page else "点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
+		if not why and (nav.river_page or nav.sand_page):
+			var region=g.db.d.ruins[hover-g.db.sand.origin] if nav.sand_page else g.db.d.fishways[hover-g.db.river.origin]
 			line+="   ·   推荐 Lv.%d   ·   采集 %s"%[g.db.d.regions[hover].rank,g.db.d.items[region.material].name]
 		elif not why and nav.rail_page:line+="   ·   推荐 Lv.%d"%g.db.d.regions[hover].rank
 		elif not why and nav.mail_page:line+="    ·    采集 "+g.db.d.items[g.db.d.isles[hover-g.db.mail.origin].material].name

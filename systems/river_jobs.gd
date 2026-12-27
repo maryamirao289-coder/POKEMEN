@@ -26,7 +26,7 @@ func target(g,i):
 func route(g):
 	if returned:return []
 	var cfg=g.db.river
-	if g.zone>=cfg.origin and not open(g.zone-cfg.origin):return target(g,g.zone-cfg.origin)
+	if g.zone>=cfg.origin and g.zone<g.db.sand.origin and not open(g.zone-cfg.origin):return target(g,g.zone-cfg.origin)
 	for r in g.db.d.fishways:
 		if not open(r.id):return target(g,r.id)
 	return [cfg.origin,"N","让岑婆听听水声"]

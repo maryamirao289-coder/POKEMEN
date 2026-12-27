@@ -12,9 +12,9 @@ var camera=Vector2.ZERO
 var origin="title"
 var effects=true
 var listening=preload("res://systems/listening.gd").new()
-enum TitleScene {RIVER,COAST,DAWN}
-const THEMES=["洄声水道","海岸灯塔","晨曦山村"]
-var theme=TitleScene.RIVER
+enum TitleScene {RIVER,COAST,DAWN,SAND}
+const THEMES=["洄声水道","海岸灯塔","晨曦山村","逐星沙海"]
+var theme=TitleScene.SAND
 var battle_speed=1.0
 var motion=true
 var full=false
@@ -55,7 +55,7 @@ func setup(g):
 	title(g)
 func load_theme(settings):
 	var old=TitleScene.COAST if settings.get_value("display","classic",false)==true else TitleScene.RIVER
-	var saved=settings.get_value("display","theme",old)
+	var saved=settings.get_value("display","theme",old if settings.has_section_key("display","classic") else TitleScene.SAND)
 	theme=saved if saved is int and saved>=0 and saved<THEMES.size() else old
 func preferences(g):
 	if not production:return
@@ -75,7 +75,7 @@ func window(g):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED)
 	preferences(g)
 func hover(g,p):
-	var count=4 if g.mode=="title" else 3 if g.mode=="pick" else 7
+	var count=5 if g.mode=="title" else 3 if g.mode=="pick" else 7
 	for i in count:
 		var cell=g.Layout.title(i) if g.mode=="title" else g.Layout.starter(i) if g.mode=="pick" else g.Layout.option(i)
 		if cell.has_point(p):
@@ -121,6 +121,9 @@ func front(g,k,ok,y,x):
 				5:window(g);return
 			preferences(g)
 		return
+	if k==KEY_P:
+		g.league.open(g)
+		return
 	if k==KEY_ESCAPE:
 		confirm=false
 		g.note=""
@@ -128,7 +131,7 @@ func front(g,k,ok,y,x):
 	if y:
 		confirm=false
 		g.note=""
-		g.choice=wrapi(g.choice+y,0,4)
+		g.choice=wrapi(g.choice+y,0,5)
 	if not ok:return
 	match g.choice:
 		0:
@@ -142,10 +145,12 @@ func front(g,k,ok,y,x):
 			g.menu("pick")
 		2:g.slots.open(g)
 		3:settings(g)
+		4:g.league.open(g)
 func reset(g):
 	g.records=preload("res://systems/records.gd").new()
 	g.rail.restore({})
 	g.river.restore(g,{})
+	g.sand.setup(g.db)
 	g.museum.restore(g.db)
 	g.post.setup(g.db)
 	g.work.setup(g.db)
@@ -273,10 +278,10 @@ func plan(g,screen,precise=false):
 			if g.zone>=g.db.river.origin:
 				var tile=g.realm.ground(g.zone,p)
 				if tile=="h":p=g.guide.point(g,g.zone,"I")
-				elif not precise and tile not in g.river.STOPS:
+				elif not precise and tile not in (g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS):
 					var lower=p+Vector2i.DOWN
-					if g.realm.ground(g.zone,lower) in ["N","Q","T","H","W","O","I"]:p=lower
-				interact=g.realm.ground(g.zone,p) in g.river.STOPS
+					if g.realm.ground(g.zone,lower) in ["N","Q","T","H","W","O","I","K"]:p=lower
+				interact=g.realm.ground(g.zone,p) in (g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS)
 			elif g.zone>=g.db.mail.origin:
 				var cell=g.realm.ground(g.zone,p)
 				if cell=="h" or cell=="D":p=g.guide.point(g,g.zone,"I" if g.zone>=g.db.rail.origin else "D")
@@ -287,7 +292,7 @@ func plan(g,screen,precise=false):
 				interact=g.realm.ground(g.zone,p) in g.post.STOPS
 			elif g.zone>=2:
 				for dy in ([0] if precise else [0,1,2]):
-					if g.realm.ground(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L","S","R"]:
+					if g.realm.ground(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L","S","R","E"]:
 						p.y+=dy
 						interact=true
 						break
@@ -358,7 +363,7 @@ func mouse(g,e):
 	if g.mode=="options" and g.Layout.STYLE_BUTTON.has_point(p):return KEY_C
 	if g.mode=="options" and Rect2(250,232,204,26).has_point(p):return KEY_T if origin=="map" else KEY_ESCAPE
 	if g.mode in ["title","options"]:
-		for i in (4 if g.mode=="title" else 7):
+		for i in (5 if g.mode=="title" else 7):
 			var cell=g.Layout.title(i) if g.mode=="title" else g.Layout.option(i)
 			if cell.has_point(p):
 				if g.choice!=i:confirm=false
@@ -373,6 +378,7 @@ func mouse(g,e):
 		return 0
 	if g.mode in ["tracking","journal"]:return g.guide.mouse(g,p)
 	if g.mode=="dialog":
+		if g.realm.can_scale(g) and g.Layout.DIALOG_SCALE.has_point(p):return KEY_R
 		if g.Layout.DIALOG_CLOSE.has_point(p):return KEY_ESCAPE
 		if g.Layout.DIALOG_BACK.has_point(p):return KEY_LEFT
 		return KEY_ENTER
@@ -386,14 +392,16 @@ func mouse(g,e):
 	if g.mode=="atlas":
 		if p.y<42:
 			if g.Layout.ATLAS_BASE.has_point(p):g.guide.open_chart(g,false);return 0
+			if g.Layout.ATLAS_SAND.has_point(p):g.guide.open_chart(g,true,false,false,true);return 0
 			if g.Layout.ATLAS_RIVER.has_point(p):g.guide.open_chart(g,true,true,true);return 0
 			if g.Layout.ATLAS_RAIL.has_point(p):g.guide.open_chart(g,true,true);return 0
 			if g.Layout.ATLAS_MAIL.has_point(p):g.guide.open_chart(g,true);return 0
 			if p.x>=430:return KEY_ESCAPE
 			if p.x>=382:g.guide.scale_map(g,1)
 			elif p.x>=332:g.guide.scale_map(g,-1)
-			elif p.x>=250 and g.guide.river_page and g.guide.zoom==100:g.guide.open_river_log(g)
-			elif p.x>=250:g.guide.zoom=100;g.guide.pan=Vector2.ZERO
+			elif p.x>=274 and g.guide.sand_page and g.guide.zoom==100:g.guide.open_sand_log(g)
+			elif p.x>=274 and g.guide.river_page and g.guide.zoom==100:g.guide.open_river_log(g)
+			elif p.x>=274:g.guide.zoom=100;g.guide.pan=Vector2.ZERO
 			return 0
 		if g.Layout.ATLAS_GO.has_point(p):return KEY_ENTER
 		if p.y>=248:return 0

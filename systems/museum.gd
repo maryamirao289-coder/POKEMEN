@@ -36,6 +36,9 @@ static func valid(db,a):
 		if db.d.zones[row.zone].badges>a.badges:return false
 		if row.zone<db.river.origin:
 			if row.id>a.get("rail",{}).get("stops",0):return false
+		elif row.zone>=db.sand.origin:
+			var needs=db.d.ruins[row.zone-db.sand.origin].needs
+			if (needs&a.sand.opened)!=needs:return false
 		else:
 			var needs=db.d.fishways[row.zone-db.river.origin].needs
 			if (needs&a.river.opened)!=needs:return false
@@ -47,7 +50,9 @@ static func valid(db,a):
 			"岭馆":
 				if state.slice(0,db.d.railstops.size()).count(SEALED)<q.goal:return false
 			"河馆":
-				if state.slice(db.d.railstops.size()).count(SEALED)<q.goal:return false
+				if state.slice(db.d.railstops.size(),db.sand.origin-db.rail.origin).count(SEALED)<q.goal:return false
+			"沙馆":
+				if state.slice(db.sand.origin-db.rail.origin).count(SEALED)<q.goal:return false
 	return true
 
 func row_at(g):return g.db.d.exhibits[g.zone-g.db.rail.origin]
@@ -69,6 +74,7 @@ func focus(g):
 		"J":title="翻阅观察笔记"
 		"G":title=("交谈 · " if done(row.id) else "辨认 · ")+row.npc
 		"U":title="查看风物集印册"
+		"D":title="复原台 · "+g.db.d.relics[g.zone-g.db.sand.origin].subject
 	return [title,"museum",code] if title else []
 
 func hint(g):
@@ -86,6 +92,7 @@ func visit(g,code):
 	match code:
 		"X":g.post.travel(g,g.zone,"I")
 		"U":album(g)
+		"D":g.sand.revive(g)
 		"W","J":
 			var bit=OBJECT if code=="W" else NOTES
 			if not evidence(i,bit):
@@ -215,13 +222,13 @@ func input(g,e):
 		g.panels.move_to(g,g.db.form_start[g.db.d.exhibits[page].species]-1)
 	elif k==KEY_V:
 		g.menu("tracking")
-		g.choice=0 if g.badges<g.db.d.zones[g.db.d.exhibits[page].zone].badges else g.db.rail.task if page<g.db.d.railstops.size() else g.db.river.task
+		g.choice=0 if g.badges<g.db.d.zones[g.db.d.exhibits[page].zone].badges else g.db.rail.task if page<g.db.d.railstops.size() else g.db.sand.task if page>=g.db.sand.origin-g.db.rail.origin else g.db.river.task
 	elif k==KEY_J:
 		g.menu("quests")
 		var first=-1
 		var selected=-1
 		for row in g.db.d.quests:
-			if row.condition not in ["岭馆","河馆","集印"]:continue
+			if row.condition not in ["岭馆","河馆","沙馆","集印"]:continue
 			if first<0:first=row.id
 			if row.id in g.claimed:continue
 			if selected<0:selected=row.id

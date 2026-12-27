@@ -229,14 +229,15 @@ func profile():
 		fit("装备   "+(db.d.items[u.gear].name if u.gear>=0 else "无"),290,130,155,9,SLATE)
 	else:
 		var evo="由 "+a.name+" 进化" if f.advanced else "Lv.%d → %s"%[a.evolve,a.evolved]
-		if not a.evolve:evo="单一形态 · 见异闻录"
+		if not a.evolve and not id in db.fossils:evo="单一形态 · 见异闻录"
 		fit(evo,290,100,160,10,TEAL)
 		var link=m.habitat(g)
 		var z=link.node
 		var suffix=("%s  Lv.%d"%[db.d.omens[link.omen].condition,link.low]) if link.has("omen") else "Lv.%d–%d"%[link.low,link.high]
 		fit(g.guide.place(g,z)+"  "+suffix,290,116,160,9)
 		var rarity=("神兽试炼" if db.legendary(id) else "珍稀异闻") if link.has("omen") else "海钓" if z<=-11 else "%s · 占比 %d%%"%[view.tier(link.weight),link.weight]
-		if link.has("water"):rarity=link.water+"河钓 · "+("已开放" if g.river.open(z-db.river.origin) else "需开闸")
+		if link.has("fossil"):rarity="复原 · "+db.d.relics[link.fossil].condition+(" · 已结缘" if g.sand.jobs[link.fossil]==3 else " · G 出发")
+		elif link.has("water"):rarity=link.water+"河钓 · "+("已开放" if g.river.open(z-db.river.origin) else "需开闸")
 		elif z>=0 and not link.has("omen"):
 			var weight=db.share(g,z,id)
 			if db.tracking(g,z)==id:rarity="寻踪笛 · %d%% → %d%%"%[link.weight,weight]
@@ -254,7 +255,7 @@ func profile():
 	if team:actions([["E","换入" if c>=db.rules.max_party else "首发"],["R","调位"],["K","配招"],["H","道具"]])
 	else:
 		var tag="育幼" if g.records.nest<0 else "迎接" if not g.Nursery.remaining(g) else "%d 步"%g.Nursery.remaining(g)
-		actions([["E","形态" if a.evolve else "单形"],["L","招式"],["G","异闻" if not a.evolve else "导航"],["C",tag,"ffbb86" if g.Nursery.eligible(g,id) or not g.Nursery.remaining(g) else MINT],["R","手记","97cfea"]])
+		actions([["E","形态" if a.evolve else "单形"],["L","招式"],["G","复原" if id in db.fossils else "异闻" if not a.evolve else "导航"],["C",tag,"ffbb86" if g.Nursery.eligible(g,id) or not g.Nursery.remaining(g) else MINT],["R","手记","97cfea"]])
 
 func mini_icon(a,x,y):
 	scenery(a.sheet,a.icon,x,y+8)

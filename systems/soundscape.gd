@@ -75,6 +75,7 @@ func choose(g):
 	if mode=="options" and preview>=0:return preview
 	if mode=="slots":mode=g.slots.origin
 	if mode=="options":mode=g.ui.origin
+	if mode=="league":return g.league.music()
 	if mode in ["title","pick"]:return mix.theme
 	if mode=="battle":
 		if g.enemy.get("boss",false):return mix.trial if g.db.legendary(g.enemy.id) else mix.guardian
@@ -85,7 +86,7 @@ func choose(g):
 	return row.land_night if g.realm.night() else row.land_day
 
 func atmosphere(g):
-	if g.mode in ["title","pick","battle"] or (g.mode=="options" and (g.ui.origin=="title" or preview>=0)) or (g.mode=="slots" and g.slots.origin!="map"):return "-"
+	if g.mode in ["title","pick","battle","league"] or (g.mode=="options" and (g.ui.origin=="title" or preview>=0)) or (g.mode=="slots" and g.slots.origin!="map"):return "-"
 	var room=g.realm.room
 	var row=g.db.d.soundscape[room if room else g.zone]
 	match g.realm.local_weather(g):
@@ -146,7 +147,7 @@ func tick(g,dt):
 		length=0.0
 		bgm=scores[id].source
 	air=atmosphere(g)
-	var fade=mix.fade_to_menu if g.mode in ["options","title","battle"] else mix.fade_ms
+	var fade=mix.fade_to_menu if g.mode in ["options","title","battle","league"] else mix.fade_ms
 	if preview>=0:fade=mix.preview_ms
 	mix_pair(0,bgm,channel(g,0),dt*1000/float(fade))
 	mix_pair(1,air,channel(g,2),dt*1000/float(mix.weather_ms))

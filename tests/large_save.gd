@@ -19,11 +19,11 @@ func populate():
 		if a.id<7:g.realm.defeated.append(a.zone)
 	g.pos=g.post.arrive(g,g.zone,"X")
 	g.guide.tracked=g.db.rail.task
-	g.records.pin=641
+	g.records.pin=785
 	for i in 5:
 		g.active=i
 		assert(Plans.store(g,i))
-	assert(g.records.bonded.size()==642)
+	assert(g.records.bonded.size()==786)
 func go():
 	seed(419)
 	boot()
@@ -45,7 +45,7 @@ func go():
 		key(KEY_ESCAPE)
 	g.free()
 	boot()
-	assert(g.records.pin==641 and g.units.size()==642 and g.rail.stops==7 and g.rail.stage==2)
+	assert(g.records.pin==785 and g.units.size()==786 and g.rail.stops==7 and g.rail.stage==2)
 	assert(g.guide.tracked==g.db.rail.task and g.records.formations.size()==5)
 	assert(g.coins==779)
 	for i in [1,0,2,1]:
@@ -58,7 +58,7 @@ func go():
 		assert(g.units.map(func(u):return [u.uid,u.id,u.lv,u.get("favorite",false),u.gear,u.moves])==original)
 		print("Reload slot ",i," including menu, checkpoint, save ",(Time.get_ticks_usec()-start)/1000.0," ms")
 	for path in g.Saves.checkpoints(g):
-		assert(g.Saves.read(g,path).units.size()==642)
+		assert(g.Saves.read(g,path).units.size()==786)
 	assert(Plans.recall(g,2) and g.active==2)
 	var saved=g.lead().uid
 	assert(g.save_game())
@@ -70,11 +70,11 @@ func go():
 	f.store_string('{"version":8,"units":[')
 	f.close()
 	boot()
-	assert(g.coins==778 and g.lead().uid==saved and g.records.bonded.size()==642)
+	assert(g.coins==778 and g.lead().uid==saved and g.records.bonded.size()==786)
 	assert(g.units.map(func(u):return [u.uid,u.id,u.lv,u.get("favorite",false),u.gear,u.moves])==original)
 	assert(g.recovery.contains("备份") and g.rail.stops==7 and g.rail.stage==2)
 	assert(g.save_game())
 	g.free()
 	await create_timer(0.25).timeout
-	print("PASS LARGE-SAVE 642 units, 642 bonded, 5 plans, #642 pin, rail 8, all slots, 3 checkpoints, damage rollback, write times ms ",times)
+	print("PASS LARGE-SAVE 786 units, 786 bonded, 5 plans, #786 pin, rail 8, all slots, 3 checkpoints, damage rollback, write times ms ",times)
 	quit()

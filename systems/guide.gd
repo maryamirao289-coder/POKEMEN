@@ -10,6 +10,7 @@ var follow_id=-1
 var mail_page=false
 var rail_page=false
 var river_page=false
+var sand_page=false
 var zoom=100
 var pan=Vector2.ZERO
 var drag=false
@@ -71,14 +72,16 @@ func follow_goal(g):
 	else:track(g,tracked)
 
 func cycle_chart(g):
-	if river_page:open_chart(g,false)
+	if sand_page:open_chart(g,false)
+	elif river_page:open_chart(g,true,false,false,true)
 	elif rail_page:open_chart(g,true,true,true)
 	elif mail_page:open_chart(g,true,true)
 	else:open_chart(g,true)
 
-func open_chart(g,mail,train=false,water=false):
-	river_page=water
-	rail_page=train and not water
+func open_chart(g,mail,train=false,water=false,desert=false):
+	sand_page=desert
+	river_page=water and not desert
+	rail_page=train and not (water or desert)
 	mail_page=mail
 	pan=Vector2.ZERO
 	zoom=100
@@ -86,12 +89,16 @@ func open_chart(g,mail,train=false,water=false):
 	g.note=""
 
 func chart_ids(g):
-	if river_page:return range(g.db.river.origin,g.db.d.zones.size())
+	if sand_page:return range(g.db.sand.origin,g.db.d.zones.size())
+	if river_page:return range(g.db.river.origin,g.db.sand.origin)
 	if rail_page:return range(g.db.rail.origin,g.db.river.origin)
 	return range(g.db.mail.origin,g.db.rail.origin) if mail_page else range(g.db.mail.origin)
 
 func visit_chart(g,id):
 	var why=g.post.gate(g,id)
+	if why and id>=g.db.sand.origin and g.badges>=g.db.d.zones[id].badges:
+		water_trip(g,[id,"N"])
+		return
 	if why:
 		g.note=why
 		return
@@ -107,6 +114,18 @@ func chart_island(g):
 	return g.db.mail.origin+mini(g.post.stamps,g.db.d.isles.size()-1)
 
 func chart_stop(g,i):
+	if sand_page:
+		match i:
+			0:
+				if not g.badges:g.note="取得第一枚徽章后可从赤砂坡乘驼队。"
+				else:start(g,[g.db.sand.entry,"E"])
+			1:g.menu("tracking");g.choice=g.db.sand.task
+			2:
+				g.menu("dex")
+				g.panels.tab=g.panels.FILTERS.dex.find("沙海")
+				g.panels.rebuild(g)
+			3:open_sand_log(g)
+		return
 	if river_page:
 		match i:
 			0:visit_chart(g,g.db.river.entry)
@@ -198,11 +217,23 @@ func record(g):
 func water_trip(g,goal):
 	if not goal:stop();return
 	var z=absi(goal[0])
-	var i=z-g.db.river.origin
 	if g.db.d.zones[z].badges>g.badges:
 		g.note="需要 %d 枚徽章，先在 V 第一页追踪主线。"%g.db.d.zones[z].badges
 		stop()
 		return
+	if z>=g.db.sand.origin:
+		var index=z-g.db.sand.origin
+		var dig=goal[0]>=0 and goal[1] is String and goal[1]=="W"
+		if g.sand.missing(g,index)!=index or (dig and not g.sand.open(index)):
+			var step=g.sand.target(g,index)
+			if follow_id==WATER_ROUTE and destination==step:stop();return
+			start(g,step,WATER_ROUTE)
+			if destination:water_goal=goal
+			return
+		if follow_id==WATER_ROUTE and dig and destination[0]==z:stop();return
+		start(g,goal)
+		return
+	var i=z-g.db.river.origin
 	# A museum exhibit and an outdoor lock both use W, on different maps.
 	var must_open=goal[0]>=0 and goal[1] in ["F","B","O","W"]
 	if g.river.missing(g,i)!=i or (must_open and not g.river.open(i)):
@@ -241,7 +272,7 @@ func start(g,a,task=-1):
 	if absi(a[0])>=g.db.mail.origin:
 		var why=g.post.gate(g,absi(a[0]))
 		if why:
-			g.msg(why+("   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
+			g.msg(why+("   ·   V 追踪沙海" if absi(a[0])>=g.db.sand.origin else "   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
 			stop()
 			return
 	if a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:
@@ -321,12 +352,17 @@ func finish(g,old):
 		g.msg("按 R 恢复遇敌，尝试与指定家族结缘。" if g.story.quiet else "在草丛中寻找目标家族，I 图鉴可标记寻踪。")
 		stop()
 		return
-	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish"]:
+	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish","dig","sand_prompt","revive"]:
 		arrived=true
 		waiting=true
 	else:stop()
 
-const LOG_PAGES=["旅人档案","风铃与航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记"]
+const LOG_PAGES=["旅人档案","风铃与航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记","发掘手册"]
+const SAND_LOG=8
+func open_sand_log(g):
+	g.menu("journal")
+	g.choice=SAND_LOG
+	g.sand.page=clampi(g.zone-g.db.sand.origin,0,g.db.d.ruins.size()-1)
 const RIVER_LOG=7
 func open_river_log(g):
 	g.menu("journal")
@@ -358,6 +394,15 @@ func mouse(g,p):
 		if layout.SEAL_LOG.has_point(p):return KEY_O
 		for i in LOG_PAGES.size():
 			if layout.log_tab(i).has_point(p):g.choice=i;g.note="";return 0
+		if g.choice==SAND_LOG:
+			if layout.SAND_VISIT.has_point(p):return KEY_K
+			for i in g.db.d.ruins.size():
+				if layout.river_row(i).has_point(p):
+					g.sand.page=i
+					g.note=""
+					return 0
+			for i in 4:
+				if layout.river_action(i).has_point(p):return [KEY_E,KEY_B,KEY_F,KEY_Q][i]
 		if g.choice==RIVER_LOG:
 			for i in g.db.d.fisheries.size():
 				if layout.river_row(i).has_point(p):
@@ -402,6 +447,24 @@ func log_input(g,k,ok,x,y):
 	if k==KEY_V:g.menu("tracking");g.choice=tracked;return
 	if journal:
 		g.note=""
+		if g.choice==SAND_LOG:
+			if y:
+				g.sand.page=wrapi(g.sand.page+y,0,g.db.d.ruins.size())
+				return
+			var i=g.sand.page
+			var row=g.db.d.ruins[i]
+			if k==KEY_Q:
+				g.menu("tracking")
+				g.choice=g.db.sand.task+1+i
+				return
+			if k==KEY_B:
+				g.menu("dex")
+				g.panels.move_to(g,g.db.form_start[g.db.d.relics[i].species]-1)
+				g.panels.folio.begin(g)
+				return
+			if ok or k in [KEY_F,KEY_K]:
+				water_trip(g,[row.zone,"W" if ok else "K" if k==KEY_K else "T"])
+				return
 		if g.choice==RIVER_LOG:
 			if y:
 				g.river.page=wrapi(g.river.page+y,0,g.db.d.fisheries.size())

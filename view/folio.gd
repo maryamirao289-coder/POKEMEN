@@ -47,6 +47,9 @@ func draw(panel):
 	if link.has("omen"):
 		var o=db.d.omens[link.omen]
 		subtitle="%s    %s    Lv.%d"%[o.name,o.condition,o.level]
+	elif link.has("fossil"):
+		var side=db.d.relics[link.fossil]
+		subtitle="复原    %s · %s    Lv.%d"%[side.landmark,side.condition,side.level]
 	elif link.has("water"):
 		subtitle="%s河钓    Lv.%d–%d    %s"%[link.water,link.low,link.high,"钓台已开放" if g.river.open(link.node-db.river.origin) else "需接通鱼梯"]
 	else:
@@ -70,7 +73,7 @@ func draw(panel):
 		var x=box_rect.position.x
 		var y=box_rect.position.y
 		var hover=box_rect.has_point(g.ui.pointer)
-		r(x,y,105,19,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
+		r(x,y,105,17,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
 		chip(skill.element,x+2,y+2,14,type_color(skill.element))
 		fit(skill.name,x+19,y+13,48,9)
 		var source="工坊" if b.id in db.restricted else "商店"
@@ -78,13 +81,13 @@ func draw(panel):
 	if books:
 		var item=books[current]
 		var skill=db.d.skills[db.d.items[item].value]
-		if books.size()<=5:
+		if books.size()<=6:
 			fit("技能书可教给同属性的伙伴",243,153,206,9,SLATE)
 			fit("学习后按 K 配置，最多携带四招",243,168,206,9,SLATE)
 		fit("%s攻  %d威  %d%%命中  %d能"%[skill.kind,skill.power,skill.accuracy,skill.cost],243,201,134,9,TEAL)
 		fit(db.effect_text(skill),243,215,136,8)
 		panel.btn(Layout.FOLIO_OPEN,"E","背包" if g.bag[item] else "工坊" if item in db.restricted else "商店",GOLD)
-	var actions=[["←","上家族"],["→","下家族"],["N","换地点" if spots.size()>1 else "单地点"],["G","异闻" if link.has("omen") else "导航"],["L","招式"],["Esc","关闭"]]
+	var actions=[["←","上家族"],["→","下家族"],["N","换地点" if spots.size()>1 else "单地点"],["G","复原" if link.has("fossil") else "异闻" if link.has("omen") else "导航"],["L","招式"],["Esc","关闭"]]
 	for i in actions.size():
 		panel.btn(Layout.folio_key(i),actions[i][0],actions[i][1],GOLD if i==3 else "b4dfce" if i!=2 or spots.size()>1 else "d5dfcf")
 	if g.note:

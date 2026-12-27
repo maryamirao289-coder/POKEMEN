@@ -17,22 +17,23 @@ baseline v4 story realm harbor cave ocean interface guide journey omens storage
 controls terrain combat paths campaign menus collection objectives postgame trials
 remedies calendar hud bake survey targets techniques workshop postal chart portraits
 folio history optics mailguard capture firststeps audio reserve prepare transfer boxes
-rail manuals river fishways update8 museum finder
+rail manuals river fishways update8 museum finder league link sand update9
 """.split()
 # Only scratch outputs. A failed transaction's recovery files are NOT scratch.
 OUTPUTS = {
-    "godot.log", "expected.json", "notices.txt", "upgrade-index.json", "upgrade.exe", "game.exe", "game.pck",
+    "godot.log", "godot-peer-host.log", "godot-peer-guest.log", "peer-port.txt", "peer-host.json", "peer-guest.json",
+    "expected.json", "notices.txt", "upgrade-index.json", "upgrade.exe", "game.exe", "game.pck",
     "game.tmp", "bundle.zip", "report.tmp", "receipt.tmp", "backup.tmp", "balance.json.tmp",
 } | {"godot-" + case + ".log" for case in CASES}
-SAVE_CASES = "|".join(CASES + ["package", "pointer", "hitboxes", "voyage", "upstream", "large_save", "almanac", "visual"])
+SAVE_CASES = "|".join(CASES + ["package", "pointer", "hitboxes", "voyage", "upstream", "large_save", "almanac", "visual", "league_ui", "sand_ui", "peers"])
 PROFILE = re.compile(r"profile/Godot/app_userdata/[^/]+/(?:shader_cache/.+\.cache|logs/godot[^/]*\.log)")
 SUBDIR = re.compile(
     r"saves(?:/(?:storage|transfer|history)-\d+-\d+)?"
     r"|profile(?:/Godot(?:/app_userdata(?:/[^/]+(?:/(?:logs|shader_cache(?:/.*)?))?)?)?)?"
 )
 SAVE = re.compile(
-    r"saves/(?:(?:storage|transfer|history)-\d+-\d+/windbell1[4-8]|(?:" + SAVE_CASES + r")-\d+-\d+)"
-    r"\.json(?:\.legacy)?(?:\.slot[1-3]|\.checkpoint[1-3])?(?:\.bak)?(?:\.tmp)?"
+    r"saves/(?:(?:storage|transfer|history)-\d+-\d+/windbell1[4-9]|(?:" + SAVE_CASES + r")-\d+-\d+)"
+    r"\.json(?:\.legacy|\.league)?(?:\.slot[1-3]|\.checkpoint[1-3])?(?:\.bak)?(?:\.tmp)?"
 )
 
 

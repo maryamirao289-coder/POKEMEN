@@ -85,6 +85,8 @@ var notebooks=preload("res://view/panels.gd").new(self)
 var charts=preload("res://view/cartography.gd").new(self)
 var postal=preload("res://view/postal.gd").new(self)
 var museum=preload("res://view/museum.gd").new(self)
+var sand_view=preload("res://view/sand.gd").new(self)
+var dig_view=preload("res://view/dig.gd").new(self)
 var river_view=preload("res://view/river.gd").new(self)
 var angling=preload("res://view/angling.gd").new(self)
 var fishway=preload("res://view/fishway.gd").new(self)
@@ -107,6 +109,7 @@ var port_view=preload("res://view/harbors.gd").new(self)
 var hud=preload("res://view/hud.gd").new(self)
 var effects=preload("res://view/effects.gd").new(self)
 var landscape_battle=preload("res://view/battlefield.gd").new(self)
+var arena_view=preload("res://view/league.gd").new(self)
 var combat_view=preload("res://view/battle.gd").new(self)
 var width_cache={}
 func width(s,size=9):
@@ -272,10 +275,10 @@ func rim(tex):
 func creature(id,x,y,z,evo=false,back=false,hit=0.0):
 	var sprite_texture=sprite(id,evo)
 	if sprite_texture:
-		var flip=(g.mode=="battle" or g.playing()) and mirror_in_battle(id,back)
-		var anchor=Vector2(round(x),round(y)-footing(sprite_texture)+int(g.mode=="battle" or g.playing())*2)
+		var flip=(g.mode in ["battle","league"] or g.playing()) and mirror_in_battle(id,back)
+		var anchor=Vector2(round(x),round(y)-footing(sprite_texture)+int(g.mode in ["battle","league"] or g.playing())*2)
 		draw_set_transform(anchor,0,Vector2(-1 if flip else 1,1))
-		if g.mode=="battle" or g.playing():
+		if g.mode in ["battle","league"] or g.playing():
 			var edge=rim(sprite_texture)
 			for d in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT]:
 				draw_texture(edge,Vector2(-40,0)+d,Color("fff4dba0"))
@@ -425,6 +428,7 @@ func _process(_dt):
 func _exit_tree():
 	if preload_maps:preload_maps.join()
 func _draw():
+	if g.mode=="league":arena_view.draw();return
 	if g.playing():battle();return
 	if g.prep.visible:myths.prepare();return
 	if g.mode=="omens":myths.draw();return
@@ -432,6 +436,9 @@ func _draw():
 	if g.mode in ["tracking","journal"]:logbook.draw();return
 	if g.mode in ["title","options"]:front_view.draw();return
 	if g.mode=="slots":slots_ui();return
+	if g.mode=="dig":dig_view.dig();return
+	if g.mode=="sand_prompt":landscape();dig_view.prompt();return
+	if g.mode=="revive":dig_view.reveal();return
 	if g.mode=="fishway":fishway.draw();return
 	if g.mode=="river_prompt":landscape();fishway.prompt();return
 	if g.mode=="lamps":postal.signal_panel();return
@@ -551,6 +558,7 @@ func landscape():
 	if g.zone>=g.db.mail.origin:
 		focus_zone=g.zone
 		if w.room>=g.db.rail.origin:museum.indoor(feet)
+		elif g.zone>=g.db.sand.origin:sand_view.draw(feet)
 		elif g.zone>=g.db.river.origin:river_view.draw(feet)
 		elif w.room:islands.indoor(feet)
 		else:islands.landscape(feet)

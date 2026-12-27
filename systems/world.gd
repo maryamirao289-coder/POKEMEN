@@ -15,7 +15,7 @@ static func cell(g,z,p):
 	if z>=2:
 		if p in g.db.sites[z]:return "S"
 		var tile=g.story.tile(z,p)
-		if z>=g.db.river.origin:
+		if z>=g.db.river.origin and z<g.db.sand.origin:
 			if tile in [":","B","O","F"] and not g.river.open(z-g.db.river.origin):return "~"
 		if road:return "=" if tile in ["~","="] else "p"
 		return tile
@@ -48,7 +48,7 @@ static func blocked(g,p):
 	if g.realm.room>=3:return g.port.blocked(g.realm.room,p)
 	if g.realm.room:return g.realm.interior_wall(p)
 	if g.zone>=g.db.mail.origin:return g.realm.ground(g.zone,p) not in [".","p","=",":","g"]
-	return g.realm.ground(g.zone,p) in ["#","~","H","N","L","B","A","h","S","R","F"] or g.realm.resident(g,g.zone,p)
+	return g.realm.ground(g.zone,p) in ["#","~","H","N","L","B","A","h","S","R","F","E"] or g.realm.resident(g,g.zone,p)
 
 static func walk(g,v):
 	g.face=v
@@ -144,6 +144,10 @@ static func focus(g):
 				distance=delta.length()
 				if delta==g.face:break
 		if best>=0:return ["交谈 · "+w.LOCALS[best][2],"local",best]
+	if z>=g.db.sand.origin:return g.sand.focus(g)
+	if z==g.db.sand.entry:
+		var camel=g.sand.focus(g)
+		if camel:return camel
 	if z>=g.db.river.origin:return g.river.focus(g)
 	if z==g.db.river.entry:
 		var boat=g.river.focus(g)
@@ -192,6 +196,7 @@ static func interact(g):
 		return
 	if action.is_empty():
 		if g.realm.room:g.msg("走到柜台前按 E 办理业务。向下走出门。")
+		elif g.zone>=g.db.sand.origin:g.msg("靠近人物、探方或驼道按 E。V 第六页追踪沙海，L 查看手册。")
 		elif g.zone>=g.db.river.origin:g.msg("靠近守闸人、水闸或乌篷船按 E。V 第五页查看河岸委托。")
 		elif g.zone>=g.db.rail.origin:g.msg("靠近站务员、站台或查线点按 E。V 第四页查看云岭线。")
 		elif g.zone>=g.db.mail.origin:g.msg("靠近信灯、居民、素材或渡口按 E。C 工坊    V 邮路")
@@ -202,6 +207,7 @@ static func interact(g):
 	match action[1]:
 		"pier":g.port.go(g,3,14,3)
 		"isle":g.post.activate(g,action[2])
+		"sand":g.sand.activate(g,action[2])
 		"river":g.river.activate(g,action[2])
 		"rail":g.rail.activate(g,action[2])
 		"site":g.myths.visit(g,action[2])

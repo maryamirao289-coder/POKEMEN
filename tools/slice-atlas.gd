@@ -20,6 +20,7 @@ var owner=PackedInt32Array()
 var threshold
 const SCENERY="res://assets/scenery/"
 const SIZES={
+	75:[[24,24],[24,24],[24,24],[24,24],[24,24],[24,24],[24,24],[24,24],[26,28],[26,28],[26,28],[26,28],[24,24],[24,24],[24,24],[24,24]],
 	9:[[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[82,56],[92,61],[93,62],[94,62],[94,62],[34,26],[48,34],[54,40],[48,37]],
 	10:[[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[28,43],[26,24],[30,28],[27,24],[24,21],[23,29],[32,24],[26,31],[26,29]],
 	11:[[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[29,34],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16]],
@@ -27,7 +28,11 @@ const SIZES={
 	50:[[53,43],[48,47],[52,44],[52,46],[50,46],[52,46],[52,46],[48,49],[28,24],[32,19],[17,20],[18,25],[16,15],[18,23],[22,23],[35,28]],
 	51:[[35,36],[35,35],[31,35],[34,32],[35,35],[33,29],[30,39],[36,34],[23,16],[27,23],[19,15],[32,25],[23,29],[20,21],[36,23],[23,27]],
 	52:[[50,46],[52,43],[52,43],[52,43],[52,44],[52,45],[52,43],[52,46],[28,31],[13,20],[20,24],[24,22],[22,23],[21,22],[24,22],[27,26]],
-	53:[[26,26],[25,25],[24,26],[27,22],[24,25],[26,21],[24,26],[26,26],[25,25],[24,25],[22,25],[26,25],[24,25],[25,26],[27,25],[25,26]]
+	53:[[26,26],[25,25],[24,26],[27,22],[24,25],[26,21],[24,26],[26,26],[25,25],[24,25],[22,25],[26,25],[24,25],[25,26],[27,25],[25,26]],
+	71:[[60,50],[56,44],[54,52],[55,51],[55,45],[57,43],[53,45],[50,47],[33,30],[30,23],[52,42],[19,24],[28,24],[26,24],[38,31],[22,23]],
+	72:[[39,36],[32,41],[35,42],[34,36],[34,35],[39,36],[35,42],[32,38],[19,17],[17,20],[19,17],[17,19],[18,18],[19,19],[16,19],[18,15]],
+	73:[[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[23,26],[42,29],[29,39],[29,30],[17,21],[18,17],[23,21],[24,21]],
+	74:[[48,36],[45,39],[43,33],[41,31],[25,20],[16,30],[29,15],[27,25],[24,19],[16,20],[16,30],[31,24],[28,30],[30,24],[20,26],[22,20]]
 }
 
 func find_shapes():
@@ -197,10 +202,11 @@ func _initialize():
 	var args=OS.get_cmdline_user_args()
 	if not args.size() or not args[0].is_valid_int():quit(1);return
 	sheet=int(args[0])
-	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54):quit(1);return
-	scenery=sheet in range(9,17) or sheet>=49
+	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54) and sheet not in range(61,76):quit(1);return
+	scenery=sheet in range(9,17) or sheet in range(49,54) or sheet>=70
 	var path_name=SHEET%sheet
-	if sheet>=41:path_name="res://art-source/river/river-%02d.png"%(sheet-40)
+	if sheet>=61:path_name="res://art-source/sand/sand-%02d.png"%(sheet-60)
+	elif sheet>=41:path_name="res://art-source/river/river-%02d.png"%(sheet-40)
 	elif sheet>=31:path_name="res://art-source/rail/rail-%02d.png"%(sheet-30)
 	var source=Image.load_from_file(ProjectSettings.globalize_path(path_name))
 	if source==null:quit(1);return
@@ -219,13 +225,14 @@ func _initialize():
 		var row=list.get_csv_line()
 		if row.size()>=3:names[int(row[0])]=[row[1],row[2]]
 	var start=209+(sheet-31)*8 if sheet>=31 else FIRST+(sheet-1)*8
-	if sheet>=41:start=273+(sheet-41)*8
+	if sheet>=61:start=337+(sheet-61)*8
+	elif sheet>=41:start=273+(sheet-41)*8
 	if "--write" in args and not scenery and not names.has(start+7):
 		printerr("Missing species definitions")
 		quit(1)
 		return
 	if scenery and "--write" in args:DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SCENERY))
-	var extent=98 if sheet==9 else 54 if scenery else SIZE
+	var extent=98 if sheet in [9,71] else 54 if scenery else SIZE
 	var preview=Image.create_empty(4*extent,4*extent,false,Image.FORMAT_RGBA8)
 	preview.fill(Color("abcbbf"))
 	for i in 16:
@@ -241,7 +248,7 @@ func _initialize():
 			if img.save_png(ProjectSettings.globalize_path(path))!=OK:quit(1);return
 		print("%02d"%i," ",slot.bounds," ",slot.area)
 	if "--write" not in args or "--preview" in args:
-		var zoom=2 if sheet==9 else 4 if scenery else 3
+		var zoom=2 if sheet in [9,71] else 4 if scenery else 3
 		preview.resize(extent*4*zoom,extent*4*zoom,Image.INTERPOLATE_NEAREST)
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(PREVIEWS))
 		if preview.save_png(ProjectSettings.globalize_path(PREVIEWS+"sheet%02d.png"%sheet))!=OK:quit(1);return

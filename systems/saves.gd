@@ -1,27 +1,63 @@
 extends RefCounted
-const VERSION=8
-const PREVIOUS_FILES=["windbell17.json","windbell16.json","windbell15.json","windbell14.json"]
-const CURRENT_NAME="windbell18.json"
+const VERSION=9
+const PREVIOUS_FILES=["windbell18.json","windbell17.json","windbell16.json","windbell15.json","windbell14.json"]
+const CURRENT_NAME="windbell19.json"
 const UNIT_FIELDS=["id","uid","lv","xp","iv","gear","moves","books","hp","favorite"]
+
+static func pack_units(units):
+	var packed=[]
+	for unit in units:
+		var item={}
+		for key in UNIT_FIELDS:
+			if unit.has(key):item[key]=unit[key]
+		packed.append(item)
+	return packed
 
 static func snapshot(g):
 	var data={
 		"version":VERSION,"bells":g.story.bells,"scores":g.story.scores,"chests":g.story.chests,"finished":g.story.finished,
-		"units":[],"coins":g.coins,"bag":g.Inventory.totals(g),"active":g.active,"next_uid":g.next_uid,
+		"units":pack_units(g.units),"coins":g.coins,"bag":g.Inventory.totals(g),"active":g.active,"next_uid":g.next_uid,
 		"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y],
-		"exhibits":g.museum.stages.duplicate(),
+		"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),
 		"river":g.river.serialize(),"rail":g.rail.serialize(),"post":g.post.serialize(),"work":g.work.serialize(),
 		"records":g.records.serialize(g),"saved_at":int(Time.get_unix_time_from_system())
 	}
-	for unit in g.units:
-		var item={}
-		for key in UNIT_FIELDS:
-			if unit.has(key):item[key]=unit[key]
-		data.units.append(item)
 	data.realm={"trails":g.guide.stages,"track":g.guide.tracked,"sea":g.sea.flags,"harbor":g.port.flags,"survey":g.port.survey,"quiet":g.story.quiet}
 	for k in ["room","day","minutes","delivered","defeated","muted"]:data.realm[k]=g.realm.get(k)
 	data.realm.minutes=int(data.realm.minutes)
 	return data
+
+# A load restores live combat fields for display. Do not persist those
+# transient values when copying a manual slot into the current autosave.
+static func publish_loaded(g,a):
+	var data=a.duplicate()
+	data.units=pack_units(a.units)
+	data.erase("checkpoint_time")
+	return write(g,g.path,data)
+
+# Cache only the small menu card for a validated file. Always compare the
+# contents, including edits within one second. Loading still validates anew.
+static func remember(g,file,digest,a):
+	var card={
+		"checkpoint_time":a.get("checkpoint_time",0),"saved_at":a.get("saved_at",0),
+		"realm":{"room":a.realm.room,"day":a.realm.day,"minutes":a.realm.minutes},
+		"lead":a.units[a.active].duplicate(true),"count":a.units.size(),
+		"zone":a.zone,"coins":a.coins,"badges":a.badges
+	}
+	g.save_cards[file]=[digest,card]
+	return card
+
+static func card(g,path):
+	for suffix in ["",".bak",".tmp",".bak.tmp"]:
+		var file=ProjectSettings.globalize_path(path+suffix)
+		if not FileAccess.file_exists(file):continue
+		var text=FileAccess.get_file_as_string(file)
+		var digest=text.sha256_text()
+		var known=g.save_cards.get(file)
+		if known and known[0]==digest:return [known[1],suffix]
+		var a=validate(g,parse_text(text))
+		if a!=null:return [remember(g,file,digest,a),suffix]
+	return [null,""]
 
 # Keep a bounded set of pre-switch snapshots, independent from the single
 # rolling .bak. Ordinary walking and quick saves never rotate these copies.
@@ -34,7 +70,7 @@ static func checkpoints(g):
 static func history_pages(g):
 	var rows=[]
 	for path in checkpoints(g):
-		var data=recover(g,path)[0]
+		var data=card(g,path)[0]
 		rows.append({"path":path,"stamp":data.get("checkpoint_time",0) if data else -1})
 	rows.sort_custom(func(a,b):return a.stamp>b.stamp)
 	return rows
@@ -91,9 +127,9 @@ static func write(g,path,data):
 	if not encoded or not data.get("units") is Array or data.units.is_empty():return false
 	if original==encoded and g.trusted.get(file)==original:return true
 	if original and g.trusted.get(file)!=original:
-		var current=parse(file)
+		var current=parse_text(original)
 		if current is Dictionary and current.get("version",VERSION) is int and current.get("version",VERSION)>VERSION:return false
-		if read(g,file)!=null:g.trusted[file]=original
+		if validate(g,current)!=null:g.trusted[file]=original
 	var tmp=file+".tmp"
 	var f=FileAccess.open(tmp,FileAccess.WRITE)
 	if not f:return false
@@ -102,12 +138,14 @@ static func write(g,path,data):
 	var ok=f.get_error()==OK
 	f.close()
 	if not ok or FileAccess.get_file_as_string(tmp)!=encoded:return false
-	if read(g,tmp)==null:return false
+	var verified=validate(g,parse_text(encoded))
+	if verified==null:return false
 	if original and original==g.trusted.get(file):
 		if DirAccess.copy_absolute(file,file+".bak.tmp")!=OK:return false
 		if DirAccess.rename_absolute(file+".bak.tmp",file+".bak")!=OK:return false
 	if DirAccess.rename_absolute(tmp,file)!=OK:return false
 	g.trusted[file]=encoded
+	if path!=g.path:remember(g,file,encoded.sha256_text(),verified)
 	return true
 
 static func unique_range(list,low,high):
@@ -144,8 +182,11 @@ static func normalize(v):
 	return v
 static func parse(path):
 	if not FileAccess.file_exists(path):return null
+	return parse_text(FileAccess.get_file_as_string(path))
+
+static func parse_text(text):
 	var j=JSON.new()
-	if j.parse(FileAccess.get_file_as_string(path))!=OK:return null
+	if j.parse(text)!=OK:return null
 	return normalize(j.data)
 static func ints(arr,n,high):
 	if not arr is Array or arr.size()!=n:return false
@@ -202,15 +243,17 @@ static func postal_ok(g,a,info):
 	return true
 
 static func read(g,file):
-	var a=parse(file)
-	if not a is Dictionary or a.get("version") not in [4,5,6,7,VERSION]:return null
+	return validate(g,parse(file))
+
+static func validate(g,a):
+	if not a is Dictionary or a.get("version") not in [4,5,6,7,8,VERSION]:return null
 	if not a.get("saved_at",0) is int or a.get("saved_at",0)<0:return null
 	if not a.get("checkpoint_time",0) is int or a.get("checkpoint_time",0)<0 or a.get("checkpoint_time",0)>32503680000000:return null
 	if not a.get("units") is Array or a.units.is_empty():return null
 	for k in ["active","zone","coins","next_uid","badges"]:
 		if not a.get(k) is int or a[k]<0:return null
 	if a.zone>=g.db.d.zones.size() or a.badges>2 or a.active>=mini(g.db.rules.max_party,a.units.size()):return null
-	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else [100] if a.version==7 else []
+	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else [100] if a.version==7 else [128] if a.version==8 else []
 	if a.get("bag") is Array and a.bag.size() in sizes and ints(a.bag,a.bag.size(),99999999):
 		while a.bag.size()<g.db.d.items.size():a.bag.append(0)
 	if not ints(a.get("bag"),g.db.d.items.size(),99999999) or not ints(a.get("pos"),2,30) or not a.get("claimed") is Array:return null
@@ -225,6 +268,9 @@ static func read(g,file):
 		if not u.get("books",[]) is Array:return null
 		for mid in u.get("books",[]):
 			if not mid is int or not g.db.book_ok(u,mid) or u.books.count(mid)>1:return null
+		# Competition-only values are never authoritative for an adventure unit.
+		u.erase("league_stats")
+		u.erase("league_form")
 		u.species=g.db.number(u)
 		g.db.reset(u)
 		var valid=true
@@ -291,15 +337,27 @@ static func read(g,file):
 		a.exhibits.fill(0)
 		if a.get("work") is Dictionary and a.work.get("ready") is Array and a.work.ready.size()==g.db.d.isles.size()*g.work.BEDS.length():
 			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
+	if a.version<9:
+		if a.zone>=g.db.sand.origin or room>=g.db.sand.origin or info.get("track",0)>=g.db.sand.task:return null
+		var fresh_sand=preload("res://systems/sand_state.gd").new()
+		fresh_sand.setup(g.db)
+		a.sand=fresh_sand.serialize()
+		if a.version==8:
+			if not a.get("work") is Dictionary or not a.work.get("ready") is Array or not a.get("exhibits") is Array:return null
+			if a.exhibits.size()!=g.db.sand.origin-g.db.rail.origin:return null
+			var beds=(g.db.d.isles.size()+g.db.d.fishways.size())*g.work.BEDS.length()
+			if a.work.ready.size()!=beds:return null
+			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
+			while a.exhibits.size()<g.db.d.exhibits.size():a.exhibits.append(0)
 	a.version=VERSION
-	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.museum.valid(g.db,a):return null
+	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.sand.valid(g.db,a) or not g.museum.valid(g.db,a):return null
 	var old_room=g.realm.room
 	g.realm.room=info.get("room",0)
 	var z=g.zone
 	g.zone=a.zone
 	var loc=Vector2i(a.pos[0],a.pos[1])
 	var bad=g.port.wall(g.realm.room,loc) if g.realm.room>=3 else g.blocked(loc)
-	if not room and a.zone>=g.db.river.origin and g.story.tile(a.zone,loc)==":":
+	if not room and a.zone>=g.db.river.origin and a.zone<g.db.sand.origin and g.story.tile(a.zone,loc)==":":
 		bad=not bool(a.river.opened&(1<<(a.zone-g.db.river.origin)))
 	if g.realm.room==0 and a.zone==0 and not legacy:
 		for i in 4:
@@ -316,7 +374,7 @@ static func read(g,file):
 		var upper=g.db.d.zones.size()-1 if key=="chests" else g.db.mail.origin-1
 		if not unique_range(a.get(key,[]),2,upper):return null
 	for chest in a.get("chests",[]):
-		if chest>=g.db.river.origin and not a.river.opened&(1<<(chest-g.db.river.origin)):return null
+		if chest>=g.db.river.origin and chest<g.db.sand.origin and not a.river.opened&(1<<(chest-g.db.river.origin)):return null
 	return a
 static func recover(g,path):
 	for suffix in ["",".bak",".tmp",".bak.tmp"]:
@@ -394,6 +452,7 @@ static func restore(g,a):
 		g.records=preload("res://systems/records.gd").new()
 		g.records.restore(g,a.get("records",{}))
 		g.rail.restore(a.get("rail",{}))
+		g.sand.restore(g.db,a.get("sand",{}))
 		g.river.restore(g,a.get("river",{}))
 		g.museum.restore(g.db,a.get("exhibits",[]))
 		g.post.setup(g.db)

@@ -7,8 +7,10 @@ const Progress=preload("res://systems/progress.gd")
 const Saves=preload("res://systems/saves.gd")
 const World=preload("res://systems/world.gd")
 var db=preload("res://systems/catalog.gd").new()
+var league=preload("res://systems/league.gd").new()
 var rail=preload("res://systems/rail.gd").new()
 var museum=preload("res://systems/museum.gd").new()
+var sand=preload("res://systems/sand.gd").new()
 var river=preload("res://systems/river.gd").new()
 var post=preload("res://systems/post.gd").new()
 var work=preload("res://systems/workshop.gd").new()
@@ -28,6 +30,7 @@ var path="user://"+Saves.CURRENT_NAME
 var records=preload("res://systems/records.gd").new()
 var slots=preload("res://systems/slots.gd").new()
 var trusted={}
+var save_cards={}
 var recovery=""
 var save_notice=0.0
 var restraint=true
@@ -83,6 +86,7 @@ func _ready():
 	story.setup(db)
 	post.setup(db)
 	river.setup(db)
+	sand.setup(db)
 	museum.restore(db)
 	work.setup(db)
 	port.setup(db)
@@ -148,7 +152,7 @@ func menu(key):
 	member=active
 	panels.open(self)
 	if key=="omens":myths.open(self)
-	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin)
+	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin,zone>=db.sand.origin)
 func size_of():
 	match mode:
 		"team":return units.size()
@@ -166,6 +170,9 @@ func _input(e):
 		return
 	if e is InputEventKey:ui.pointer=Vector2(-1,-1)
 	elif e is InputEventMouse:ui.pointer=e.position
+	if mode=="league":
+		league.input(self,e)
+		return
 	if prep.visible:
 		prep.input(self,e)
 		return
@@ -191,6 +198,7 @@ func _input(e):
 		if e is InputEventKey and e.pressed and not e.echo or e is InputEventMouseButton and e.pressed:inspect_turn=false
 		return
 	if mode in ["album","identify"]:museum.input(self,e);return
+	if mode in ["dig","revive","sand_prompt"]:sand.input(self,e);return
 	if mode=="fishway":river.pool.input(self,e);return
 	if mode=="river_prompt":river.prompt_input(self,e);return
 	if mode=="lamps":post.lamps.input(self,e);return
@@ -236,6 +244,7 @@ func _input(e):
 		elif ok:audio.cue(self,"click")
 	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
 	if mode=="atlas":
+		if k==KEY_L and guide.sand_page:guide.open_sand_log(self);return
 		if k==KEY_L and guide.river_page:guide.open_river_log(self);return
 		if k==KEY_TAB:
 			guide.cycle_chart(self)
@@ -258,6 +267,7 @@ func _input(e):
 		return
 	if mode in ["dialog","tune"]:
 		if realm.pending>=0:
+			if k==KEY_R:realm.toggle_scale(self);return
 			if k==KEY_ESCAPE:realm.pending=-1
 			elif ok and story.page+1>=story.lines.size():
 				realm.trainer=realm.pending
@@ -277,7 +287,8 @@ func _input(e):
 		elif k==KEY_ESCAPE:ui.settings(self)
 		elif k==KEY_T:realm.rest(self)
 		elif k==KEY_L:
-			if zone>=db.river.origin:guide.open_river_log(self)
+			if zone>=db.sand.origin:guide.open_sand_log(self)
+			elif zone>=db.river.origin:guide.open_river_log(self)
 			else:menu("journal")
 		elif k==KEY_C:work.open(self)
 		elif k==KEY_R:
@@ -338,6 +349,12 @@ func _input(e):
 	panels.input(self,k,ok,x,y,menus)
 
 func _process(dt):
+	if mode=="league":
+		t+=dt
+		league.tick(self,dt)
+		audio.tick(self,dt)
+		canvas.queue_redraw()
+		return
 	if units.size() and mode not in ["title","options","pick","slots"]:records.seconds+=dt
 	if save_notice>0:save_notice-=dt
 	if playing():
@@ -391,6 +408,7 @@ func _process(dt):
 	canvas.queue_redraw()
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if mode=="league":league.link.close();return
 		if mode in ["title","pick","battle"]:return
 		if mode=="options" and ui.origin!="map":return
 		if mode=="slots" and slots.origin!="map":return

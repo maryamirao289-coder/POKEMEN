@@ -20,7 +20,7 @@ func go():
 	seed(2295)
 	root_path=file.get_basename()
 	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(root_path))==OK)
-	file=root_path+"/windbell18.json"
+	file=root_path+"/windbell19.json"
 	legacy=root_path+"/windbell14.json"
 	boot()
 	key(KEY_SPACE)
@@ -70,6 +70,19 @@ func go():
 	key(KEY_ENTER)
 	assert(g.Saves.read(g,slot).coins==498 and g.Saves.read(g,slot+".bak").coins==311)
 	key(KEY_ESCAPE)
+	# A second writer can change a save within the same filesystem tick.
+	# Same-size edits must invalidate the small card without trusting it at load.
+	var same_size=FileAccess.get_file_as_string(slot).replace('"coins":498','"coins":499')
+	put(slot,same_size)
+	key(KEY_F6)
+	assert("金币 499" in g.slots.rows[0].detail)
+	key(KEY_F9)
+	put(slot,same_size.replace('"coins":499','"coins":497'))
+	key(KEY_ENTER)
+	assert(g.coins==497 and g.mode=="map")
+	var persisted=g.Saves.parse(file)
+	assert(not persisted.units[0].has("energy") and not persisted.units[0].has("state"))
+	g.coins=498
 	put(slot,"partial")
 	key(KEY_F6)
 	assert(g.slots.rows[0].backup)

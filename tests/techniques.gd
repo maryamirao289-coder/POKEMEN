@@ -130,5 +130,5 @@ func go():
 	selector()
 	g.free()
 	await create_timer(0.2).timeout
-	print("PASS TECHNIQUES 9 battle effects, shield relay, wild-only restraint, 12 balls + supplies, numeric & pointer paging")
+	print("PASS TECHNIQUES 9 battle effects, shield relay, wild-only restraint, 20 balls + supplies, numeric & pointer paging")
 	quit()

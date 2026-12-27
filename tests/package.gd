@@ -22,33 +22,41 @@ func go():
 	game.ui.effects=false
 	var db=game.db
 	assert(not str(version).is_empty())
-	assert(db.dex.size()==642 and db.d.spirits.size()==337 and db.d.skills.size()==240)
-	assert(db.d.items.size()==128 and db.d.recipes.size()==60)
-	assert(game.audio.scores.size()==33 and db.d.sounds.size()==43)
+	assert(db.dex.size()==786 and db.d.spirits.size()==409 and db.d.skills.size()==264)
+	assert(db.d.items.size()==156 and db.d.recipes.size()==80 and db.balls.size()==20)
+	assert(game.audio.scores.size()==41 and db.d.sounds.size()==43)
 	for entry in game.audio.scores+db.d.sounds:
 		var stream=game.audio.fetch(entry.source,false)
 		assert(stream and stream.get_length()>0.03,entry.source)
-	for sheet in range(9,17)+[49,50,51,52,53]:
+	for sheet in range(9,17)+range(49,54)+range(70,76):
 		for icon in 16:
 			var path="res://assets/scenery/tile-%02d-%02d.png"%[sheet,icon]
 			var image=load(path)
 			assert(image and image.get_width()>=8,path)
-	var opening=load("res://assets/panoramas/title-river.png")
-	assert(opening and opening.get_size()==Vector2(480,270))
-	for index in 44:
+	for theme in ["river","sand"]:
+		var opening=load("res://assets/panoramas/title-"+theme+".png")
+		assert(opening and opening.get_size()==Vector2(480,270))
+	for index in 56:
 		var path="res://assets/panoramas/scene-%02d.png"%index
 		var image=load(path)
 		assert(image and image.get_width()>=480,path)
-	for filename in ["art-source/isles/README.md","tools/compose.py","README.md","local-archive/v16-qa/build.log","Play/Windbell-v15.exe"]:
+	for filename in ["art-source/isles/README.md","art-source/sand/sand-01.png","tools/compose.py","tests/sand.gd","tests/league.gd","README.md","local-archive/v16-qa/build.log","Play/Windbell-v15.exe"]:
 		assert(not FileAccess.file_exists("res://"+filename),filename)
 	assert(not FileAccess.file_exists("res://tests/harness.gd"))
 	assert(not FileAccess.file_exists("res://tests/manuals.gd"))
 	assert(FileAccess.file_exists("res://data/rail.json"))
-	assert(db.d.railstops.size()==8 and db.books.size()==60)
+	assert(db.d.railstops.size()==8 and db.books.size()==72)
 	assert(FileAccess.file_exists("res://data/river.json"))
-	assert(db.river.origin==30 and db.d.fishways.size()==8 and db.d.zones.size()==38)
-	assert(db.d.itinerary.size()==45 and db.d.quests.size()==54)
-	assert(db.d.exhibits.size()==16 and db.d.harbor.size()==38)
+	assert(db.river.origin==30 and db.d.fishways.size()==8 and db.d.zones.size()==46)
+	assert(db.d.itinerary.size()==54 and db.d.quests.size()==65)
+	assert(db.d.exhibits.size()==24 and db.d.harbor.size()==46)
+	assert(FileAccess.file_exists("res://data/sand.json"))
+	assert(db.sand.origin==38 and db.d.ruins.size()==8 and db.d.strata.size()==16)
+	assert(db.d.echoes.size()==8 and db.d.relics.size()==8 and db.d.learn.size()==8420)
+	assert(db.d.lineups.size()==12 and db.d.cups.size()==3)
+	for row in db.d.ruins:
+		for code in "XWQONKIHTBabc":assert(game.guide.point(game,row.zone,code).x>=0)
+		assert(game.guide.point(game,-row.zone,"D").x>=0)
 	for hall in db.d.exhibits:
 		assert(game.post.arrive(game,hall.zone,"I").x>=0)
 		assert(game.post.arrive(game,-hall.zone,"X").x>=0)
@@ -133,11 +141,43 @@ func go():
 	input.keycode=KEY_T
 	restored._input(input)
 	assert(restored.Saves.read(restored,file).work.plan==restored.choice)
+	restored.sand.travel(restored,[db.sand.origin,"X"])
+	assert(restored.zone==db.sand.origin and not restored.blocked(restored.pos))
+	restored.sand.activate(restored,"N")
+	restored.sand.activate(restored,"W")
+	assert(restored.mode=="dig")
+	var excavation=restored.sand.excavation
+	for i in excavation.board.length():
+		if restored.mode!="dig":break
+		excavation.hint(restored)
+		excavation.hint(restored)
+	assert(restored.sand.open(0) and restored.Saves.read(restored,file).sand.opened==1)
+	var untouched=FileAccess.get_sha256(file)
+	restored.ui.title(restored)
+	input.keycode=KEY_P
+	restored._input(input)
+	var arena=restored.league
+	assert(restored.mode=="league" and arena.page=="home")
+	arena.dispatch(restored,"local")
+	arena.start_session()
+	assert(arena.page=="build" and arena.rules.valid_team(arena.rosters[0]))
+	arena.ready()
+	assert(arena.page=="cover" and arena.side==1)
+	arena.uncover()
+	arena.ready()
+	assert(arena.fight and arena.page=="cover")
+	for turn in 2:
+		arena.uncover()
+		arena.choose(arena.fight.computer(arena.side,2))
+		arena.confirm_yes(restored)
+	assert(arena.page=="replay" and untouched==FileAccess.get_sha256(file))
+	arena.leave(restored)
+	restored.mode="map"
 	restored.encounter(db.d.spirits.back().id,43)
 	assert(restored.mode=="battle")
 	restored.free()
-	for tail in ["",".tmp",".bak",".bak.tmp"]:
+	for tail in ["",".tmp",".bak",".bak.tmp",".league",".league.tmp",".league.bak"]:
 		if FileAccess.file_exists(file+tail):DirAccess.remove_absolute(file+tail)
 	await create_timer(0.4).timeout
-	print("PASS PACKAGED: 642 sprites, 208 tiles, 44 scenes + title, 76 audio files, 240 skills, starter, isolated save, reload, 8 rail and 8 river maps, 16 museums, fishway, stamp, finder, recipe pin, final family battle")
+	print("PASS PACKAGED: 786 sprites, 304 tiles, 56 scenes + 2 titles, 84 audio files, 264 skills, starter, save/reload, 24 museums, stamp, fishway, recipe pin, sand excavation, hotseat PvP turn, final family battle")
 	quit()

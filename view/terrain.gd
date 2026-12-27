@@ -1,6 +1,7 @@
 extends RefCounted
 # Deterministic pixel terrain. The computed tiles are also the collision map.
 # No calls to the gameplay RNG. A new frame only animates water and foliage.
+const Dunes=preload("res://view/dunes.gd")
 var img:Image
 var grid:Array
 var c={}
@@ -33,7 +34,7 @@ func setup(rows,colors):
 	for key in colors:
 		if key!="id":c[key]=Color(colors[key])
 	forested=z in [0,1,2,7,9,11,12,14,16,18,19,21,23,25,26,29,30,31,32,33,34,37]
-	warm=z in [3,4,5,6,10,15,17,22,24,31,33]
+	warm=z in [3,4,5,6,10,15,17,22,24,31,33,38,39,40,41,42,43,44,45]
 	for j in 17:
 		for i in 30:
 			var s=sample(i,j)
@@ -45,7 +46,7 @@ func setup(rows,colors):
 					blades.append(Vector3i(i*16,j*16,s))
 				".":
 					if s%11==0:glints.append(Vector3i(i*16,j*16,s))
-				"H","L","N","B","R":landmarks.append([tile,i*16+8,j*16+12])
+				"H","L","N","B","R","E":landmarks.append([tile,i*16+8,j*16+12])
 
 func build():
 	img=Image.create(480,272,false,Image.FORMAT_RGB8)
@@ -56,7 +57,16 @@ func build():
 			var s=sample(i,j)
 			var x=i*16
 			var y=j*16
-			if z>=30:
+			if z>=38:
+				match tile:
+					"#":Dunes.wall(self,i,j,s)
+					"~":water(i,j,s)
+					"=":bridge(i,j,s)
+					"g":grass_floor(i,j,s)
+					"X","Y","V","U","D","I","p":road(i,j,s)
+					_:Dunes.floor_tile(self,x,y,s)
+				continue
+			if z>=30 and z<38:
 				if tile in [":","O","B","F"]:
 					shoal(i,j,s)
 					continue
@@ -91,7 +101,7 @@ func build():
 				".":
 					if s%7==0 or s%17==1:detail(x,y,s)
 				"~":
-					if s%8==1 and z in [0,1,2,4,7,9,11,13,14,16,19,25,26,30,31,32,37]:lily(x+8,y+10,s)
+					if s%8==1 and z in [0,1,2,4,7,9,11,13,14,16,19,25,26,30,31,32,37,39]:lily(x+8,y+10,s)
 	for j in 17:
 		for i in 30:
 			if grid[j][i] in ["p","="] and (j==0 or j==16 or i==0 or i==29):
@@ -135,11 +145,13 @@ func floor_tile(x,y,s):
 		rect(x+2,y+3,8+s%7,2,c.ground.darkened(0.13))
 	if code(i-1,j)=="#":rect(x,y,2,16,c.ground.darkened(0.14))
 
-func path_tile(i,j):return code(i,j) in ["p","=","h","H","N","B","L","A","D","l","T","Q","O",""]
+func path_tile(i,j):
+	if z>=38:return code(i,j) in ["p","=","X","Y","V","U","D","I",""]
+	return code(i,j) in ["p","=","h","H","N","B","L","A","D","l","T","Q","O",""]
 func road(i,j,s):
 	var x=i*16
 	var y=j*16
-	var main=i==10 or j==10 or (z<2 and j==9)
+	var main=z>=38 or i==10 or j==10 or (z<2 and j==9)
 	var paving=c.trail if main else c.trail.lerp(c.ground,0.23)
 	var rim=paving.lerp(c.ground,0.45).darkened(0.13)
 	var dusty=paving.lerp(c.ground,0.26)
@@ -192,7 +204,12 @@ func water(i,j,s):
 	var left=code(i-1,j) not in ["~","=",""]
 	var right=code(i+1,j) not in ["~","=",""]
 	rect(x,y,16,16,c.water)
-	if z>=30:
+	if z>=38:
+		Dunes.pool(self,i,j,s,top,bottom,left,right)
+		if z==42:
+			shore=Color("ffbd5a")
+			foam=Color("ffef90")
+	elif z>=30:
 		river_surface(i,j,s,top,bottom,left,right)
 	if z in [18,24,29] and s%4==1:
 		for k in 3:rect(x+2+k*2,y+6-k,4+k,1,shore)
@@ -220,7 +237,7 @@ func water(i,j,s):
 			rect(a+d,y,1,16,shore)
 			rect(a+d*2,y+3+s%6,1,5,shore)
 			rect(a+d,y+s%9,1,3,foam)
-			if s%3==0 and z not in [3,5,6,10]:
+			if s%3==0 and z not in [3,5,6,10,42]:
 				for k in 3:
 					var h=3+(s+k)%5
 					rect(a+d*k,y+10-h,1,h,c.shade)

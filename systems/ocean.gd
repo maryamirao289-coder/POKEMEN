@@ -42,7 +42,7 @@ func interact(g,c):
 			g.mode="cast"
 			g.moving=false
 		_:g.msg("靠近标记按 E。南侧出口返航。")
-func inland(g):return not g.realm.room and g.zone>=g.db.river.origin
+func inland(g):return not g.realm.room and g.zone>=g.db.river.origin and g.zone<g.db.sand.origin
 func fishery(g):
 	return g.db.d.fisheries[g.zone-g.db.river.origin] if inland(g) else g.db.d.ocean[g.realm.room-11]
 func fish_id(g):

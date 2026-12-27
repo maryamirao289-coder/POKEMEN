@@ -28,8 +28,8 @@ func go():
 	assert(false,"Override go in a test")
 func _finalize():
 	if not file:return
-	var base=ProjectSettings.globalize_path(file)
-	for tail in ["",".legacy",".slot1",".slot2",".slot3",".checkpoint1",".checkpoint2",".checkpoint3"]:
+	var base=ProjectSettings.globalize_path(file) # isolated fixture, never user://
+	for tail in ["",".legacy",".league",".slot1",".slot2",".slot3",".checkpoint1",".checkpoint2",".checkpoint3"]:
 		for ext in ["",".tmp",".bak",".bak.tmp"]:
 			if FileAccess.file_exists(base+tail+ext):
 				DirAccess.remove_absolute(base+tail+ext)
@@ -51,6 +51,12 @@ func open_river():
 		data.turns[r.id]=g.river.pool.distance(r.initial,r.ladder)
 		data.best[r.id]=data.turns[r.id]
 	g.river.restore(g,data)
+func open_sand():
+	for row in g.db.d.ruins:
+		if row.duel and row.zone not in g.realm.defeated:g.realm.defeated.append(row.zone)
+		g.sand.met|=1<<row.id
+		g.sand.opened|=1<<row.id
+		g.sand.boards[row.id]=g.db.d.strata[row.id].pattern
 func shot(name):
 	if DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().is_empty():return
 	g.timer=0

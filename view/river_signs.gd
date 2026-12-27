@@ -52,13 +52,31 @@ func draw_signs():
 		var x=data[1]
 		var y=data[2]
 		var w=data[3]
-		var top=y-(39 if w<50 else 37)
-		var points=[Vector2(x-w/2,top),Vector2(x-w/2,y+6),Vector2(x-w-24,y-16),Vector2(x+24,y-16)]
+		# Use the clickable sprite, including its hat or roof, as the anchor.
+		# A fixed offset would collide with taller actors and put their
+		# labels at the feet of a different landmark.
+		var top=y-23
+		var bottom=y+4
+		var width=20
+		var hovered=false
+		for region in g.ui.signs:
+			if region[1]!=data[6]:continue
+			top=mini(top,int(region[0].position.y-view.offset.y))
+			bottom=maxi(bottom,int(region[0].end.y-view.offset.y))
+			width=maxi(width,ceili(region[0].size.x/2))
+			if region[0].has_point(g.ui.pointer):hovered=true
+		var points=[Vector2(x-w/2,top-18),Vector2(x-w/2,bottom+4),Vector2(x-w-width-4,y-16),Vector2(x+width+4,y-16)]
 		if y+view.offset.y<48 or y+view.offset.y>265:continue
-		for corner in points:
+		for i in points.size():
+			var corner=points[i]
 			corner.x=clampi(corner.x,2,478-w)
 			var area=Rect2(corner+view.offset,Vector2(w,14))
-			if not clear_area(area):continue
-			chip(data[0],corner.x,corner.y,w,data[4],data[5],data[7])
+			if not clear_area(area.grow(1)):continue
+			hovered=hovered or area.has_point(g.ui.pointer)
+			var shade=GOLD if hovered else data[4]
+			chip(data[0],corner.x,corner.y,w,shade,INK if hovered else data[5],data[7])
+			for j in 3:
+				if i<2:r(corner.x+w/2-2+j,corner.y+14+j if i==0 else corner.y-1-j,5-j*2,1,shade)
+				else:r(corner.x+w+j if i==2 else corner.x-1-j,corner.y+5+j,1,5-j*2,shade)
 			g.ui.signs.append([area,data[6]])
 			break

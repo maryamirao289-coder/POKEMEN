@@ -6,8 +6,13 @@ func go():
 	key(KEY_ENTER)
 	clear_text()
 	var args=OS.get_cmdline_user_args()
-	var data={"capture":[],"weather":[],"affinity":[]}
-	for family in [2,131,273,277,336]:
+	var data={"capture":[],"weather":[],"affinity":[],"codes":[],"pools":[]}
+	var rules=preload("res://systems/league_rules.gd").new(g.db)
+	for s in g.db.d.spirits:data.pools.append(rules.moves(s.id))
+	for size in rules.sizes:
+		rules.size=size
+		for group in g.db.d.lineups:data.codes.append(rules.team_code(rules.create_team(group.id)))
+	for family in [2,131,273,277,336,337,352,363,388,399,403,408]:
 		g.encounter(family,23)
 		var target=g.db.number(g.enemy)
 		var limit=g.db.stat(g.enemy,0)
@@ -21,7 +26,8 @@ func go():
 			g.enemy.state="毒" if active else ""
 			g.lead().id=[0,273,277,336][mode%4]
 			g.enemy.energy=mode%(g.db.rules.energy_max+1)
-			var water="水" in g.db.types(g.enemy.id).split("/")
+			var affinities=g.db.types(g.enemy.id).split("/")
+			var water="水" in affinities
 			var charged=g.enemy.energy==g.db.rules.energy_max
 			var shared=false
 			for element in g.db.types(g.lead().id).split("/"):
@@ -30,7 +36,7 @@ func go():
 			g.enemy.hp=[1,limit,g.db.tech.low_hp*limit/100,randi_range(1,limit)][mode%4]
 			var values=[]
 			for id in g.db.balls:values.append(g.Combat.chance(g,id))
-			data.capture.append([g.enemy.hp,limit,g.turn,g.enemy.sky,g.realm.night(),active,fresh,g.db.rare(family),water,charged,shared,values])
+			data.capture.append([g.enemy.hp,limit,g.turn,g.enemy.sky,g.realm.night(),active,fresh,g.db.rare(family),water,charged,shared,"草" in affinities,"影" in affinities,"火" in affinities or "岩" in affinities,g.db.evolved(g.enemy),values])
 	for zone in g.db.d.zones.size():
 		g.realm.room=0
 		g.zone=zone

@@ -70,13 +70,13 @@ func refresh(g):
 	rows=[]
 	for i in sources[page].files.size():
 		var file=path(g,i)
-		var result=g.Saves.recover(g,file)
+		var result=g.Saves.card(g,file)
 		var a=result[0]
 		var row={"valid":a!=null,"exists":g.Saves.available(file),"backup":not result[1].is_empty()}
 		if a!=null:
 			row.name=g.port.NAMES[a.realm.room] if a.realm.room else g.db.d.zones[a.zone].name
-			row.lead=a.units[a.active]
-			row.detail="同行 Lv.%d     伙伴 %d     金币 %d     徽章 %d"%[row.lead.lv,a.units.size(),a.coins,a.badges]
+			row.lead=a.lead
+			row.detail="同行 Lv.%d     伙伴 %d     金币 %d     徽章 %d"%[row.lead.lv,a.count,a.coins,a.badges]
 			var timestamp=a.get("saved_at",0)
 			row.time="第 %d 天   %s"%[a.realm.day,g.realm.format_time(a.realm.minutes)]
 			if timestamp>0 and timestamp<32503680000:
@@ -125,6 +125,7 @@ func manage(g,k,ok,y):
 				success=false
 				break
 		g.trusted.erase(ProjectSettings.globalize_path(file))
+		for ext in [".bak.tmp",".tmp",".bak",""]:g.save_cards.erase(ProjectSettings.globalize_path(file+ext))
 		refresh(g)
 		g.note="此记录已删除，自动档不受影响" if success else "删除失败，原槽位已重新检查"
 	elif pending in ["保存","覆盖"]:
@@ -139,7 +140,7 @@ func manage(g,k,ok,y):
 			refresh(g)
 		elif not g.Saves.checkpoint(g):
 			g.note="无法留存当前进度，读取已取消。"
-		elif g.Saves.write(g,g.path,data[0]):
+		elif g.Saves.publish_loaded(g,data[0]):
 			g.Saves.restore(g,data[0])
 			g.save_error=false
 			g.recovery=""

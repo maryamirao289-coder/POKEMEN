@@ -128,7 +128,7 @@ func props(z):
 		for x in range(6,24):
 			var p=Vector2i(x,y)
 			var code=g.port.tile(z,p)
-			if code in "WGJUX" or (code=="f" and y<13):items.append([p,code])
+			if code in "WGJUXD" or (code=="f" and y<13):items.append([p,code])
 	objects[z]=items
 	return items
 
@@ -151,6 +151,9 @@ func exhibit(row,c,point,kind):
 		if point.y==6:
 			if point.x in [6,23]:
 				var item=row.west if point.x==6 else row.east
+				if row.zone>=db.sand.origin:
+					scenery(73,8+(row.id+point.x)%8,x,y)
+					return
 				scenery(52,item,x+(8 if point.x==6 else -8),y,Color.WHITE,point.x==23)
 			if point.x in [11,18]:scenery(52,row.left_vase if point.x==11 else row.right_vase,x,y)
 		elif point.y==12:
@@ -173,6 +176,13 @@ func exhibit(row,c,point,kind):
 			for i in 4:r(x-4+i,y-10+i,9-i*2,2,PAPER)
 			width=24
 			height=15
+		"D":
+			width=29
+			height=39
+			scenery(73,10,x,y)
+			if g.sand.jobs[row.zone-db.sand.origin]==2:
+				for i in 4:star(x-10+i*6,y-5-posmod(int(12*time)+i*5,21),MINT)
+			cue(x,y-height,point,"复原",g.sand.jobs[row.zone-db.sand.origin]==3)
 		"G":
 			view.actors.actor(x,y,true,"",-1,row)
 			height=26
@@ -191,10 +201,14 @@ func exhibit(row,c,point,kind):
 			r(x-5,y-5,10,3,CREAM)
 			r(x-13,y-9,26,3,EDGE)
 			r(x-12,y-9,24,2,c.tip)
-			scenery(53,id,x,y-8)
+			souvenir(id,x,y-8)
 			if not book.evidence(id,book.OBJECT) and fposmod(time+id,2.0)<0.8:star(x+10,y-28,GOLD)
 			cue(x,y-height,point,"展品",book.evidence(id,book.OBJECT))
 	view.port_view.hit(Vector2(x,y),width,height,point)
+
+func souvenir(id,x,y):
+	if id+db.rail.origin>=db.sand.origin:scenery(73,id+db.rail.origin-db.sand.origin,x,y)
+	else:scenery(53,id,x,y)
 
 func indoor(feet):
 	view.offset=Vector2.ZERO
@@ -207,7 +221,7 @@ func indoor(feet):
 	if g.mode=="map":
 		var px=33 if row.id%2 else 446
 		banner(px-17,116,34,62,"283f58",colors.tip)
-		scenery(53,row.id,px,144)
+		souvenir(row.id,px,144)
 		label("集印",px,157,9,GOLD,true)
 		label("%d/%d"%[book.count(),book.stages.size()],px,170,8,PAPER,true)
 		g.ui.signs.append([Rect2(px-17,116,34,62),g.guide.point(g,-z,"U")])
@@ -235,7 +249,7 @@ func album():
 	var z=row.zone
 	var complete=book.done(id)
 	var zone=db.d.zones[z]
-	header("风物集印册","云岭线  %d / %d     洄声水道  %d / %d"%[book.stages.slice(0,db.d.railstops.size()).count(book.SEALED),db.d.railstops.size(),book.stages.slice(db.d.railstops.size()).count(book.SEALED),db.d.fishways.size()])
+	header("风物集印册","云岭 %d/8    洄声 %d/8    沙海 %d/8"%[g.Progress.goal(g,{"condition":"岭馆"}),g.Progress.goal(g,{"condition":"河馆"}),g.Progress.goal(g,{"condition":"沙馆"})])
 	label("山河拾遗",20,46,10,RUST)
 	fit("已集印 %d / %d"%[book.count(),book.stages.size()],118,46,97,9,TEAL)
 	for a in db.d.exhibits:
@@ -245,11 +259,11 @@ func album():
 		var chosen=id==a.id
 		var color="baddca" if paid else "ead9b7" if a.id<db.d.railstops.size() else "d6e3df"
 		if chosen or cell.has_point(g.ui.pointer):color="ffdc84" if chosen else "ffeab7"
-		banner(p.x,p.y,48,42,color,RUST if chosen else TEAL if paid else "b89469")
-		scenery(53,a.id,p.x+23,p.y+29)
-		if paid:chip("印",p.x+32,p.y+2,13,"a7463e",PAPER,8)
+		banner(p.x,p.y,50,29,color,RUST if chosen else TEAL if paid else "b89469")
+		fit("%02d"%(a.id+1),p.x+16,p.y+12,25,8,TEAL,true)
+		if paid:chip("印",p.x+30,p.y+1,14,"a7463e",PAPER,8)
 		elif book.stages[a.id]:star(p.x+40,p.y+7,TEAL)
-		fit(db.d.zones[a.zone].name,p.x+24,p.y+38,43,8,INK,true)
+		fit(db.d.zones[a.zone].name,p.x+25,p.y+24,45,8,INK,true)
 	r(228,39,1,195,"d8bc8e")
 	fit("%02d   %s"%[id+1,row.name],238,51,165,13,INK)
 	chip("已集印" if complete else "未集印",411,39,49,TEAL if complete else "e7cf9d",PAPER if complete else INK)
@@ -266,6 +280,7 @@ func album():
 	var message=""
 	if complete:message="来客是"+db.d.spirits[row.species].name+"，印记已收录。"
 	elif zone.badges>g.badges:message="收集 %d 枚徽章后开放。V 追踪主线。"%zone.badges
+	elif g.post.gate(g,z) and z>=db.sand.origin:message="出发后会先带你发掘驼道上的遗迹。"
 	elif g.post.gate(g,z):message="V 追踪查线，通车后前往。" if z<db.river.origin else "出发后会先带你去上游调好水闸。"
 	else:message="线索齐了，找馆员辨认来访者。" if book.stages[id]==book.READY else "按 E 自动前往下一条线索。"
 	fit(message,239,183,220,10,TEAL)
@@ -317,7 +332,7 @@ func stamp_reward():
 	oval(346,y,29,29,"fff2d4")
 	oval(346,y,27,27,RUST)
 	oval(346,y,24,24,"fff2d4")
-	scenery(53,row.id,346,y+12)
+	souvenir(row.id,346,y+12)
 	for k in 4:star(346+int(cos(k*PI/2)*19),y+int(sin(k*PI/2)*19),RUST)
 	if g.ui.motion:
 		var t=clampf((g.t-book.sealed_at-0.15)*1.75,0,1)

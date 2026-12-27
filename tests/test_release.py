@@ -70,13 +70,25 @@ class Cleanup(Sandbox):
         self.assertEqual(path.read_bytes(), original)
 
     def test_upgrade_rejects_missing_old_game(self):
-        for name in ("Windbell-v18.exe", "nested/Windbell-v17.exe"):
+        for name in ("Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
             path = self.root / "v17.zip"
             with ZipFile(path, "w") as archive:
                 archive.writestr(name, b"wrong build")
             with work.workspace(self.root) as folder, self.assertRaises(ValueError):
                 release.previous_pack(path, folder)
             self.assert_clean()
+
+    def test_upgrade_selects_only_one_build(self):
+        path = self.root / "v18.zip"
+        with ZipFile(path, "w") as archive:
+            archive.writestr("Windbell-v18.exe", b"river")
+        with work.workspace(self.root) as folder:
+            self.assertEqual(release.previous_pack(path, folder).read_bytes(), b"river")
+        with ZipFile(path, "a") as archive:
+            archive.writestr("Windbell-v17.exe", b"rail")
+        with work.workspace(self.root) as folder, self.assertRaises(ValueError):
+            release.previous_pack(path, folder)
+        self.assert_clean()
 
     def test_success_error_and_cancel(self):
         for failure in (None, RuntimeError, KeyboardInterrupt):
@@ -183,6 +195,39 @@ class Publishing(Sandbox):
 
     def snapshot(self):
         return {p: p.read_bytes() for p in (self.exe, self.archive, self.meta)}
+
+    def test_long_build_refuses_mixed_source_versions(self):
+        self.build()
+        previous = self.snapshot()
+        binary = self.path("candidate.exe", b"next")
+        script = self.path("systems/league.gd", b"before")
+        with work.workspace(self.root) as folder:
+            runner = release.Runner(self.root, folder, SimpleNamespace(
+                package=binary, skip_game_checks=False))
+            runner.version = "1.7.0"
+            with patch.object(runner, "checks", side_effect=lambda *a, **k: script.write_bytes(b"after!")), \
+                    patch.object(runner, "command"), patch("release.publish") as finalize:
+                with self.assertRaisesRegex(ValueError, "systems/league.gd"):
+                    runner.bundle()
+                finalize.assert_not_called()
+        self.assertEqual(self.snapshot(), previous)
+        self.assertEqual(binary.read_bytes(), b"next")
+
+    def test_input_scope_ignores_generated_files_and_other_projects(self):
+        self.path("data/balance.json")
+        src = self.path("assets/spirits/test.png")
+        first = release.source_fingerprints(self.root)
+        for name in ("Play/candidate.exe", "tests/.runs/demo.json", "Arena/own.gd",
+                     "local-archive/data.json", "systems/stub.gd.uid"):
+            self.path(name)
+        release.confirm_sources(self.root, first)
+        self.path("design/league.csv")
+        with self.assertRaisesRegex(ValueError, "design/league.csv"):
+            release.confirm_sources(self.root, first)
+        current = release.source_fingerprints(self.root)
+        src.unlink()
+        with self.assertRaisesRegex(ValueError, "assets/spirits/test.png"):
+            release.confirm_sources(self.root, current)
 
     def test_repeat_adopts_identical_bundle_and_keeps_timestamp(self):
         self.build()

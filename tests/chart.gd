@@ -30,6 +30,8 @@ func go():
 	key(KEY_TAB)
 	assert(nav.river_page and nav.chart_ids(g)==range(30,38))
 	key(KEY_TAB)
+	assert(nav.sand_page and nav.chart_ids(g)==range(38,46))
+	key(KEY_TAB)
 	assert(not nav.mail_page and not nav.rail_page and not nav.river_page)
 	key(KEY_TAB)
 	var wheel=InputEventMouseButton.new()

@@ -191,33 +191,36 @@ func knot(x,y):
 	r(x-1,y-1,3,3,"d87549")
 
 func menu():
-	banner(240,31,224,215,"1a344a","7eb4af")
-	r(246,37,212,1,"46637a")
-	knot(247,38)
-	knot(456,38)
-	label("风铃湾    ·    旅行手记",352,56,12,"ffecae",true)
+	banner(246,61,218,192,"152942","e8b873")
+	r(251,66,208,1,"48627e")
+	knot(252,67)
+	knot(457,67)
 	if not g.units.is_empty():
 		var place=g.guide.place(g,g.guide.node(g))
-		fit("%s    %s Lv.%d    %s"%[place,g.db.title(g.lead()),g.lead().lv,g.records.clock_text()],352,70,193,8,"c1e7dc",true)
-	else:label("记下你与星灵的第一次相遇",352,70,8,"abd5cb",true)
-	var names=["继续游戏","新游戏","读取存档","设置"]
+		fit("%s    %s Lv.%d    %s"%[place,g.db.title(g.lead()),g.lead().lv,g.records.clock_text()],355,80,190,9,"bce8e0",true)
+	else:label("风铃湾    ·    一段新的旅程",355,80,9,"cce6ea",true)
+	var names=["继续游戏","新游戏","读取存档","设置","星铃竞技场"]
 	if g.ui.confirm:names[1]="确认新游戏"
-	for i in 4:
+	for i in 5:
 		var rect=Layout.title(i)
 		var x=rect.position.x
 		var y=rect.position.y
 		var sel=g.choice==i
 		var disabled=i==0 and g.units.is_empty()
-		var bg=("ffbd6a" if g.ui.confirm else "ffdc7b") if sel else "2b4a60" if disabled else "355a70"
-		banner(x,y,192,30,bg,"ffedb2" if sel else "46677a" if disabled else "538096")
+		var bg=("ffbd6a" if g.ui.confirm else "ffda82") if sel else "2b4059" if disabled else "783e58" if i==4 else "305470"
+		banner(x,y,190,26,bg,"fff1b6" if sel else "e69869" if i==4 else "53788e")
 		if sel:
 			var pulse=roundi(sin(time*5))
-			for j in 5:r(x+14+j+pulse,y+10+j,1,10-j*2,INK)
-			star(x+175,y+14,"e88e3e")
-		label(names[i],352,y+20,12,INK if sel else "92aeba" if disabled else "fff5dc",true)
+			for j in 5:r(x+11+j+pulse,y+8+j,1,10-j*2,INK)
+			star(x+175,y+12,"e88e3e")
+		if i==4:
+			keycap("P",x+24,y+16,14)
+			if not sel:chip("PvP",x+147,y+6,27,"f9c373",INK)
+		label(names[i],355,y+17,11,INK if sel else "92aeba" if disabled else "fff5dc",true)
 	var foot="↑ ↓ 选择    Enter 确认    F11 全屏"
+	if g.choice==4:foot="自由配队  ·  同机双人  ·  局域网"
 	if g.note:foot=g.note
-	fit(foot,352,231,200,9,"ffab85" if g.ui.confirm else "c4e3dc",true)
+	fit(foot,355,244,202,9,"ffab85" if g.ui.confirm else "c4e3dc",true)
 
 func options():
 	banner(240,11,224,248,"1a344a","7eb4af")
@@ -239,6 +242,7 @@ func options():
 	fit(g.note if g.note else hint,352,247,196,9,GOLD if g.note else PAPER,true)
 
 const BAY=preload("res://assets/panoramas/scene-27.png")
+const DESERT=preload("res://assets/panoramas/title-sand.png")
 const MILL=preload("res://assets/panoramas/title-river.png")
 
 # The wheel has an oval side profile. Clip its spokes to the inner rim and
@@ -311,6 +315,27 @@ func tile_button(rect,text_value,active=false):
 	fit(text_value,rect.get_center().x,rect.get_center().y+3,rect.size.x-5,9,color,true)
 
 func title_background():
+	if g.ui.theme==g.ui.TitleScene.SAND:
+		view.draw_texture(DESERT,Vector2.ZERO)
+		for i in 13:
+			var x=44+i*17%174
+			var y=193+(i*23)%25
+			if sin(time*2.2+i*5)>0:r(x,y,4+i%4,1,"ffee99")
+			if cos(time*1.2+i*5)>0.35:star(7+(i*137)%232,5+i*13%35,"ffefc8")
+		if g.mode=="title":
+			for shift in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,2)]:
+				label("星 灵 物 语",355+shift.x,35+shift.y,29,"102646",true)
+			label("星 灵 物 语",355,37,29,"c96540",true)
+			label("星 灵 物 语",355,34,29,"fff4b7",true)
+			banner(291,41,128,18,"203759","ffcb7e")
+			label("逐  星  沙  海",355,54,10,GOLD,true)
+			for x in [301,408]:star(x,50,GOLD)
+			for i in 3:
+				var px=62+i*69
+				var py=244+i%2*11
+				oval(px,py,25,4,"65384d77")
+				view.creature([341,408,397][i],px,py+roundi(sin(time*1.7+i*2)*2),4)
+		return
 	if g.ui.theme==g.ui.TitleScene.RIVER:
 		watermill()
 		return
@@ -411,11 +436,11 @@ func draw():
 		return
 	if g.ui.theme==g.ui.TitleScene.RIVER:
 		if g.mode=="title":companions(true)
-	else:meadow()
-	logo()
+	elif g.ui.theme!=g.ui.TitleScene.SAND:meadow()
+	if g.ui.theme!=g.ui.TitleScene.SAND:logo()
 	if g.mode=="title":menu()
 	else:options()
-	if g.mode=="title":chip("v"+str(ProjectSettings.get_setting("application/config/version")),409,253,48,"1d3f56","d1efdf",8)
+	if g.mode=="title":chip("v"+str(ProjectSettings.get_setting("application/config/version")),6,252,48,"1d3f56","d1efdf",8)
 
 func pick():
 	title_background()
