@@ -37,7 +37,7 @@ func decode(book,tape,entry):
 	if rules.size!=entry[2] or rules.format!=entry[3] or int(rules.preview)!=entry[6]:return false
 	var rosters=[]
 	for i in [2,3]:
-		if not book.int_array(tape[i],rules.registered()*6,-1):return false
+		if not book.int_array(tape[i],rules.registered()*rules.WIDTH,-1):return false
 		var team=rules.unpack_team(tape[i])
 		if not team:return false
 		rosters.append(team)

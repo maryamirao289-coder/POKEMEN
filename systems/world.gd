@@ -48,7 +48,7 @@ static func blocked(g,p):
 	if g.realm.room>=3:return g.port.blocked(g.realm.room,p)
 	if g.realm.room:return g.realm.interior_wall(p)
 	if g.zone>=g.db.mail.origin:return g.realm.ground(g.zone,p) not in [".","p","=",":","g"]
-	return g.realm.ground(g.zone,p) in ["#","~","H","N","L","B","A","h","S","R","F","E"] or g.realm.resident(g,g.zone,p)
+	return g.realm.ground(g.zone,p) in ["#","~","H","N","L","B","A","h","S","R","F","E","P"] or g.realm.resident(g,g.zone,p)
 
 static func walk(g,v):
 	g.face=v
@@ -144,6 +144,10 @@ static func focus(g):
 				distance=delta.length()
 				if delta==g.face:break
 		if best>=0:return ["交谈 · "+w.LOCALS[best][2],"local",best]
+	if z>=g.db.tour.origin:return g.tour.focus(g)
+	if z==g.db.tour.entry:
+		var ferry=g.tour.focus(g)
+		if ferry:return ferry
 	if z>=g.db.sand.origin:return g.sand.focus(g)
 	if z==g.db.sand.entry:
 		var camel=g.sand.focus(g)
@@ -196,6 +200,7 @@ static func interact(g):
 		return
 	if action.is_empty():
 		if g.realm.room:g.msg("走到柜台前按 E 办理业务。向下走出门。")
+		elif g.zone>=g.db.tour.origin:g.msg("靠近乐器、人物或站口按 E。V 第七页追踪巡演，L 查看节目单。")
 		elif g.zone>=g.db.sand.origin:g.msg("靠近人物、探方或驼道按 E。V 第六页追踪沙海，L 查看手册。")
 		elif g.zone>=g.db.river.origin:g.msg("靠近守闸人、水闸或乌篷船按 E。V 第五页查看河岸委托。")
 		elif g.zone>=g.db.rail.origin:g.msg("靠近站务员、站台或查线点按 E。V 第四页查看云岭线。")
@@ -207,6 +212,7 @@ static func interact(g):
 	match action[1]:
 		"pier":g.port.go(g,3,14,3)
 		"isle":g.post.activate(g,action[2])
+		"tour":g.tour.activate(g,action[2])
 		"sand":g.sand.activate(g,action[2])
 		"river":g.river.activate(g,action[2])
 		"rail":g.rail.activate(g,action[2])

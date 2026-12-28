@@ -1,0 +1,26 @@
+{
+	admin off
+	servers {
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+		max_header_size 16KB
+	}
+}
+
+{$ARENA_DOMAIN} {
+	@match {
+		path /arena
+		method GET
+		header Upgrade websocket
+		header Sec-WebSocket-Protocol windbell20
+		not header Origin *
+	}
+	handle @match {
+		reverse_proxy {$ARENA_UPSTREAM:arena:7900}
+	}
+	handle {
+		respond "Windbell arena" 404
+	}
+}

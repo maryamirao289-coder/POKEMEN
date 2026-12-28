@@ -16,14 +16,15 @@ func mapart(id):
 	var island=id>=g.db.mail.origin
 	var grid=g.realm.ground_map[id]
 	var mountain=id>=g.db.rail.origin and id<g.db.river.origin
-	var desert=id>=g.db.sand.origin
+	var north=id>=g.db.tour.origin
+	var desert=id>=g.db.sand.origin and not north
 	var biome=g.db.d.biomes[id]
 	var ground=Color(biome.ground).lerp(Color("eade84"),0.18)
 	var shade=Color(biome.shade).lerp(ground,0.3)
 	var leaf=Color(biome.leaf)
 	var path=Color("ffeaac")
 	var rock=Color(biome.stone)
-	var sand=rock.lightened(0.22) if mountain else Color("e5d49a")
+	var sand=rock.lightened(0.22) if mountain else Color("e5f7ff") if north else Color("e5d49a")
 	var img=Image.create(100,61,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
 	var land=[]
@@ -84,11 +85,12 @@ func draw():
 			var n=absi(edge[0]) if edge[0]<=-cfg.origin else edge[0]
 			if n!=trail[-1]:trail.append(n)
 	var ids=nav.chart_ids(g)
-	if nav.sand_page:dunes()
+	if nav.tour_page:fjords()
+	elif nav.sand_page:dunes()
 	elif nav.rail_page:highlands()
 	else:ocean()
 	for id in ids:
-		if nav.river_page or nav.sand_page:
+		if nav.river_page or nav.sand_page or nav.tour_page:
 			for link in nav.data.links:
 				if int(link[0])==id and int(link[1]) in ids:connection(id,int(link[1]),trail)
 		elif nav.mail_page:
@@ -128,6 +130,24 @@ func highlands():
 		r(x,y,11+i%17,1,"3a6570")
 		r(x-5,y+2,6+i%7,1,"305966")
 
+func fjords():
+	r(0,0,480,270,"22345e")
+	for band in 4:
+		for x in range(0,480,4):
+			var w=sin(x*0.034+band+time*0.23)*9+sin(x*0.014+time*0.5)*6
+			var y=roundi(98+w+band*9+x*0.09)
+			r(x,y,4,12,["2881af62","53e7d757","63dcb074","8563c655"][band])
+			r(x,y,4,2,"93ffe050")
+	for j in 55:
+		var a=j*137%477
+		var b=46+j*113%146
+		r(a,b,2,1,"99bded")
+		if sin(time*1.3+j)>0.83:star(a,b,"b6ffff")
+	if nav.zoom==100:
+		scenery(91,5,324,165)
+		fit("首演 %d/%d   ·   返场 %d/%d"%[g.tour.count(g.tour.played),g.tour.jobs.size(),g.tour.count(g.tour.encores),g.tour.jobs.size()],395,157,110,9,PAPER,true)
+		fit("乐友 %d/%d   ·   采音 %d/%d"%[g.tour.jobs.count(3),g.tour.jobs.size(),g.tour.count(g.tour.heard),g.tour.jobs.size()],395,172,110,9,MINT,true)
+
 func dunes():
 	r(0,41,480,156,"623e44")
 	for j in 8:
@@ -166,7 +186,7 @@ func connection(src,dst,path):
 	var limit=maxi(int(delta.x),int(delta.y))
 	var step=(b-a).normalized()
 	var col=GOLD if active else "93ccd0"
-	if nav.river_page or nav.sand_page:
+	if nav.river_page or nav.sand_page or nav.tour_page:
 		# Branching routes may cross the gaps between rows diagonally.
 		for j in range(0,limit+1):
 			var at=a.lerp(b,float(j)/maxi(limit,1))
@@ -213,7 +233,8 @@ func place(id,area,focus,current,target,along):
 	var height=roundi(area.size.y)
 	var large=nav.zoom>=150
 	var lit=id-g.db.rail.origin<g.rail.stops if nav.rail_page else idx>=0 and idx<g.post.stamps
-	if nav.sand_page:lit=g.sand.open(id-g.db.sand.origin)
+	if nav.tour_page:lit=g.tour.open(id-g.db.tour.origin)
+	elif nav.sand_page:lit=g.sand.open(id-g.db.sand.origin)
 	elif nav.river_page:lit=g.river.open(id-g.db.river.origin)
 	if along or focus or current:
 		var ring=GOLD if along or current else MINT
@@ -232,6 +253,7 @@ func place(id,area,focus,current,target,along):
 	var name=z.name
 	var tag=""
 	if lock:tag="需%d章"%z.badges if z.badges>g.badges else "未开"
+	elif nav.tour_page:tag="返场" if g.tour.solved(id-g.db.tour.origin) else "已演" if lit else "首演"
 	elif nav.sand_page:tag="双层" if g.sand.solved(id-g.db.sand.origin) else "已拓" if lit else "发掘"
 	elif nav.river_page:tag="已通" if lit else "调水"
 	elif nav.rail_page:tag="通车" if lit else "查线"
@@ -256,12 +278,14 @@ func place(id,area,focus,current,target,along):
 		for t in 3:r(x-2+t,top+7+t,5-t*2,1,GOLD)
 	elif mail:
 		if lit:star(x+22,by-13+roundi(sin(time*2+idx)),GOLD)
-		if large and by>82 and nav.sand_page:scenery(71,id-g.db.sand.origin,x-24,by-6)
+		if large and by>82 and nav.tour_page:scenery(91,id-g.db.tour.origin,x-20,by-6)
+		elif large and by>82 and nav.sand_page:scenery(71,id-g.db.sand.origin,x-24,by-6)
 		elif large and by>82 and nav.river_page:scenery(49,id-g.db.river.origin,x-17,by-6)
 		elif large and by>82 and not nav.rail_page:scenery(11,8+idx,x-17,by-6)
 	if large:
 		var meta=g.realm.weather(id)+"  "+("已到访" if visited else "未到访")
-		if nav.sand_page:meta+=" · "+g.db.d.items[g.db.d.ruins[id-g.db.sand.origin].material].name
+		if nav.tour_page:meta+=" · "+g.db.d.items[g.db.d.venues[id-g.db.tour.origin].material].name
+		elif nav.sand_page:meta+=" · "+g.db.d.items[g.db.d.ruins[id-g.db.sand.origin].material].name
 		elif nav.river_page:meta+=" · "+g.db.d.items[g.db.d.fishways[id-g.db.river.origin].material].name
 		elif nav.rail_page:meta+=" · Lv.%d"%g.db.d.regions[id].rank
 		elif mail:meta+=" · "+g.db.d.items[g.db.d.isles[idx].material].name
@@ -289,14 +313,17 @@ func toolbar(trail,here):
 	var mail=trail.any(func(id):return absi(id)>=g.db.mail.origin and absi(id)<g.db.rail.origin)
 	var rail=trail.any(func(id):return id>=g.db.rail.origin and id<g.db.river.origin)
 	var water=trail.any(func(id):return id>=g.db.river.origin and id<g.db.sand.origin)
-	var desert=trail.any(func(id):return id>=g.db.sand.origin)
+	var desert=trail.any(func(id):return id>=g.db.sand.origin and id<g.db.tour.origin)
+	var north=trail.any(func(id):return id>=g.db.tour.origin)
 	button(g.Layout.ATLAS_BASE,"风铃群岛",not nav.mail_page,base)
-	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page and not nav.river_page and not nav.sand_page,mail)
+	button(g.Layout.ATLAS_MAIL,"候风邮路",nav.mail_page and not nav.rail_page and not nav.river_page and not nav.sand_page and not nav.tour_page,mail)
 	button(g.Layout.ATLAS_RAIL,"云岭线",nav.rail_page,rail)
 	button(g.Layout.ATLAS_RIVER,"洄声水道",nav.river_page,water)
 	button(g.Layout.ATLAS_SAND,"逐星沙海",nav.sand_page,desert)
+	button(g.Layout.ATLAS_TOUR,"极光巡演",nav.tour_page,north)
 	var caption="信灯 %d/%d"%[g.post.stamps,g.db.d.isles.size()] if nav.mail_page else g.realm.clock_text()
-	if nav.sand_page:caption="L 手册"
+	if nav.tour_page:caption="L 节目单"
+	elif nav.sand_page:caption="L 手册"
 	elif nav.river_page:caption="L %d/%d"%[g.river.fishing_count(),g.river.fishing.size()*2]
 	elif nav.rail_page:caption="车站 %d/%d"%[g.rail.stops,g.db.d.railstops.size()]
 	button(Rect2(274,7,54,27),"%d%% 全景"%nav.zoom if nav.zoom!=100 else caption)
@@ -310,7 +337,11 @@ func footer(target,trail,here,hover):
 		var name=nav.place(g,PORTS[i])
 		var focus=PORTS[i]==here
 		var route=PORTS[i] in trail
-		if nav.sand_page:
+		if nav.tour_page:
+			name=["浅潮湾 · 渡船","巡演任务","北岸图鉴","节目单"][i]
+			focus=i==0 and here==g.db.tour.entry
+			route=i==0 and g.db.tour.entry in trail
+		elif nav.sand_page:
 			name=["赤砂坡 · 驼队","旧海任务","沙海图鉴","发掘手册"][i]
 			focus=i==0 and here==g.db.sand.entry
 			route=i==0 and g.db.sand.entry in trail
@@ -340,9 +371,9 @@ func footer(target,trail,here,hover):
 	if hover>=0:
 		var why=g.post.gate(g,hover)
 		var z=g.db.d.zones[hover]
-		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往驼道" if nav.sand_page else "点击前往河岸" if nav.river_page else "点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
-		if not why and (nav.river_page or nav.sand_page):
-			var region=g.db.d.ruins[hover-g.db.sand.origin] if nav.sand_page else g.db.d.fishways[hover-g.db.river.origin]
+		line=z.name+"   ·   "+(why if why else g.realm.weather(hover)+"    "+("已到访" if hover in g.records.visited else "未到访")+"    "+("点击前往剧团" if nav.tour_page else "点击前往驼道" if nav.sand_page else "点击前往河岸" if nav.river_page else "点击前往站台" if nav.rail_page else "点击前往西渡口" if nav.mail_page else "点击前往当地"))
+		if not why and (nav.river_page or nav.sand_page or nav.tour_page):
+			var region=g.db.d.venues[hover-g.db.tour.origin] if nav.tour_page else g.db.d.ruins[hover-g.db.sand.origin] if nav.sand_page else g.db.d.fishways[hover-g.db.river.origin]
 			line+="   ·   推荐 Lv.%d   ·   采集 %s"%[g.db.d.regions[hover].rank,g.db.d.items[region.material].name]
 		elif not why and nav.rail_page:line+="   ·   推荐 Lv.%d"%g.db.d.regions[hover].rank
 		elif not why and nav.mail_page:line+="    ·    采集 "+g.db.d.items[g.db.d.isles[hover-g.db.mail.origin].material].name

@@ -24,7 +24,7 @@ func go():
 	g.save_game()
 	var cfg=g.db.d.nursery[0]
 	assert(g.records.bonded.size()==g.db.dex.size()-required.size())
-	assert(g.records.family_count(g.db)==g.db.d.spirits.size() and required.filter(func(id):return id<145).size()==35 and required.filter(func(id):return id<209).size()==60 and required.filter(func(id):return id<273).size()==91 and required.filter(func(id):return id<337).size()==110 and required.size()==130)
+	assert(g.records.family_count(g.db)==g.db.d.spirits.size() and required.filter(func(id):return id<145).size()==35 and required.filter(func(id):return id<209).size()==60 and required.filter(func(id):return id<273).size()==91 and required.filter(func(id):return id<337).size()==110 and required.filter(func(id):return id<409).size()==130 and required.size()==141)
 	var beginning=g.units.size()
 	g.coins=required.size()*cfg.coins
 	var first=required.front()
@@ -70,11 +70,11 @@ func go():
 		assert(not g.Nursery.eligible(g,id))
 		key(KEY_ESCAPE)
 	assert(g.coins==0 and g.units.size()==beginning+required.size())
-	assert(g.records.bonded.size()==786)
+	assert(g.records.bonded.size()==882)
 	g.free()
 	boot()
-	assert(g.records.seen.size()==786 and g.records.bonded.size()==786)
-	assert(g.Progress.goal(g,g.db.d.quests[19])==786)
+	assert(g.records.seen.size()==882 and g.records.bonded.size()==882)
+	assert(g.Progress.goal(g,g.db.d.quests[19])==882)
 	g.menu("quests")
 	for id in [19,30,31,37,38,44,46,48,55,62,64]:
 		g.panels.move_to(g,id)
@@ -82,5 +82,5 @@ func go():
 		assert(id in g.claimed and not g.save_error)
 	g.free()
 	await create_timer(0.43).timeout
-	print("PASS COLLECTION all 786 form routes, ",required.size()," nursery rescues, ",cfg.steps*required.size()," walked tiles and reload")
+	print("PASS COLLECTION all 882 form routes, ",required.size()," nursery rescues, ",cfg.steps*required.size()," walked tiles and reload")
 	quit()

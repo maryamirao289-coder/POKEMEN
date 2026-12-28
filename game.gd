@@ -7,9 +7,14 @@ const Progress=preload("res://systems/progress.gd")
 const Saves=preload("res://systems/saves.gd")
 const World=preload("res://systems/world.gd")
 var db=preload("res://systems/catalog.gd").new()
+var closing=false
+var arena_server
+var launcher:StreamPeerTCP
+var launcher_ready=false
 var league=preload("res://systems/league.gd").new()
 var rail=preload("res://systems/rail.gd").new()
 var museum=preload("res://systems/museum.gd").new()
+var tour=preload("res://systems/tour.gd").new()
 var sand=preload("res://systems/sand.gd").new()
 var river=preload("res://systems/river.gd").new()
 var post=preload("res://systems/post.gd").new()
@@ -80,6 +85,32 @@ var events=[]
 var starters=[]
 func beep(hz):audio.tone(self,hz)
 func _ready():
+	if "--arena-server" in OS.get_cmdline_user_args():
+		# quit() is deferred until the end of the frame. The launcher must
+		# never receive a ready byte if binding the match port failed.
+		set_process(false)
+		set_process_input(false)
+		arena_server=preload("res://systems/online/server.gd").new()
+		var args=OS.get_cmdline_user_args()
+		canvas.free()
+		var idx=args.find("--console-port")
+		var console_port=0
+		if idx>=0:
+			var port_arg=args[idx+1] if idx+1<args.size() else ""
+			if not port_arg.is_valid_int() or int(port_arg)<1 or int(port_arg)>65535:
+				get_tree().quit(1)
+				return
+			console_port=int(port_arg)
+		if not arena_server.launch(db):
+			get_tree().quit(1)
+			return
+		if console_port:
+			launcher=StreamPeerTCP.new()
+			if launcher.connect_to_host("127.0.0.1",console_port)!=OK:
+				get_tree().quit(1)
+				return
+		set_process(true)
+		return
 	starters=db.d.starters.map(func(row):return row.species)
 	bag=db.initial_bag()
 	coins=db.d.exploration[0].coins
@@ -87,6 +118,7 @@ func _ready():
 	post.setup(db)
 	river.setup(db)
 	sand.setup(db)
+	tour.setup(db)
 	museum.restore(db)
 	work.setup(db)
 	port.setup(db)
@@ -98,6 +130,7 @@ func _ready():
 	guide.setup(self)
 	Saves.resume_game(self)
 	ui.setup(self)
+	if ui.production and audio.enabled:get_tree().auto_accept_quit=false
 func grass(p):return World.grass(self,p)
 func blocked(p):return World.blocked(self,p)
 func forest(p):return World.forest(self,p)
@@ -152,7 +185,7 @@ func menu(key):
 	member=active
 	panels.open(self)
 	if key=="omens":myths.open(self)
-	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin,zone>=db.sand.origin)
+	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin,zone>=db.sand.origin,zone>=db.tour.origin)
 func size_of():
 	match mode:
 		"team":return units.size()
@@ -198,6 +231,7 @@ func _input(e):
 		if e is InputEventKey and e.pressed and not e.echo or e is InputEventMouseButton and e.pressed:inspect_turn=false
 		return
 	if mode in ["album","identify"]:museum.input(self,e);return
+	if mode in ["score_desk","concert_prompt"]:tour.input(self,e);return
 	if mode in ["dig","revive","sand_prompt"]:sand.input(self,e);return
 	if mode=="fishway":river.pool.input(self,e);return
 	if mode=="river_prompt":river.prompt_input(self,e);return
@@ -244,6 +278,7 @@ func _input(e):
 		elif ok:audio.cue(self,"click")
 	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
 	if mode=="atlas":
+		if k==KEY_L and guide.tour_page:guide.open_tour_log(self);return
 		if k==KEY_L and guide.sand_page:guide.open_sand_log(self);return
 		if k==KEY_L and guide.river_page:guide.open_river_log(self);return
 		if k==KEY_TAB:
@@ -287,7 +322,8 @@ func _input(e):
 		elif k==KEY_ESCAPE:ui.settings(self)
 		elif k==KEY_T:realm.rest(self)
 		elif k==KEY_L:
-			if zone>=db.sand.origin:guide.open_sand_log(self)
+			if zone>=db.tour.origin:guide.open_tour_log(self)
+			elif zone>=db.sand.origin:guide.open_sand_log(self)
 			elif zone>=db.river.origin:guide.open_river_log(self)
 			else:menu("journal")
 		elif k==KEY_C:work.open(self)
@@ -348,7 +384,26 @@ func _input(e):
 		return
 	panels.input(self,k,ok,x,y,menus)
 
+# The local launcher keeps this loopback stream open. A closed console and
+# an explicit stop both release the game port. Direct CLI servers have no owner.
+func check_launcher():
+	launcher.poll()
+	match launcher.get_status():
+		StreamPeerTCP.STATUS_CONNECTING:
+			return false
+		StreamPeerTCP.STATUS_CONNECTED:
+			if not launcher_ready:
+				launcher.put_u8(2 if arena_server.hub.ladder.damaged else 1)
+				launcher_ready=true
+			if launcher.get_available_bytes()==0:return true
+	get_tree().quit()
+	return false
+
 func _process(dt):
+	if arena_server:
+		if launcher and not check_launcher():return
+		arena_server.poll()
+		return
 	if mode=="league":
 		t+=dt
 		league.tick(self,dt)
@@ -375,6 +430,7 @@ func _process(dt):
 		ui.last_room=realm.room
 		ui.last_zone=zone
 	realm.tick(self,dt)
+	if mode=="score_desk":tour.desk.tick(self,dt)
 	port.tick(self,dt)
 	t+=dt
 	if mode=="fish" and t-dt<sea.until and sea.until<=t and t<=sea.until+sea.window/1000.0:audio.cue(self,"bite")
@@ -407,12 +463,43 @@ func _process(dt):
 				break
 	canvas.queue_redraw()
 func _notification(what):
-	if what==NOTIFICATION_WM_CLOSE_REQUEST:
-		if mode=="league":league.link.close();return
-		if mode in ["title","pick","battle"]:return
-		if mode=="options" and ui.origin!="map":return
-		if mode=="slots" and slots.origin!="map":return
+	if arena_server:
+		if what==NOTIFICATION_PREDELETE:
+			arena_server.stop()
+			if launcher:launcher.disconnect_from_host()
+		return
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and not closing:close_window()
+
+func stop_session():
+	if mode=="league":
+		league.link.close()
+		if league.net:league.net.close()
+	audio.shutdown()
+
+func drain_time():
+	return clampf(AudioServer.get_output_latency()+2.0*AudioServer.get_time_to_next_mix(),0.10,0.35)
+
+func _exit_tree():
+	# A direct SceneTree.quit(), including --quit-after, skips WM_CLOSE.
+	# The mixer thread still owns its last block, but there are no tree
+	# frames left for a timer. Never save in this fallback.
+	if arena_server or not ui.production or closing:return
+	var live=audio.enabled
+	stop_session()
+	if live:OS.delay_msec(ceili(1000.0*drain_time()))
+
+func close_window():
+	if closing:return
+	closing=true
+	set_process(false)
+	set_process_input(false)
+	if mode not in ["league","title","pick","battle"] and not (mode=="options" and ui.origin!="map") and not (mode=="slots" and slots.origin!="map"):
 		save_game()
+	var live=audio.enabled
+	stop_session()
+	if not ui.production:return
+	if live:await get_tree().create_timer(drain_time()).timeout
+	get_tree().quit()
 
 var picker=""
 var cursor=0

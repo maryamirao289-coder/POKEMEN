@@ -3,6 +3,9 @@ const Combat=preload("res://systems/combat.gd")
 const WAIT=-1
 const SWITCH=4
 const TIE=2
+const RING=10
+const SIGNALS=["普通","蓄音","清音","护送"]
+var charges=[0,0]
 var coach
 var rules
 var db
@@ -25,6 +28,7 @@ func _init(settings):
 func start(rosters,leads=[0,0]):
 	if not leads is Array or leads.size()!=2 or not leads.all(func(i):return i is int and i>=0 and i<rules.size):return false
 	if not rosters is Array or rosters.size()!=2 or not rosters.all(func(t):return rules.valid_team(t,true,true)):return false
+	charges=[db.d.cadence[0].uses,db.d.cadence[0].uses]
 	teams=[[],[]]
 	for side in 2:
 		for slot in rules.size:
@@ -56,15 +60,41 @@ func replace():
 func required(side):
 	return winner<0 and (not replace() or not front(side).hp)
 
+# The action is the units digit; the tens digit spends a shared bell.
+# Registrations have at most six members, so 0..3 and 4..9 never overlap.
+static func base(order):
+	return order%RING if order>=0 else order
+
+static func signal_id(order):
+	return order/RING if order>=0 else 0
+
 func legal(side,order):
 	if not order is int or side not in [0,1] or winner>=0:return false
 	if not required(side):return order==WAIT
-	if order>=SWITCH:
-		var index=order-SWITCH
-		return index<rules.size and active[side]!=index and teams[side][index].hp>0
-	if order<0 or replace():return false
+	if order<0 or order>=RING*SIGNALS.size():return false
+	var bell=signal_id(order)
+	var move=base(order)
+	if bell and (not charges[side] or replace()):return false
 	var u=front(side)
-	return db.d.skills[u.moves[order]].cost<=u.energy
+	if move>=SWITCH:
+		var index=move-SWITCH
+		if index>=rules.size or active[side]==index or teams[side][index].hp<=0:return false
+		return not bell or bell==3 and not u.pass_guard and not teams[side][index].barrier
+	if replace() or bell==3 or bell==2 and not u.state:return false
+	var cost=db.d.skills[u.moves[move]].cost
+	if bell==1:
+		return u.energy<db.rules.energy_max and cost>0 and cost<=u.energy+db.d.cadence[0].energy
+	return cost<=u.energy
+
+func ring(side,bell):
+	var u=front(side)
+	charges[side]-=1
+	match bell:
+		1:u.energy=mini(db.rules.energy_max,u.energy+db.d.cadence[0].energy)
+		2:
+			u.state=""
+			u.left=0
+		3:u.pass_guard=true
 
 func record(side,kind,line):
 	Combat.record(frames,side==0,kind,front(1-side).hp,line,front(0),front(1))
@@ -85,6 +115,10 @@ func resolve(orders,roll_seed):
 	if not roll_seed is int or roll_seed<1 or roll_seed>rules.MAX_SEED:return false
 	rng.seed=roll_seed
 	frames=[]
+	var signs=[signal_id(orders[0]),signal_id(orders[1])]
+	orders=[base(orders[0]),base(orders[1])]
+	for i in 2:
+		if signs[i]:ring(i,signs[i])
 	var filling=replace()
 	if not filling:turn+=1
 	for side in 2:
@@ -102,7 +136,9 @@ func resolve(orders,roll_seed):
 				var line=Combat.action(db,u,v,mid,false,rng)
 				Combat.record(frames,side==0,db.d.skills[mid].element,hp,line,front(0),front(1))
 	for f in frames:
-		history.append([turn,0 if f[0] else 1,f[3]])
+		var side=0 if f[0] else 1
+		if signs[side]:f[3]=SIGNALS[signs[side]]+" · "+f[3]
+		history.append([turn,side,f[3]])
 		if history.size()>rules.cfg.log_limit:history.pop_front()
 	var a=living(0)
 	var b=living(1)

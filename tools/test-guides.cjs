@@ -32,7 +32,7 @@ dex.el('group').value = '神兽'
 dex.exec('draw()')
 assert.equal(grid.innerHTML.match(/<img /g).length, data.trials.length)
 dex.el('group').value=''
-for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.length],['river',data.fishways.length]]){
+for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.length],['river',data.fishways.length],['tour',data.venues.length]]){
   dex.el('region').value=region
   dex.exec('draw()')
   assert.equal(grid.innerHTML.match(/<img /g).length,count*16)
@@ -105,7 +105,7 @@ console.log('PASS CRAFT COSTS',data.recipes.length,'recipes,',data.stations.leng
 
 const start=readGuide('出发之前')
 assert.ok(start.el('view').innerHTML.includes('野外第一战'))
-for (const tag of ['squad','capture','weather','keys','fishway','arena','dig']){
+for (const tag of ['squad','capture','weather','keys','fishway','arena','dig','music']){
   start.exec("location.hash='#"+tag+"';openTab()")
   assert.ok(!/undefined|NaN|null/.test(start.el('view').innerHTML.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'')),tag)
 }
@@ -149,16 +149,51 @@ for(const relic of data.relics){
   field.exec("go('z"+data.ruins[relic.id].zone+"')")
   assert.ok(detail.innerHTML.includes('data-entry="p'+relic.species+'"')&&detail.innerHTML.includes('#dig-'+relic.id))
 }
+for(const row of data.charts){
+  start.exec("location.hash='#music-"+row.id+"';openTab()")
+  assert.equal(start.exec('chart.id'),row.id)
+  assert.notDeepEqual(Array.from(start.exec('beats()')),Array.from(start.exec('beats(true)')))
+  start.exec("musicAction({id:'cue'})")
+  assert.ok(start.exec('hintScore.length')>0)
+  for(let i=0;i<3;i++){
+    const n=start.exec('phases['+i+']')
+    for(let j=0;j<n;j++)start.exec("musicAction({dataset:{part:"+i+",step:'1'}})")
+  }
+  assert.ok(start.el('output').innerHTML.includes('合奏完成'))
+  start.exec("musicAction({id:'undoScore'})")
+  assert.ok(!start.el('output').innerHTML.includes('合奏完成'))
+  field.exec("go('z"+row.zone+"')")
+  assert.ok(detail.innerHTML.includes('#music-'+row.id))
+}
+console.log('PASS CONCERT',data.charts.length,'scores with hints and undo')
 for(const f of data.forms){
   const code=start.exec('encodeSquad([entryFor('+f.id+')])')
-  assert.ok(code.startsWith('SL19:'+f.id+','))
+  assert.ok(code.startsWith('SL'+data.league[0].protocol+':'+f.id+','))
+  const old=code.replace(/^SL\d+:/,'SL19:').slice(0,-2)
+  assert.equal(start.exec('encodeSquad(decodeSquad('+JSON.stringify(old)+'))'),code)
+  const invalid=code.slice(0,-1)+data.styles.length
+  assert.equal(start.exec('decodeSquad('+JSON.stringify(invalid)+').length'),0)
   assert.equal(start.exec('encodeSquad(decodeSquad('+JSON.stringify(code)+'))'),code)
 }
+const lessons=require('../data/league_lessons.json')
+assert.equal(lessons.length,3)
+lessons.forEach((lesson,i)=>{
+  const code=JSON.stringify(lesson.code)
+  assert.equal(start.exec('D.lessons['+i+'].code'),lesson.code)
+  assert.equal(start.exec('decodeSquad('+code+').length'),data.rules[0].max_party)
+  assert.equal(start.exec('encodeSquad(decodeSquad('+code+'))'),lesson.code)
+})
+console.log('PASS LESSONS',lessons.length,'coached lineups with styles, equipment and moves')
 for(const n of [1,3,6])for(const s of data.lineups)assert.ok(start.exec('encodeSquad(exampleTeam('+s.id+','+n+'))'))
 for(const raw of ['SL19:1,2,3,4,5','SL19:1,-1,1,1,1,1','SL19:1,-1,0,1,2,888','SL19:999,-1,1,2,3,4','SL19:1,0,1,2,3,4','SL18:1,-1,1,2,3,4'])assert.equal(start.exec('decodeSquad('+JSON.stringify(raw)+').length'),0)
 console.log('PASS EXCAVATION',data.strata.length,'deductions,',data.relics.length,'ancient families,',data.forms.length,'legal roster templates')
 if (process.argv[2]) {
   const expected=JSON.parse(fs.readFileSync(path.resolve(process.argv[2]),'utf8'))
+  for(const [form,gear,style,stats] of expected.training){
+    const values=start.exec('leagueStats(['+[form,gear,0,0,0,0,style].join(',')+'])')
+    assert.deepEqual(Array.from(values),stats,'Training #'+form)
+  }
+  console.log('PASS TRAINING',expected.training.length,'ranked sheets with gear and styles')
   for(const [index,code] of expected.codes.entries()){
     const size=[1,3,6][Math.floor(index/data.lineups.length)]
     assert.equal(start.exec('encodeSquad(exampleTeam('+(index%data.lineups.length)+','+size+'))'),code)

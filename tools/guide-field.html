@@ -46,7 +46,7 @@ details{padding:9px 14px;background:#edf2e8;border-radius:8px;margin:12px 0}summ
 @media(max-width:420px){.specimen img{width:96px;height:96px}.specimen b{width:30px;white-space:normal;font-size:10px}header a{font-size:12px}h2 small{display:block;margin-top:8px}}
 </style></head>
 <body><header><img id="vista" class="spread" alt=""><div class="top">
-<small>逐星沙海　/　V/*VERSION*/</small>
+<small>极光巡演　/　V/*VERSION*/</small>
 <h1>星灵物语 · 野外手册</h1>
 <a href="星灵形态图鉴.html">形态图鉴 →</a><a href="出发之前.html">旅行准备 →</a>
 </div></header>
@@ -66,18 +66,21 @@ const types=s=>s.element||[s.primary,s.secondary].filter(t=>t&&t!=='-').join('/'
 const forms=id=>D.forms.filter(x=>x.family===id), num=id=>forms(id).map(f=>fmt(f.id)).join('/')
 const books=D.items.filter(i=>i.category==='技能书'), owns=(s,m)=>types(s).split('/').includes(m.element)
 const c=D.combat[0],t=D.tactics[0],stats=D.stats[0],field=D.field[0],a=D.campaign[0]
-const tech=D.technique[0],mail=D.mailrun[0],rail=D.railway[0],river=D.waterway[0],sand=D.caravan[0],art=D.artwork
+const tech=D.technique[0],mail=D.mailrun[0],rail=D.railway[0],river=D.waterway[0],sand=D.caravan[0],tour=D.tour[0],art=D.artwork
 const stopFor=id=>D.railstops.find(r=>r.zone===id)
 const gateFor=id=>D.fishways.find(r=>r.zone===id)
 const ruinAt=id=>D.ruins.find(r=>r.zone===id)
 const ancient=id=>D.relics.find(r=>r.species===id)
-const landscape=id=>ruinAt(id)?.backdrop??gateFor(id)?.backdrop??stopFor(id)?.backdrop??id
+const venue=id=>D.venues.find(r=>r.zone===id)
+const landscape=id=>venue(id)?.backdrop??ruinAt(id)?.backdrop??gateFor(id)?.backdrop??stopFor(id)?.backdrop??id
 const image=(s,w=34,h=w)=>'<img class="icon" width="'+w+'" height="'+h+'" alt="" src="data:image/png;base64,'+s+'">'
 const cover=n=>'<img class="cover" alt="" src="data:image/png;base64,'+art.covers[n]+'">'
 const formImg=(n,size=36)=>image(art.spirits[n],size)
 const itemImg=(i,size=32)=>image(art.icons[i.sheet+'-'+String(i.icon).padStart(2,'0')],size)
-el('vista').src='data:image/png;base64,'+art.covers[D.ruins.at(-1).backdrop]
+el('vista').src='data:image/png;base64,'+art.covers[D.venues.at(-1).backdrop]
 const eff={
+  拍:'出手时能量恰好够用，增伤 '+(tech.exact_power-100)+'%',振:'有强攻或加速时增伤 '+(tech.boosted_power-100)+'%',
+  合:'触发异属性印记时获得护盾',休:'速度低于对手时回复 '+tech.sustain_hp+'% 体力',
   拦:'对方登场后尚未出招时增伤 '+(tech.intercept-100)+'%',砺:'带护盾时增伤 '+(tech.tempered-100)+'%',
   引:'触发异属性印记时回复 '+tech.link_heal+'% 体力',映:'夺取目标的强攻或加速，保留剩余时长',
   溯:'自身体力占比低于对手时增伤 '+(tech.upstream_power-100)+'%',截:'出招前能量少于对手时增伤 '+(tech.cut_power-100)+'%',
@@ -106,7 +109,7 @@ const areaId=d=>d.zone==null?areas.findIndex(z=>!z.land&&z.id===d.room):d.zone
 const place=z=>btn('z',z,areas[z].name)
 const items={p:D.spirits,m:D.skills,z:areas,o:D.omens,i:D.items,r:D.recipes,w:D.stations,h:D.exhibits,q:D.itinerary,k:D.quests,t:D.trainers,s:D.scores}
 const thing=id=>btn('i',id,D.items[id].name), recipe=id=>btn('r',id,D.items[D.recipes[id].item].name)
-const recipes=id=>D.recipes.filter(r=>r.item===id), hunt=id=>[...D.isles,...D.fishways,...D.ruins].find(x=>x.material===id)
+const recipes=id=>D.recipes.filter(r=>r.item===id), hunt=id=>[...D.isles,...D.fishways,...D.ruins,...D.venues].find(x=>x.material===id)
 const buyable=id=>!hunt(id)&&!recipes(id).some(r=>r.exclusive)
 const requirement=x=>x.home?'先完成风铃归湾':D.zones[x.zone].badges+' 枚徽章'
 const isles=id=>D.isles.find(x=>x.zone===id)
@@ -193,6 +196,14 @@ function habitat(z,id){
    h+='<h3>昼夜钓记</h3>'+table('班次 家族 等级 咬钩窗口',catchments.filter(r=>r.zone===z.id).map(d=>[d.water,partner(d.species),span(d),f.bite_ms/1000+' 秒']))
    h+='<p>普通拟饵免费。按 L 点选鱼群可指引前往，时段不符时在岸边等待。提竿成功就会记入钓记。</p>'
  }
+ const stage=z.land&&venue(z.id)
+ if(stage){
+   const friend=D.credits[stage.id],prior=D.venues.filter(v=>stage.needs&(1<<v.id))
+   const route=prior.length?'先完成'+prior.map(v=>place(v.zone)).join('和')+'的首演。':'从'+place(tour.entry)+'北岸乘船。'
+   h+='<h3>极光巡演 · '+stage.landmark+'</h3><p>'+route+'和'+D.regions[z.id].npc+'交谈，'+(stage.duel?'通过试音对战，':'')+'调查乐器。首演后可挑战返场、采录当地声音，再找'+friend.npc+'接取委托。</p>'
+   h+=pills([task(tour.task),task(tour.task+1+stage.id),...D.charts.filter(v=>v.zone===z.id).map(v=>'<a href="出发之前.html#music-'+v.id+'">练习 '+v.name+' ↗</a>')])
+   h+='<p>采集 '+thing(stage.material)+'　·　代表家族 '+partner(stage.family)+'</p>'
+ }
  const ruin=z.land&&ruinAt(z.id)
  if(ruin){
    const fossil=D.relics[ruin.id],prior=D.ruins.filter(r=>ruin.needs&(1<<r.id))
@@ -277,7 +288,7 @@ function post(s){
 }
 
 function trail(q){
- let gift={沙海:sand,复原:D.relics[q.ref],洄游:river,河岸:D.river_jobs[q.ref],云岭:rail,查线:D.railstops[q.ref],邮路:mail,沿途:D.isles[q.ref],旅行:D.trails[q.ref],秘境:D.discoveries[q.ref],对战:D.quests[q.ref],主线:D.voyage[q.ref],航海:D.voyage[q.ref]}[q.kind]|| (q.id===1?D.atlas[0]:D.errands[q.ref])
+ let gift={巡演:tour,乐友:D.credits[q.ref],沙海:sand,复原:D.relics[q.ref],洄游:river,河岸:D.river_jobs[q.ref],云岭:rail,查线:D.railstops[q.ref],邮路:mail,沿途:D.isles[q.ref],旅行:D.trails[q.ref],秘境:D.discoveries[q.ref],对战:D.quests[q.ref],主线:D.voyage[q.ref],航海:D.voyage[q.ref]}[q.kind]|| (q.id===1?D.atlas[0]:D.errands[q.ref])
  let h='<blockquote>'+q.intro+'</blockquote><h3>下一步</h3><p>'+q.text+'</p>'
  if(q.kind==='沿途'){
    const side=D.isles[q.ref]
@@ -289,6 +300,15 @@ function trail(q){
  if(q.kind==='邮路'){
    h+='<p class="note">拿到第一枚徽章后，从潮灯港西渡口登船。按 G 再按 Tab 查看群岛。信灯解谜可退回上一步，遇到困难可以看提示。</p>'
    h+=table('站次 目的地 信灯 前提 沿途委托',D.isles.map(x=>[station(x.id),place(x.zone),x.name,requirement(x),task(mail.task+x.id+1)]))
+ }
+ if(q.kind==='巡演'){
+   h+='<p class="note">从'+place(tour.entry)+'北岸上船。在鸣汐埠完成首演后，依次走访弓松林和晶穹洞，拿到两枚徽章后再从汽锤镇出发，沿海岸走到剧场。终演的选择会改变六处乐手的回访对话。</p>'
+   h+=table('会场 联系人 首演 返场 乐友委托',D.venues.map(v=>[place(v.zone),D.regions[v.zone].npc,...D.charts.filter(a=>a.zone===v.zone).map(a=>'<a href="出发之前.html#music-'+a.id+'">'+a.name+'</a>'),task(tour.task+1+v.id)]))
+ }
+ if(q.kind==='乐友'){
+   const v=D.venues[q.ref],f=D.credits[q.ref]
+   h+=pills([place(v.zone),task(tour.task),f.npc,f.landmark])
+   h+='<p>完成'+v.landmark+'的首演后，与'+f.npc+'对话。'+({送物:'准备 '+thing(v.material)+' ×'+f.goal+'。',馆印:'到当地风物馆辨认来客，取得馆印。',返场:'再次调查乐器，完成返场曲。',采音:'调查各地留声机，采录 '+f.goal+' 段声音。'}[f.condition]||'可以在现场等待合适的天气或时段。')+'</p>'
  }
  if(q.kind==='沙海'){
    h+='<p class="note">获得首枚徽章后，从'+place(sand.entry)+'北口搭乘驼队。先完成月牙泉和风雕堡，再凭两枚徽章前往铜铃集。琉火窑和白棘甸两边都要走。最后回杏灯驿交信，选择会改变各地的回访对话。</p>'
@@ -327,7 +347,7 @@ function verdict(h,choice){
 }
 function gallery(h){
  const z=D.zones[h.zone],s=D.soundscape[h.zone],railway=z.id<river.origin
- const tasks=D.quests.filter(q=>q.condition==='集印'||q.condition===(railway?'岭馆':z.id>=sand.origin?'沙馆':'河馆'))
+ const tasks=D.quests.filter(q=>q.condition==='集印'||q.condition===(railway?'岭馆':z.id>=tour.origin?'雪馆':z.id>=sand.origin?'沙馆':'河馆'))
  const matches=h.roster.split('|').map(Number)
  let out=cover(landscape(h.zone))+'<div class="media">'+image(art.stamps[h.id],72)+'<div><h3>'+h.name+'　·　'+h.landmark+'</h3><p>'+place(h.zone)+'　'+h.npc+'　所需徽章 '+z.badges+' 枚</p></div></div>'
  out+='<p>在游戏地图上按 O，选择这一馆按 E 自动前往。查看展品和笔记后找馆员，猜对就能集印。没有收服过它也能参加。</p>'
@@ -359,14 +379,14 @@ function song(x){
 const tabs=Array.from(document.querySelectorAll('[data-mode]'))
 for(const x of attr)el('type').add(new Option(x,x))
 const describes={
- p:s=>[s.name,types(s),[num(s.id),s.evolved,s.role,s.shape,ancient(s.id)?'古代 复原 逐星沙海':drops.some(x=>x.species===s.id&&x.zone>=sand.origin)?'逐星沙海':''].join(' ')],
+ p:s=>[s.name,types(s),[num(s.id),s.evolved,s.role,s.shape,ancient(s.id)?'古代 复原 逐星沙海':drops.some(x=>x.species===s.id&&x.zone>=tour.origin)?'极光巡演 北岸':drops.some(x=>x.species===s.id&&x.zone>=sand.origin)?'逐星沙海':''].join(' ')],
  m:m=>[m.name,m.element,[effect(m),fmt(m.id+1),m.kind].join(' ')],
  z:z=>[z.name,z.element||'水域',z.climate||''],
  o:o=>[D.spirits[o.species].name,o.condition,[types(D.spirits[o.species]),o.name,D.zones[o.zone].name,D.spirits[o.species].role,num(o.species)].join(' ')],
  i:i=>[i.name,i.category,[i.effect,buyable(i.id)?'商店':hunt(i.id)?'采集':'工坊限定'].join(' ')],
  r:r=>[D.items[r.item].name,'信灯 '+r.stamps,[D.items[r.first].name,D.items[r.second].name,D.items[r.item].category].join(' ')],
  w:s=>[D.harbor[D.isles[s.id].zone].name,D.zones[D.isles[s.id].zone].name,[s.npc,s.name,D.isles[s.id].name,s.source,s.intro].join(' ')],
- h:h=>[D.harbor[h.zone].name,D.zones[h.zone].name,[h.npc,h.name,h.landmark,h.zone<river.origin?'云岭线':h.zone>=sand.origin?'逐星沙海':'洄声水道'].join(' ')],
+ h:h=>[D.harbor[h.zone].name,D.zones[h.zone].name,[h.npc,h.name,h.landmark,h.zone<river.origin?'云岭线':h.zone>=tour.origin?'极光巡演 北岸':h.zone>=sand.origin?'逐星沙海':'洄声水道'].join(' ')],
  q:q=>[q.name,q.kind,q.intro+' '+q.text],
  k:x=>[x.npc,x.condition,x.intro+' '+x.text],
  t:t=>[t.npc,'Lv.'+t.level,[D.zones[t.zone].name,...t.roster.split('|').map(id=>D.spirits[id].name)].join(' ')],

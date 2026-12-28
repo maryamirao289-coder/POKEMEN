@@ -116,7 +116,7 @@ func scene():
 			if m.chance:hint+="  ·  %d%% 触发"%m.chance
 			hint+="  ·  克制 %.2f 倍"%factor
 		fit(hint,240,246,459,9,MINT,true)
-		fit(s.COLORS[left]+"  ·  1–4 选招    Q 换人    L 战报    Enter 确认    伤害为命中且未暴击时估算",240,261,458,8,LIGHT,true)
+		fit(s.COLORS[left]+"  ·  1–4 选招    K 响铃    Q 换人    L 战报    Enter 确认    伤害为普通命中估算",240,261,458,8,LIGHT,true)
 	for b in Menu.list(s,true):
 		if b[1].begins_with("move"):move_card(b[0],b[1],int(b[1].substr(4)),duel.front(left),duel.front(right_side))
 		else:plain(b[0],b[1],b[2])
@@ -125,7 +125,7 @@ func switch_party():
 	var duel=s.fight
 	var changing=s.page=="captain"
 	if changing:head("选择下一局首发",s.COLORS[s.side]+"   ·   阵容不变，直接点选或按数字键")
-	else:head("选择接替者" if duel.replace() else "替换伙伴",s.COLORS[s.side]+"   ·   "+("不消耗行动" if duel.replace() else "先替换，再承受对方招式"))
+	else:head("选择接替者" if duel.replace() else "替换伙伴",s.COLORS[s.side]+"   ·   "+("护送 · 换入获盾" if s.ringing==3 else "不消耗行动" if duel.replace() else "先替换，再承受对方招式"))
 	for b in Menu.list(s,true):
 		if not b[1].begins_with("cell"):plain(b[0],b[1],b[2]);continue
 		var i=s.item_index(b[1])
@@ -133,7 +133,7 @@ func switch_party():
 		var on=s.focus==b[1]
 		var x=b[0].position.x
 		var y=b[0].position.y
-		var ok=changing or duel.legal(s.side,4+i)
+		var ok=changing or duel.legal(s.side,s.ringing*s.Match.RING+4+i)
 		var ink=INK if on else PALE if ok else DIM
 		banner(x,y,228,55,GOLD if on else MID if ok else BG,PALE if on else "517499")
 		thumbnail(u.id,x+28,y+27,0.61,db.evolved(u))
@@ -161,7 +161,7 @@ func inspect():
 				r(x,y,228,28,MID)
 				thumbnail(u.id,x+19,y+14,0.36,db.evolved(u))
 				fit(db.title(u)+"   "+db.types(u.id),x+42,y+12,115,9,PALE)
-				fit(gear_name(u.gear),x+162,y+12,63,8,LIGHT)
+				fit(gear_name(u.gear)+" · "+db.d.styles[u.style].name,x+148,y+12,75,8,LIGHT)
 				hpbar(u,x+42,y+18,78)
 				fit("%d 能  %s"%[u.energy,status_line(u)],x+127,y+23,94,8,MINT)
 	else:

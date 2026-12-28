@@ -1,0 +1,2 @@
+id,season,rating,floor_rating,k,scale,placements,band,expand,expand_every,open_after,rematch_wait,board,queue_limit,fast_limit
+0,1,1200,400,32,400,5,100,75,12,84,60,30,600,300

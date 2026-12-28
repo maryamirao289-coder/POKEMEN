@@ -102,6 +102,11 @@ func go():
 		if s.page=="replay":key(KEY_SPACE);continue # AI replacement is its own animation
 		assert(s.page in ["act","switch"],s.page)
 		var order=s.fight.computer(0,2)
+		if s.Match.signal_id(order):
+			key(KEY_K)
+			assert(s.page=="ring")
+			key(KEY_1+s.Match.signal_id(order))
+			order=s.Match.base(order)
 		if order>=4 and s.page=="act":key(KEY_Q)
 		key(KEY_1+(order%4 if order<4 else order-4))
 		assert(s.modal=="order")
@@ -209,8 +214,10 @@ func go():
 	assert(g.mode=="league")
 	key(KEY_ESCAPE)
 	assert(g.mode=="title")
+	g.audio.shutdown()
 	g.free()
 	s=null
 	await preload("res://tests/league_live.gd").new().exercise(self)
+	await drain_audio()
 	print("PASS LEAGUE UI title entry / roster / battle / pointer / hotseat / six-pick-three / isolated saves")
 	quit()

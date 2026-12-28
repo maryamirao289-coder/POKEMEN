@@ -7,7 +7,7 @@ const REVEAL=Rect2(170,215,140,24)
 
 func crossing(g,z,code):
 	for link in g.guide.data.links:
-		if int(link[1])<g.db.sand.origin:continue
+		if int(link[1])<g.db.sand.origin or int(link[1])>=g.db.tour.origin:continue
 		if z==int(link[0]) and code==link[2]:return [int(link[1]),link[3]]
 		if z==int(link[1]) and code==link[3]:return [int(link[0]),link[2]]
 	return []

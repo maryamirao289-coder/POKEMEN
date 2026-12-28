@@ -1,15 +1,16 @@
 extends RefCounted
 # Separate from adventure saves and title checkpoints. Failed writes never
 # replace the last valid profile, and practice can still be played read-only.
-const SCHEMA=1
+const SCHEMA=2
 const MAX_BYTES=65536
-const TYPES=["练习","同机","联机","杯赛"]
+const TYPES=["练习","同机","局域","杯赛","公网","排位"]
 var rules
 var path
 var rows=[]
 var stats=[]
 var recent=[]
 var tapes=[]
+var match_ids=[]
 var medals=[]
 var streak=0
 var best=0
@@ -18,7 +19,7 @@ var backup=false
 var notice=""
 var saved_digest=""
 
-func _init(settings,filename):
+func _init(settings,filename,legacy_file=""):
 	rules=settings
 	path=filename
 	for i in rules.cfg.slots:rows.append([])
@@ -28,10 +29,12 @@ func _init(settings,filename):
 	if not path:return
 	saved_digest=digest()
 	var found=false
+	var source=path
+	if legacy_file and not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"):source=legacy_file
 	for ext in ["",".bak"]:
-		if not FileAccess.file_exists(path+ext):continue
+		if not FileAccess.file_exists(source+ext):continue
 		found=true
-		var file=FileAccess.open(path+ext,FileAccess.READ)
+		var file=FileAccess.open(source+ext,FileAccess.READ)
 		if not file or file.get_length()>MAX_BYTES:continue
 		var json=JSON.new()
 		var content=json.data if json.parse(file.get_as_text())==OK else null
@@ -57,9 +60,9 @@ func int_array(values,n,minimum=0):
 	return true
 
 func load_book(d):
-	if not d is Dictionary or d.get("version")!=SCHEMA:return false
+	if not d is Dictionary or (d.get("version")!=1 and d.get("version")!=SCHEMA):return false
 	if not d.get("teams") is Array or d.teams.size()!=rows.size():return false
-	if not d.get("stats") is Array or d.stats.size()!=stats.size() or not int_array(d.get("medals"),medals.size()):return false
+	if not d.get("stats") is Array or d.stats.size()!=(4 if d.version==1 else TYPES.size()) or not int_array(d.get("medals"),3 if d.version==1 else medals.size()):return false
 	if not d.get("recent") is Array or d.recent.size()>rules.cfg.history or not int_array(d.get("streak"),2):return false
 	for record in d.recent:
 		if record is Array and record.size()==6:record.append(0)
@@ -71,14 +74,21 @@ func load_book(d):
 		if not packed is Array:return false
 		if not packed:teams.append([]);continue
 		if not int_array(packed,packed.size(),-1):return false
-		var team=rules.unpack_team(packed,false)
+		var team=rules.unpack_team(packed,false,d.version==1)
 		if not team:return false
 		teams.append(team)
 	rows=teams
 	medals=d.medals
+	while medals.size()<rules.db.d.cups.size():medals.append(0)
 	stats=d.stats
+	while stats.size()<TYPES.size():stats.append([0,0,0])
 	recent=d.recent
 	tapes=[]
+	var ids=d.get("match_ids",[])
+	match_ids=[]
+	if ids is Array:
+		for id in ids:
+			if id is String and id.length()==24 and id.is_valid_hex_number(false) and match_ids.size()<rules.cfg.history:match_ids.append(id)
 	var saved=d.get("tapes",[])
 	for i in recent.size():
 		var tape=saved[i] if saved is Array and i<saved.size() else []
@@ -100,7 +110,7 @@ func store_book():
 		locked=true
 		notice="其他窗口已修改竞技场资料，请从标题重新进入"
 		return false
-	var data={"teams":rows.map(func(team):return rules.pack_team(team)),"version":SCHEMA,"stats":stats,"recent":recent,"tapes":tapes,"medals":medals,"streak":[streak,best]}
+	var data={"teams":rows.map(func(team):return rules.pack_team(team)),"version":SCHEMA,"stats":stats,"recent":recent,"tapes":tapes,"match_ids":match_ids,"medals":medals,"streak":[streak,best]}
 	var bytes=JSON.stringify(data)
 	var oldest=tapes.size()-1
 	while bytes.to_utf8_buffer().size()>MAX_BYTES and oldest>=0:
@@ -133,7 +143,11 @@ func edit(index,team):
 	rows[index]=before
 	return false
 
-func record(kind,result,score,cup=-1,tape=[]):
+func record(kind,result,score,cup=-1,tape=[],match_id=""):
+	if match_id:
+		if match_id in match_ids:return
+		match_ids.push_front(match_id)
+		if match_ids.size()>rules.cfg.history:match_ids.pop_back()
 	stats[kind][result]+=1
 	recent.push_front([kind,result,rules.size,rules.format,score[0],score[1],int(rules.preview)])
 	tapes.push_front(tape.duplicate(true))

@@ -12,9 +12,9 @@ var camera=Vector2.ZERO
 var origin="title"
 var effects=true
 var listening=preload("res://systems/listening.gd").new()
-enum TitleScene {RIVER,COAST,DAWN,SAND}
-const THEMES=["洄声水道","海岸灯塔","晨曦山村","逐星沙海"]
-var theme=TitleScene.SAND
+enum TitleScene {RIVER,COAST,DAWN,SAND,AURORA}
+const THEMES=["洄声水道","海岸灯塔","晨曦山村","逐星沙海","极光巡演"]
+var theme=TitleScene.AURORA
 var battle_speed=1.0
 var motion=true
 var full=false
@@ -55,7 +55,7 @@ func setup(g):
 	title(g)
 func load_theme(settings):
 	var old=TitleScene.COAST if settings.get_value("display","classic",false)==true else TitleScene.RIVER
-	var saved=settings.get_value("display","theme",old if settings.has_section_key("display","classic") else TitleScene.SAND)
+	var saved=settings.get_value("display","theme",old if settings.has_section_key("display","classic") else TitleScene.AURORA)
 	theme=saved if saved is int and saved>=0 and saved<THEMES.size() else old
 func preferences(g):
 	if not production:return
@@ -151,6 +151,7 @@ func reset(g):
 	g.rail.restore({})
 	g.river.restore(g,{})
 	g.sand.setup(g.db)
+	g.tour.setup(g.db)
 	g.museum.restore(g.db)
 	g.post.setup(g.db)
 	g.work.setup(g.db)
@@ -278,10 +279,10 @@ func plan(g,screen,precise=false):
 			if g.zone>=g.db.river.origin:
 				var tile=g.realm.ground(g.zone,p)
 				if tile=="h":p=g.guide.point(g,g.zone,"I")
-				elif not precise and tile not in (g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS):
+				elif not precise and tile not in (g.tour.STOPS if g.zone>=g.db.tour.origin else g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS):
 					var lower=p+Vector2i.DOWN
 					if g.realm.ground(g.zone,lower) in ["N","Q","T","H","W","O","I","K"]:p=lower
-				interact=g.realm.ground(g.zone,p) in (g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS)
+				interact=g.realm.ground(g.zone,p) in (g.tour.STOPS if g.zone>=g.db.tour.origin else g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS)
 			elif g.zone>=g.db.mail.origin:
 				var cell=g.realm.ground(g.zone,p)
 				if cell=="h" or cell=="D":p=g.guide.point(g,g.zone,"I" if g.zone>=g.db.rail.origin else "D")
@@ -292,7 +293,7 @@ func plan(g,screen,precise=false):
 				interact=g.realm.ground(g.zone,p) in g.post.STOPS
 			elif g.zone>=2:
 				for dy in ([0] if precise else [0,1,2]):
-					if g.realm.ground(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L","S","R","E"]:
+					if g.realm.ground(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L","S","R","E","P"]:
 						p.y+=dy
 						interact=true
 						break
@@ -392,6 +393,7 @@ func mouse(g,e):
 	if g.mode=="atlas":
 		if p.y<42:
 			if g.Layout.ATLAS_BASE.has_point(p):g.guide.open_chart(g,false);return 0
+			if g.Layout.ATLAS_TOUR.has_point(p):g.guide.open_chart(g,true,false,false,false,true);return 0
 			if g.Layout.ATLAS_SAND.has_point(p):g.guide.open_chart(g,true,false,false,true);return 0
 			if g.Layout.ATLAS_RIVER.has_point(p):g.guide.open_chart(g,true,true,true);return 0
 			if g.Layout.ATLAS_RAIL.has_point(p):g.guide.open_chart(g,true,true);return 0
@@ -399,6 +401,7 @@ func mouse(g,e):
 			if p.x>=430:return KEY_ESCAPE
 			if p.x>=382:g.guide.scale_map(g,1)
 			elif p.x>=332:g.guide.scale_map(g,-1)
+			elif p.x>=274 and g.guide.tour_page and g.guide.zoom==100:g.guide.open_tour_log(g)
 			elif p.x>=274 and g.guide.sand_page and g.guide.zoom==100:g.guide.open_sand_log(g)
 			elif p.x>=274 and g.guide.river_page and g.guide.zoom==100:g.guide.open_river_log(g)
 			elif p.x>=274:g.guide.zoom=100;g.guide.pan=Vector2.ZERO

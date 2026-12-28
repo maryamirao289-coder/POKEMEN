@@ -1,11 +1,13 @@
 extends RefCounted
 # The only transferable roster data is a dex number, an equipment ID and
-# four legal move IDs. Stats, species and form are reconstructed locally.
+# four legal move IDs plus a training style. Stats, species and form are reconstructed locally.
 var sizes=[]
 var preview=false
 const CLASSES=["均衡赛","原力赛","幼体赛"]
 const FIELDS=["hp","atk","defense","magic","resist","speed"]
 const MAX_SEED=999999999
+const WIDTH=7
+const OLD_WIDTH=6
 var db
 var cfg
 var size=0
@@ -93,7 +95,7 @@ func moves(family):
 	return moves_by_family[family]
 
 func legal(entry,restricted=true):
-	if not entry is Dictionary or entry.size()!=3 or not entry.get("form") is int or not entry.get("gear") is int or not entry.get("moves") is Array:return false
+	if not entry is Dictionary or entry.size()!=4 or not entry.get("style") is int or entry.style<0 or entry.style>=db.d.styles.size() or not entry.get("form") is int or not entry.get("gear") is int or not entry.get("moves") is Array:return false
 	if entry.form<1 or entry.form>db.dex.size() or restricted and not allowed(entry.form):return false
 	if entry.gear!=-1 and not db.gear.has(entry.gear):return false
 	if entry.moves.size()!=4:return false
@@ -118,14 +120,15 @@ func valid_team(team,restricted=true,playing=false):
 
 func pack_team(team):
 	var packed=[]
-	for entry in team:packed.append_array([entry.form,entry.gear]+entry.moves)
+	for entry in team:packed.append_array([entry.form,entry.gear]+entry.moves+[entry.style])
 	return packed
 
-func unpack_team(packed,restricted=true):
-	if not packed is Array or packed.size() not in [6,18,36]:return []
+func unpack_team(packed,restricted=true,legacy=false):
+	var width=OLD_WIDTH if legacy else WIDTH
+	if not packed is Array or packed.size()%width or packed.size()/width not in sizes:return []
 	var team=[]
-	for i in range(0,packed.size(),6):
-		team.append({"form":packed[i],"gear":packed[i+1],"moves":packed.slice(i+2,i+6)})
+	for i in range(0,packed.size(),width):
+		team.append({"form":packed[i],"gear":packed[i+1],"moves":packed.slice(i+2,i+6),"style":0 if legacy else packed[i+6]})
 	return team if valid_team(team,restricted) else []
 
 func form_for(family):
@@ -153,6 +156,17 @@ func fighter(entry,uid):
 			if i==0:sheet.append(stats.hp_base+stats.evo_hp+roundi(value*stats.hp_pct/100.0)+growth.hp+cfg.iv)
 			else:sheet.append(stats.stat_base+stats.evo_stat+roundi(value*stats.stat_pct/100.0)+growth.stat+cfg.iv+bonus)
 		u.league_stats=sheet
+	# Transfer a fixed budget, including in original-stat matches. Compute
+	# both values before replacing the sheet used by Catalog.stat().
+	u.style=entry.style
+	if entry.style:
+		var plan=db.d.styles[entry.style]
+		var trained=[]
+		for i in FIELDS.size():trained.append(db.stat(u,i))
+		var gain=mini(trained[plan.minus]-1,plan.points)
+		trained[plan.plus]+=gain
+		trained[plan.minus]-=gain
+		u.league_stats=trained
 	u.hp=db.stat(u,0)
 	u.energy=cfg.energy
 	u.sky=sky()
@@ -170,7 +184,7 @@ func recommend(form):
 		var s=db.d.spirits[f.family]
 		var choice=db.potential[s.role]
 		var gear=choice.phys_gear if s.atk>s.magic else choice.magic_gear if s.atk<s.magic else choice.equal_gear
-		var entry={"form":form,"gear":gear,"moves":[]}
+		var entry={"form":form,"gear":gear,"moves":[],"style":0}
 		suggest(entry)
 		presets[key]=entry
 	return presets[key].duplicate(true)
@@ -225,9 +239,10 @@ func team_code(team):
 
 func from_code(code):
 	var prefix="SL%d:"%cfg.protocol
-	if code.length()>360 or not code.begins_with(prefix):return []
+	var legacy=code.begins_with("SL19:")
+	if code.length()>360 or not (legacy or code.begins_with(prefix)):return []
 	var packed=[]
 	for token in code.substr(prefix.length()).split(","):
 		if not token.is_valid_int() or token.length()>5 or token!=str(int(token)):return []
 		packed.append(int(token))
-	return unpack_team(packed)
+	return unpack_team(packed,true,legacy)

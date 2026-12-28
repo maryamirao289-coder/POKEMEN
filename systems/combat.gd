@@ -8,6 +8,10 @@ static func speed(db,u):
 
 static func bonus(db,a,b,m):
 	match m.effect:
+		"拍":
+			if a.energy==m.cost:return db.tech.exact_power
+		"振":
+			if a.buff!="":return db.tech.boosted_power
 		"拦":
 			if b.fresh:return db.tech.intercept
 		"砺":
@@ -94,6 +98,15 @@ static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 	var extra=""
 	if m.chance and roll(rng)<=m.chance:
 		match m.effect:
+			"合":
+				if link:
+					a.barrier=true
+					extra="护盾"
+			"休":
+				if speed(db,a)<speed(db,b):
+					var was=a.hp
+					a.hp=mini(db.stat(a,0),a.hp+ceili(db.stat(a,0)*db.tech.sustain_hp/100.0))
+					if a.hp>was:extra="慢板 +%d"%(a.hp-was)
 			"引":
 				if link:
 					var was=a.hp
@@ -236,6 +249,10 @@ static func ai(db,u,v,rng=null):
 				if not u.buff and m.power:value=cfg.control
 			"沐":
 				if u.state:value=cfg.control+(cfg.recover if u.hp<db.stat(u,0) else 0)
+			"合":
+				if resonates(v,m) and not u.barrier:value=cfg.shield_value
+			"休":
+				if speed_delta<0 and u.hp<db.stat(u,0):value=cfg.recover
 			"引":
 				if resonates(v,m) and u.hp<db.stat(u,0):value=cfg.recover
 			"映":
@@ -342,6 +359,10 @@ static func ball_active(g,id,hp=-1,turn=-1):
 		"火岩":
 			var types=g.db.types(g.enemy.id)
 			return "火" in types or "岩" in types
+		"冰星":
+			var types=g.db.types(g.enemy.id)
+			return "冰" in types or "星" in types
+		"印记":return g.enemy.mark!=""
 		"成年":return g.db.evolved(g.enemy)
 		"水栖":return "水" in g.db.types(g.enemy.id)
 		"同属":

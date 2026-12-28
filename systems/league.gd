@@ -1,4 +1,12 @@
 extends RefCounted
+const Advice=preload("res://systems/league_advice.gd")
+var proposals=[]
+var proposal=0
+var lessons=[]
+var lesson_index=0
+var lesson_member=-1
+var lesson_origin=""
+var lesson_tab=0
 const Selection=preload("res://systems/league_selection.gd")
 const Rules=preload("res://systems/league_rules.gd")
 const Review=preload("res://systems/league_replay.gd")
@@ -7,7 +15,16 @@ const Link=preload("res://systems/league_link.gd")
 const Book=preload("res://systems/league_book.gd")
 const Menu=preload("res://systems/league_menu.gd")
 const COLORS=["蓝方","红方"]
-const MODES=["自由练习","同机双人","局域网建房","局域网加入","巡回杯赛"]
+const MODES=["自由练习","同机双人","局域网建房","局域网加入","巡回杯赛","公网竞技","配队工坊"]
+const Play=preload("res://systems/online/play.gd")
+const MODE_WEB=5
+const MODE_LAB=6
+var net
+var ringing=0
+var move_sort=0
+var lab_team=[]
+var planning=[]
+const SORTS=["习得顺序","威力优先","低耗优先","先制优先","效果优先"]
 const LEVELS=["入门","标准","战术"]
 const TYPES=["全属性","草","火","水","雷","岩","风","冰","毒","钢","光","影","星"]
 const ROLES=["全定位","攻","灵","盾","速","控","神兽","珍稀"]
@@ -34,6 +51,10 @@ var note_time=0.0
 var kind=0
 var ai_level=1
 var opponent=1
+# Optional local sparring. A saved or shared lineup is copied at selection
+# time, while a mirror is copied only after the player locks their own six.
+var spar_label=""
+var spar_team=[]
 var cup=0
 var stage=0
 var side=0
@@ -76,11 +97,16 @@ var saving=false
 var typing=false
 var scouting=[]
 var match_type=0
+var drill=false
+var offline_veto=false
+var ban_pick=-1
 
 func open(g):
 	db=g.db
 	rules=Rules.new(db)
-	book=Book.new(rules,"user://windbell_league.json" if g.ui.production else g.path+".league")
+	lessons=Advice.lessons(db)
+	book=Book.new(rules,"user://windbell_league20.json" if g.ui.production else g.path+".league","user://windbell_league.json" if g.ui.production else "")
+	net=Play.new(db,"user://windbell_online.json" if g.ui.production else g.path+".online")
 	g.mode="league"
 	g.ui.confirm=false
 	g.ui.cancel()
@@ -96,16 +122,21 @@ func status(line):
 	note_time=3.0
 
 func online():return kind in [MODE_HOST,MODE_JOIN]
-func me():return 1 if kind==MODE_JOIN else 0
+func web():return kind==MODE_WEB
+func me():return net.side if web() else 1 if kind==MODE_JOIN else 0
 func rival():return 1-me()
-func solo():return kind in [MODE_SOLO,MODE_CUP]
+func solo():return kind in [MODE_SOLO,MODE_CUP,MODE_LAB]
 func draft():return rules.seed_pool!=0
 func caption():
+	if drill:return "排位演练 · 不计分"
+	if web():return net.caption()
 	if kind==MODE_CUP:return db.d.cups[cup].name+"  "+str(stage+1)+"/"+str(rules.cfg.stages)
 	return MODES[kind]
 func music():
-	if not fight or page in ["home","config","build","records","help","join","room","error","end","break"]:return rules.cfg.menu_track
-	return rules.cfg.final_track if rules.stadium==rules.cfg.stages-1 else rules.cfg.duel_track
+	if not fight or page.begins_with("web_") or page in ["home","config","build","records","help","join","room","error","end","break"]:return rules.cfg.menu_track
+	if rules.stadium==db.d.relay[0].public_stage:return db.tour.rank_track
+	if rules.stadium==db.d.relay[0].quick_stage:return db.tour.fast_track
+	return rules.cfg.final_track if (stage==rules.cfg.stages-1 if kind==MODE_CUP else rules.stadium==rules.cfg.stages-1) else rules.cfg.duel_track
 
 func change(target,selected=""):
 	options=[]
@@ -119,6 +150,10 @@ func change(target,selected=""):
 
 func home():
 	link.close()
+	if net:net.close()
+	lab_team=[]
+	clear_sparring()
+	ringing=0
 	tape=[]
 	review=null
 	selection=null
@@ -130,17 +165,102 @@ func home():
 	remote_ready=false
 	hello=false
 	kind=MODE_SOLO
+	drill=false
+	offline_veto=false
+	ban_pick=-1
 	seq=0
 	ack=0
-	change("home","solo")
+	change("home","web")
 
 func leave(g):
 	home()
 	g.ui.title(g)
 	g.choice=4
 
+func practice():
+	home()
+	drill=true
+	offline_veto=true
+	ai_level=LEVELS.size()-1
+	opponent=db.d.lineups.size()-1
+	var wire=preload("res://systems/online/wire.gd")
+	rules.configure(wire.standard(db,wire.RANKED))
+	change("config","start")
+
+func veto_enabled():
+	if not rules.preview:return false
+	if web():return net.veto
+	return offline_veto and kind in [MODE_SOLO,MODE_LOCAL,MODE_LAB]
+
+func can_spar():
+	return kind in [MODE_SOLO,MODE_LAB] and not draft()
+
+func can_lessons():
+	return lessons and rules.format==0 and rules.registered()==db.rules.max_party and not draft()
+
+func open_lessons():
+	if page not in ["presets","spar"] or not can_lessons():return
+	lesson_origin=page
+	lesson_tab=tab
+	lesson_index=0
+	lesson_member=-1
+	change("lessons","lesson0")
+
+func close_lessons():
+	change(lesson_origin,"lessons")
+	items()
+	tab=mini(lesson_tab,pages()-1)
+
+func lesson_action(key):
+	if key.begins_with("lesson"):
+		var i=int(key.substr(6))
+		if i<0 or i>=lessons.size():return
+		lesson_index=i
+		lesson_member=-1
+		focus=key
+	elif key.begins_with("inspect"):
+		var i=int(key.substr(7))
+		if i<0 or i>=rules.registered():return
+		lesson_member=-1 if lesson_member==i else i
+	elif key=="tips":
+		lesson_member=-1
+		focus="lesson"+str(lesson_index)
+	elif key=="copy_lesson":
+		DisplayServer.clipboard_set(lessons[lesson_index].code)
+		status("已复制队码，可粘贴到离线手册或游戏中")
+	elif key=="apply_lesson":
+		var row=lessons[lesson_index]
+		if not can_lessons() or not rules.valid_team(row.team):
+			status("这套阵容不符合当前赛制")
+			return
+		if lesson_origin=="spar":
+			close_lessons()
+			spar_with(row.team,row.name)
+		else:
+			rosters[side]=row.team.duplicate(true)
+			edit_id=0
+			change("build","presets")
+			status("已载入 · "+row.name+"，可继续编辑")
+
+func clear_sparring():
+	spar_label=""
+	spar_team=[]
+
+func spar_with(team,title,mirror=false):
+	if page!="spar" or not can_spar():return false
+	if not mirror and not rules.valid_team(team):
+		status("阵容不符，请检查人数、形态和招式")
+		return false
+	spar_label=title
+	spar_team=[] if mirror else team.duplicate(true)
+	change("config","start")
+	return true
+
 func setup(mode):
+	clear_sparring()
 	kind=mode
+	if web():net.gate(self);return
+	if kind==MODE_LAB:rules.configure([db.rules.max_party,1,0,0,0,0,0])
 	if mode==MODE_JOIN:change("join","connect");return
 	if mode==MODE_CUP:
 		rules.preview=false
@@ -153,7 +273,7 @@ func setup(mode):
 func cup_opponent():
 	var row=db.d.cups[cup]
 	opponent=[row.first,row.second,row.third,row.final][stage]
-	rules.stadium=stage
+	rules.stadium=int(row.venues.split("|")[stage])
 	rules.weather=db.skies[db.d.lineups[opponent].element].id+1
 	ai_level=mini(2,cup+int(stage>0))
 
@@ -170,9 +290,12 @@ func cycle(key,step):
 		"format":rules.format=wrapi(rules.format+next,0,Rules.CLASSES.size())
 		"stadium":rules.stadium=wrapi(rules.stadium+next,0,db.d.grounds.size())
 		"sky":rules.weather=wrapi(rules.weather+next,0,db.d.climates.size()+1)
+		"veto":offline_veto=not offline_veto
 		"draft":rules.shuffle_pool(0 if draft() else rules.new_seed())
 		"level":ai_level=wrapi(ai_level+next,0,LEVELS.size())
-		"rival":opponent=wrapi(opponent+next,0,db.d.lineups.size())
+		"rival":
+			if spar_label:clear_sparring()
+			else:opponent=wrapi(opponent+next,0,db.d.lineups.size())
 		"cup":cup=wrapi(cup+next,0,db.d.cups.size())
 		"type","role","form":
 			if key=="type":filter_type=wrapi(filter_type+next,0,TYPES.size())
@@ -184,9 +307,13 @@ func cycle(key,step):
 			if page=="slots":ticket_slot=tab*page_size()
 			if focus.begins_with("cell"):focus="cell0"
 		_:return false
+	if spar_label and key in ["size","format","draft"] and (not can_spar() or spar_team and not rules.valid_team(spar_team)):
+		clear_sparring()
+		status("陪练阵容不符合新规则，已切回系统对手")
 	return true
 
 func start_session():
+	if web():net.create(self);return
 	if kind==MODE_JOIN and not Link.local_address(address):
 		status("请填写房主的局域网 IPv4 地址")
 		return
@@ -220,6 +347,13 @@ func open_builder():
 	result=-1
 	begin_build()
 
+func return_to_lab():
+	var stored=lab_team
+	lab_team=[]
+	open_builder()
+	rosters[0]=stored
+	status("已保留试练阵容，可以继续调整")
+
 func begin_build():
 	edit_id=0
 	query=""
@@ -227,6 +361,30 @@ func begin_build():
 	filter_type=0
 	filter_role=0
 	change("build","species")
+
+func previews():
+	proposals=Advice.plans(rules,entry())
+	proposal=0
+	if proposals[0].moves==entry().moves:
+		for i in range(1,proposals.size()):
+			if proposals[i].moves and proposals[i].moves!=entry().moves:
+				proposal=i
+				break
+	change("advice","plan"+str(proposal))
+
+func view_plan(key):
+	if key.begins_with("plan"):
+		proposal=int(key.substr(4))
+		focus=key
+	elif key=="apply_plan":
+		var moves=proposals[proposal].moves
+		if not moves or moves==entry().moves:return
+		var next=entry().duplicate(true)
+		next.moves=moves.duplicate()
+		if not rules.legal(next):status("方案不符合当前赛制");return
+		entry().moves=next.moves
+		change("build","suggest")
+		status("已应用 · "+Advice.TITLES[proposal]+"  ·  "+db.dex[next.form-1].name)
 
 func analyze():
 	scouting=rules.scouting(rosters[side],TYPES.slice(1))
@@ -244,11 +402,13 @@ func summary_unit():
 	return rules.fighter(entry(),edit_id+1)
 
 func picker(screen):
+	if screen=="moves":move_sort=0
 	ticket_slot=0
 	change(screen,"cell0")
 	items()
 	var list_id=-1
 	if screen=="species":list_id=entry().form
+	if screen=="styles":list_id=entry().style
 	if screen=="gear":list_id=entry().gear
 	if screen=="moves":list_id=entry().moves[move_slot]
 	var slot=options.find(list_id)
@@ -260,19 +420,32 @@ func items():
 	tab=0
 	options=[]
 	match page:
-		"species":
+		"species","portrait":
+			var related={}
+			if query and not query.is_valid_int() and query.length()>=2:
+				var skills=db.d.skills.filter(func(m):return query in m.name)
+				if skills:
+					for row in db.d.spirits:
+						for skill in skills:
+							if skill.id in rules.moves(row.id):related[row.id]=true;break
 			for f in db.dex:
 				if not rules.allowed(f.id):continue
 				var mon=db.d.spirits[f.family]
 				if filter_type and TYPES[filter_type] not in [mon.primary,mon.secondary]:continue
 				if filter_role and mon.role!=ROLES[filter_role]:continue
 				if filter_form and (filter_form==2)!=f.advanced:continue
-				if query and query not in f.name and query not in ("%03d"%f.id):continue
+				if query and query not in f.name and query not in ("%03d"%f.id) and f.family not in related:continue
 				options.append(f.id)
-		"moves":options=rules.moves(db.dex[entry().form-1].family).duplicate()
+		"styles":options=range(db.d.styles.size())
+		"moves":
+			options=rules.moves(db.dex[entry().form-1].family).duplicate()
+			if move_sort:options.sort_custom(func(a,b):
+				var left=move_key(db.d.skills[a])
+				var right=move_key(db.d.skills[b])
+				return a<b if left==right else left>right)
 		"gear":options=[-1]+db.gear.keys()
 		"presets":options=rules.enabled().map(func(row):return row.id)
-		"slots":options=range(rules.cfg.slots)
+		"slots","spar":options=range(rules.cfg.slots)
 		# Switch and lead screens use the same roster order.
 		"switch","captain":options=range(rules.size)
 		"history":options=fight.history.duplicate();options.reverse()
@@ -280,8 +453,11 @@ func items():
 		"team":options=range(2*rules.size)
 	if not options:focus="back"
 
+func move_key(m):
+	return [0,m.power,-m.cost,m.priority,m.chance][move_sort]
+
 func page_size():
-	return {"species":12,"moves":10,"gear":12,"presets":6,"slots":6,"switch":6,"captain":6,"history":8,"records":5,"team":12}.get(page,1)
+	return {"species":12,"portrait":12,"styles":10,"moves":10,"gear":12,"presets":6,"slots":6,"spar":6,"switch":6,"captain":6,"history":8,"records":5,"team":12}.get(page,1)
 
 func pages():
 	return maxi(1,ceili(float(options.size())/page_size()))
@@ -294,6 +470,12 @@ func item_index(key):
 func change_entry(id):
 	var team=rosters[side]
 	match page:
+		"portrait":
+			net.identity.avatar=id
+			change("web_gate","signin")
+		"styles":
+			entry().style=id
+			change("build","styles")
 		"species":
 			if entry().form==id:change("build","species");return
 			for i in team.size():
@@ -316,6 +498,9 @@ func change_entry(id):
 			edit_id=0
 			change("build","presets")
 			status("已套用 · "+db.d.lineups[id].name)
+		"spar":
+			if not book.rows[id]:status("这个位置还没有队伍。也可选择镜像或粘贴队码")
+			else:spar_with(book.rows[id],"阵容 %02d"%(id+1))
 		"slots":
 			if saving:
 				if book.rows[id]:confirm("overwrite",id)
@@ -338,6 +523,8 @@ func save_slot(index):
 
 func ready():
 	if not rules.valid_team(rosters[side]):status("阵容不符合本场赛制");return
+	if web():net.ready(self);return
+	if kind==MODE_LAB:lab_team=rosters[0].duplicate(true)
 	if online():
 		locked=true
 		link.send([Link.TEAM]+rules.pack_team(rosters[side]))
@@ -348,7 +535,9 @@ func ready():
 		rosters[side]=rules.create_team(-1 if draft() else 1)
 		cover("build")
 	else:
-		if solo():rosters[1]=rules.create_team(-1 if draft() else opponent)
+		if can_spar() and spar_label:
+			rosters[1]=(spar_team if spar_team else rosters[0]).duplicate(true)
+		elif solo():rosters[1]=rules.create_team(-1 if draft() else opponent)
 		lineups_ready()
 
 func lineups_ready():
@@ -362,12 +551,46 @@ func lineups_ready():
 
 func open_selection():
 	side=me()
+	selection.blocked=[-1,-1]
+	# A LAN opponent may have submitted during our result screen.
+	if not online():selection.picks=[[],[]]
+	if veto_enabled():
+		ban_pick=-1
+		if kind==MODE_LOCAL:cover("ban")
+		else:
+			selection.blocked[0]=selection.veto_target(1,ai_level)
+			change("web_ban","ban0")
+		return
+	begin_picks()
+
+func veto_rivals():
+	return net.snapshot.others if web() else selection.teams[1-side]
+
+func chosen_ban():return net.selected if web() else ban_pick
+
+func confirm_ban():
+	if not veto_enabled() or ban_pick<0 or ban_pick>=rules.registered():
+		status("请先选择对方的一位伙伴")
+		return
+	selection.blocked[1-side]=ban_pick
+	ban_pick=-1
+	if kind==MODE_LOCAL and not side:
+		side=1
+		cover("ban")
+		return
+	side=0
+	begin_picks()
+
+func begin_picks():
 	if kind==MODE_LOCAL:cover("select")
 	else:change("select","pick0")
 
 func select_party():
-	if locked or not selection.valid(selection.picks[side]):
+	if locked or selection.blocked[side] in selection.picks[side] or not selection.valid(selection.picks[side]):
 		status("请按出场顺序选择 %d 位伙伴"%rules.size)
+		return
+	if web():
+		net.action(self,selection.picks[side])
 		return
 	if kind==MODE_LOCAL and side==0:
 		side=1
@@ -419,6 +642,7 @@ func cover(after):
 func uncover():
 	if curtain_page=="build":begin_build()
 	elif curtain_page=="captain":show_leads()
+	elif curtain_page=="ban":change("web_ban","ban0")
 	elif curtain_page=="select":change("select","pick0")
 	else:show_actions()
 
@@ -437,6 +661,7 @@ func next_turn():
 	else:show_actions()
 
 func show_actions():
+	ringing=0
 	if fight.replace():
 		picker("switch")
 		for slot in rules.size:
@@ -447,14 +672,17 @@ func show_actions():
 			if fight.legal(side,i):focus="move"+str(i);break
 
 func choose(order):
+	if ringing and order<Match.RING:order+=ringing*Match.RING
 	if not fight.legal(side,order):
-		if order>=Match.SWITCH:status("请选择一位尚有体力的后备伙伴")
+		if ringing:status("该选项无法使用"+Match.SIGNALS[ringing]+"，按 K 可更改响铃")
+		elif order>=Match.SWITCH:status("请选择一位尚有体力的后备伙伴")
 		else:status("能量不足，零耗招式可以回能")
 		return
 	action=order
 	confirm("order",order)
 
 func lock_order():
+	if web():net.action(self,[action]);return
 	if orders[side]!=EMPTY or not fight.legal(side,action):return
 	orders[side]=action
 	if online() and me()==1:link.send([Link.PICK,seq,action])
@@ -482,7 +710,7 @@ func resolve(pair,roll):
 	side=me()
 	change("replay","skip")
 	if online():
-		var values=[fight.turn,fight.winner]+fight.active
+		var values=[fight.turn,fight.winner]+fight.active+fight.charges
 		for team in fight.teams:
 			for u in team:
 				values.append_array([u.species,u.hp,u.energy,u.state,u.left,u.awake,u.buff,u.duration,u.fresh,u.barrier,u.mark,u.pass_guard])
@@ -500,10 +728,11 @@ func seal_result():
 	result=0 if final_score[0]>final_score[1] else 1 if final_score[1]>final_score[0] else 2
 	win_cup=kind==MODE_CUP and stage==rules.cfg.stages-1 and result==0
 	var relative=result if me()==0 or result==2 else 1-result
-	var category=3 if kind==MODE_CUP else 2 if online() else kind
+	var category=0 if kind==MODE_LAB else 3 if kind==MODE_CUP else 2 if online() else kind
 	book.record(category,relative,[final_score[me()],final_score[rival()]],cup if win_cup else -1,tape)
 
 func after_replay():
+	if web():net.present(self);return
 	if online() and ack!=seq:change("sync","leave");return
 	if fight.winner<0:next_turn();return
 	seal_result()
@@ -535,12 +764,13 @@ func show_leads():
 	items()
 
 func select_lead(index):
+	if web():net.action(self,[index]);return
 	leads[side]=index
 	if kind==MODE_LOCAL and side==0:
 		side=1
 		cover("captain")
 		return
-	if kind==MODE_SOLO:leads[1]=rules.seed_rng.randi_range(0,rules.size-1)
+	if kind in [MODE_SOLO,MODE_LAB]:leads[1]=rules.seed_rng.randi_range(0,rules.size-1)
 	side=me()
 	change("break" if result<0 else "end","again")
 	again()
@@ -689,6 +919,9 @@ func stop_film():
 	fight=null
 	review=null
 	side=0
+	if web():
+		net.career(self,net.return_row)
+		return
 	change("records")
 	items()
 	tab=record_slot/page_size()
@@ -709,7 +942,10 @@ func tick(g,dt):
 	if note_time>0:
 		note_time-=dt
 		if note_time<=0:note=""
-	if online():network(dt)
+	if web():
+		net.tick(self,dt)
+		if net.reconnecting:return
+	elif online():network(dt)
 	if (page=="replay" or page=="film" and review.playing) and not modal:
 		var length=rules.cfg.frame_ms/1000.0
 		if not elapsed:
@@ -746,7 +982,10 @@ func confirm_yes(g):
 		"delete":
 			if book.edit(modal_value,[]):status("阵容已清空")
 			else:status(book.notice if book.locked and book.notice else "未能清空阵容")
-		"leave":home()
+		"leave":
+			if web():net.cancel(self)
+			elif kind==MODE_LAB and lab_team:return_to_lab()
+			else:home()
 		"random":
 			rosters[side]=rules.create_team()
 			edit_id=0
@@ -757,11 +996,18 @@ func back(g):
 	if typing:
 		typing=false
 		return
+	if web() and net.back(self):return
+	if kind==MODE_LAB and page=="end":return_to_lab();return
 	match page:
+		"lessons":close_lessons()
+		"advice":change("build","suggest")
+		"ring":change("act","ring")
+		"portrait":change("web_gate","avatar")
+		"spar":change("config","spar")
 		"home":leave(g)
 		"film":stop_film()
 		"config","join","error","room","records","help","end":home()
-		"species","gear","moves","presets","slots","analysis":
+		"species","gear","moves","presets","slots","analysis","styles":
 			var previous="move"+str(move_slot) if page=="moves" else ("save" if saving else "load") if page=="slots" else page
 			change("build",previous)
 		"team","history":change(last_page,"log" if page=="history" else "team")
@@ -771,7 +1017,9 @@ func back(g):
 			else:confirm("leave")
 		"switch":
 			if fight.replace():confirm("leave")
-			else:change("act","switch")
+			else:
+				ringing=0
+				change("act","switch")
 		"replay":after_replay()
 		_:confirm("leave")
 
@@ -782,7 +1030,18 @@ func dispatch(g,key,step=1):
 		if key=="yes":confirm_yes(g)
 		elif key=="no":unconfirm()
 		return
+	if page=="lessons":lesson_action(key);return
+	if key=="lessons":open_lessons();return
+	if page=="advice":view_plan(key);return
+	if key=="practice":practice();return
+	if web() and net.dispatch(self,key,step):return
+	if not web() and page=="web_ban":
+		if key=="voted":confirm_ban();return
+		if key.begins_with("ban"):ban_pick=int(key.substr(3));return
 	if cycle(key,step):return
+	if page=="ring" and key.begins_with("signal"):
+		select_signal(int(key.substr(6)))
+		return
 	var i=item_index(key)
 	if i>=0:
 		if page=="records":watch(i)
@@ -801,6 +1060,7 @@ func dispatch(g,key,step=1):
 		return
 	if page=="select" and key.begins_with("pick"):
 		var pos=int(key.substr(4))
+		if selection.blocked[side]==pos:status("这位伙伴本局被禁选");return
 		if not selection.toggle(side,pos):status("出战位已满，点亮着的队员可取消")
 		return
 	if key.begins_with("squad"):
@@ -809,6 +1069,12 @@ func dispatch(g,key,step=1):
 		return
 	match key:
 		"analysis":analyze()
+		"web":setup(MODE_WEB)
+		"lab":setup(MODE_LAB)
+		"ring":change("ring","signal"+str(ringing))
+		"sort":
+			move_sort=wrapi(move_sort+step,0,SORTS.size())
+			items()
 		"solo":setup(MODE_SOLO)
 		"local":setup(MODE_LOCAL)
 		"host":setup(MODE_HOST)
@@ -827,7 +1093,12 @@ func dispatch(g,key,step=1):
 			filter_form=0
 			filter_role=0
 			items()
-		"species","gear","presets","switch":picker(key)
+		"spar":
+			if can_spar():picker("spar")
+		"mirror":spar_with([],"镜像本队",true)
+		"spar_code":spar_with(rules.from_code(DisplayServer.clipboard_get().strip_edges()),"队码陪练")
+		"species","gear","presets","styles":picker(key)
+		"switch":ringing=0;picker(key)
 		"log","team":
 			last_page=page
 			change("history" if key=="log" else "team","back")
@@ -849,9 +1120,7 @@ func dispatch(g,key,step=1):
 		"delete":
 			if book.rows[ticket_slot]:confirm("delete",ticket_slot)
 			else:status("这个位置还没有队伍")
-		"suggest":
-			rules.suggest(entry())
-			status("已按定位推荐四招")
+		"suggest":previews()
 		"lead":
 			var tmp=rosters[side][0]
 			rosters[side][0]=entry()
@@ -873,7 +1142,7 @@ func write_text(chars,replace=false):
 		for ch in chars.left(15):
 			if ch in "0123456789.":next+=ch
 		address=next.left(15)
-	elif page=="species":
+	elif page in ["species","portrait"]:
 		var next="" if replace else query
 		for ch in chars.left(10):
 			if ch in "0123456789" or ch.unicode_at(0)>=0x3400 and ch.unicode_at(0)<=0x9fff:next+=ch
@@ -882,12 +1151,36 @@ func write_text(chars,replace=false):
 		focus="search"
 		typing=true
 
+func signal_ok(id):
+	if id==0:return true
+	for i in Match.SWITCH+rules.size:
+		if fight.legal(side,id*Match.RING+i):return true
+	return false
+
+func select_signal(id):
+	if not signal_ok(id):status("当前无法使用该响铃");return
+	if id==3:
+		picker("switch")
+		ringing=id
+		for i in rules.size:
+			if fight.legal(side,id*Match.RING+Match.SWITCH+i):focus="cell"+str(i);break
+		return
+	show_actions()
+	ringing=id
+	for i in Match.SWITCH:
+		if fight.legal(side,id*Match.RING+i):focus="move"+str(i);break
+
 func activate(g,key,step=1):
 	if not key:return
 	g.audio.cue(g,"back" if key in ["no","back","leave"] else "click")
 	dispatch(g,key,step)
 
 func input(g,e):
+	if web() and net.sent:return
+	if web() and net.reconnecting:
+		if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:net.gate(self)
+		elif e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:net.gate(self)
+		return
 	var buttons=Menu.list(self)
 	if e is InputEventMouse:
 		var hit=Menu.hit(buttons,e.position)
@@ -900,6 +1193,7 @@ func input(g,e):
 			var down=e.button_index==MOUSE_BUTTON_WHEEL_DOWN
 			if page=="film":playback("stepnext" if down else "stepback");return
 			if not modal:
+				if web() and net.flip(self,1 if down else -1):return
 				if pages()>1:cycle("next" if down else "prev",1)
 				elif page=="config":cycle(hit,1 if down else -1)
 			return
@@ -925,10 +1219,13 @@ func input(g,e):
 		if k in keys:activate(g,keys[k]);return
 	var ok=k in [KEY_SPACE,KEY_ENTER,KEY_KP_ENTER]
 	if not modal:
-		if page in ["join","species"]:
+		if web() and net.type_key(self,e,k,ok):return
+		if page=="home" and k==KEY_N:activate(g,"web");return
+		if page=="act" and k==KEY_K:activate(g,"ring");return
+		if page in ["join","species","portrait"]:
 			if k==KEY_V and e.ctrl_pressed:activate(g,"paste");return
 			if k==KEY_BACKSPACE:
-				if page=="species":query=query.left(-1);items();focus="search"
+				if page in ["species","portrait"]:query=query.left(-1);items();focus="search"
 				else:address=address.left(-1)
 				return
 			if k==KEY_KP_PERIOD:write_text(".");return
@@ -937,8 +1234,9 @@ func input(g,e):
 			if e.unicode>=0x3400 and e.unicode<=0x9fff:write_text(String.chr(e.unicode));return
 			if ok and typing:
 				typing=false
-				if page=="species":focus="cell0" if options else "reset";return
+				if page in ["species","portrait"]:focus="cell0" if options else "reset";return
 				focus="connect"
+		if k in [KEY_PAGEUP,KEY_PAGEDOWN] and web() and net.flip(self,1 if k==KEY_PAGEDOWN else -1):return
 		if k in [KEY_PAGEUP,KEY_PAGEDOWN] and pages()>1:cycle("next" if k==KEY_PAGEDOWN else "prev",1);return
 		if k==KEY_DELETE and page=="slots":
 			var pos=item_index(focus)
@@ -946,17 +1244,27 @@ func input(g,e):
 			return
 		if k in range(KEY_1,KEY_9+1):
 			var number=k-KEY_1
+			if page=="web_hosts" and number<net.PAGE_ROWS:net.fill_host(self,tab*net.PAGE_ROWS+number);return
+			if page=="lessons" and number<lessons.size():activate(g,"lesson"+str(number));return
+			if page=="advice" and number<proposals.size():activate(g,"plan"+str(number));return
+			if page=="ring" and number<4:activate(g,"signal"+str(number));return
+			if page=="web_ban" and number<rules.registered():activate(g,"ban"+str(number));return
 			if page=="act" and number<4:activate(g,"move"+str(number));return
 			if page=="select" and number<rules.registered():activate(g,"pick"+str(number));return
 			if page in ["build","analysis"] and number<rules.registered():activate(g,"squad"+str(number));return
 			if page in ["switch","captain"] and number<rules.size:activate(g,"cell"+str(number));return
 		if k==KEY_Q and page=="act":activate(g,"switch");return
+		if k==KEY_R and page=="web_ban":activate(g,"voted");return
 		if k==KEY_R and page=="select":activate(g,"deploy");return
+		if k==KEY_R and page=="lessons":activate(g,"apply_lesson");return
+		if k==KEY_R and page=="advice":
+			if Menu.has(buttons,"apply_plan"):activate(g,"apply_plan")
+			return
 		if k==KEY_R and page=="build":activate(g,"ready");return
 		if k==KEY_T and page in ["build","analysis"]:activate(g,"analysis" if page=="build" else "back");return
 		if k==KEY_TAB and page=="build":edit_id=wrapi(edit_id+(-1 if e.shift_pressed else 1),0,rules.registered());return
 		if k==KEY_L and page in ["act","end","break"]:activate(g,"log");return
-		if k==KEY_F and page=="species":focus="search";typing=true;return
+		if k==KEY_F and page in ["species","portrait"]:focus="search";typing=true;return
 	if ok:
 		if Menu.has(buttons,focus):activate(g,focus)
 		else:focus=buttons[0][1]

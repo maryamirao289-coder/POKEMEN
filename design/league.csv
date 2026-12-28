@@ -1,2 +1,2 @@
 id,level,iv,budget,slots,port,timeout,turn_base,turn_member,energy,menu_track,duel_track,final_track,protocol,log_limit,shift_gain,shift_gap,stages,frame_ms,draft_size,history,pick_size,best_of
-0,50,3,350,12,7896,12,12,10,1,38,39,40,19,90,130,2,4,825,18,12,3,3
+0,50,3,350,12,7896,12,12,10,1,38,39,40,20,90,130,2,4,825,18,12,3,3

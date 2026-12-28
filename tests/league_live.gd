@@ -125,6 +125,10 @@ func exercise(tree):
 						if "history" not in drew:await render(g)
 						tap(g,"back")
 					var pick=s.fight.computer(s.side,2)
+					if s.Match.signal_id(pick):
+						tap(g,"ring")
+						tap(g,"signal"+str(s.Match.signal_id(pick)))
+						pick=s.Match.base(pick)
 					if pick>=4:
 						changes+=1
 						if s.page=="act":press(g,KEY_Q)
@@ -166,7 +170,9 @@ func exercise(tree):
 		assert(g.mode=="title" and not FileAccess.file_exists(g.path))
 		press(g,KEY_P)
 		assert(g.league.book.recent.size()==1 and g.league.book.rows[0].size()==6)
-	for g in players:g.free()
+	for g in players:
+		g.audio.shutdown()
+		g.free()
 	# The harness can also be run directly without the Python wrapper.
 	for path in paths:
 		for ext in [".league",".league.bak",".league.tmp"]:

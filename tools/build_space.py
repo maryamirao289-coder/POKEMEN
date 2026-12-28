@@ -17,23 +17,36 @@ baseline v4 story realm harbor cave ocean interface guide journey omens storage
 controls terrain combat paths campaign menus collection objectives postgame trials
 remedies calendar hud bake survey targets techniques workshop postal chart portraits
 folio history optics mailguard capture firststeps audio reserve prepare transfer boxes
-rail manuals river fishways update8 museum finder league link sand update9
+rail manuals river fishways update8 museum finder league link sand update9 online socket pool tour update20
 """.split()
+UI_CASES = ["visual", "league_ui", "sand_ui", "online_ui", "tour_ui"]
+# Schedule the longest jobs first. Include arguments in the log names so
+# both voyage routes can run together without deleting one another's logs.
+LONG_CASES = (
+    ("upstream",), ("championship",), ("simulate",),
+    ("voyage",), ("voyage", "alternate"), ("pool", "capacity"),
+    ("trials", "120"), ("large_save",),
+)
+LOG_NAMES = set(CASES + UI_CASES) | {"-".join(case) for case in LONG_CASES} | {
+    "peer-host", "peer-guest", "network-host", "network-server", "network-guest",
+}
 # Only scratch outputs. A failed transaction's recovery files are NOT scratch.
 OUTPUTS = {
-    "godot.log", "godot-peer-host.log", "godot-peer-guest.log", "peer-port.txt", "peer-host.json", "peer-guest.json",
+    "godot.log", "peer-port.txt", "peer-host.json", "peer-guest.json",
+    "network-port.txt", "network-code.txt", "network-stop.txt", "network-host.json",
+    "network-guest.json", "network-results.jsonl", "network-resume.json",
     "expected.json", "notices.txt", "upgrade-index.json", "upgrade.exe", "game.exe", "game.pck",
     "game.tmp", "bundle.zip", "report.tmp", "receipt.tmp", "backup.tmp", "balance.json.tmp",
-} | {"godot-" + case + ".log" for case in CASES}
-SAVE_CASES = "|".join(CASES + ["package", "pointer", "hitboxes", "voyage", "upstream", "large_save", "almanac", "visual", "league_ui", "sand_ui", "peers"])
+} | {"godot-" + case + ".log" for case in LOG_NAMES}
+SAVE_CASES = "|".join(CASES + UI_CASES + ["package", "pointer", "hitboxes", "voyage", "upstream", "large_save", "almanac", "peers", "network"])
 PROFILE = re.compile(r"profile/Godot/app_userdata/[^/]+/(?:shader_cache/.+\.cache|logs/godot[^/]*\.log)")
 SUBDIR = re.compile(
     r"saves(?:/(?:storage|transfer|history)-\d+-\d+)?"
     r"|profile(?:/Godot(?:/app_userdata(?:/[^/]+(?:/(?:logs|shader_cache(?:/.*)?))?)?)?)?"
 )
 SAVE = re.compile(
-    r"saves/(?:(?:storage|transfer|history)-\d+-\d+/windbell1[4-9]|(?:" + SAVE_CASES + r")-\d+-\d+)"
-    r"\.json(?:\.legacy|\.league)?(?:\.slot[1-3]|\.checkpoint[1-3])?(?:\.bak)?(?:\.tmp)?"
+    r"saves/(?:(?:storage|transfer|history)-\d+-\d+/windbell(?:1[4-9]|20)|(?:" + SAVE_CASES + r")-\d+-\d+)"
+    r"\.json(?:\.legacy|\.league|\.online)?(?:\.slot[1-3]|\.checkpoint[1-3])?(?:\.bak)?(?:\.tmp)?"
 )
 
 

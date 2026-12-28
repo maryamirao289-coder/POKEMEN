@@ -37,7 +37,8 @@ func head(title,info=""):
 	r(0,27,154,2,"dfa957")
 	scenery(75,3,16,26)
 	label(title,34,19,12,PALE)
-	fit(info,360,18,225,9,LIGHT,true)
+	if s.web() and s.net.snapshot:fit(info,302,18,166,9,LIGHT,true)
+	else:fit(info,360,18,225,9,LIGHT,true)
 
 func plain(rect,key,caption,positive=false):
 	var x=rect.position.x
@@ -89,7 +90,11 @@ func move_card(rect,key,move_number,unit,other=null):
 	var pos=rect.position
 	var m=db.d.skills[unit.moves[move_number]]
 	var on=key==s.focus
-	var low=other!=null and m.cost>unit.energy
+	var low=other!=null and not s.fight.legal(s.side,s.ringing*s.Match.RING+move_number)
+	if other and s.ringing in [1,2]:
+		unit=unit.duplicate()
+		if s.ringing==1:unit.energy=mini(db.rules.energy_max,unit.energy+db.d.cadence[0].energy)
+		else:unit.state=""
 	var ink=INK if on else DIM if low else PALE
 	var muted="526675" if on else DIM if low else LIGHT
 	var power=g.Combat.damage(db,unit,other,m) if other else 0

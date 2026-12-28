@@ -7,6 +7,7 @@ func go():
 	var images=0
 	var right=0
 	var filenames={}
+	var pixels={}
 	for row in g.db.dex:
 		if not index:result.fill(Color("cad8d2"))
 		var tex=g.canvas.sprite(row.family,row.advanced)
@@ -24,6 +25,15 @@ func go():
 		var pos=Vector2i(index%12*80,index/12*80)
 		if (index/12+index)%2:result.fill_rect(Rect2i(pos,Vector2i(80,80)),Color("96aab3"))
 		img.convert(Image.FORMAT_RGBA8)
+		# New sprites are cut from transparent atlases. Check the imported
+		# pixels too so a duplicate slice or a soft edge cannot slip through.
+		var rgba=img.get_data()
+		assert(not pixels.has(rgba),"Duplicate pixels for "+row.name)
+		pixels[rgba]=true
+		if row.family>=g.db.d.venues[0].family:
+			assert(Rect2i(Vector2i.ZERO,img.get_size()).encloses(region.grow(1)),"Clipped "+row.name)
+			for j in range(3,rgba.size(),4):
+				assert(rgba[j] in [0,255],"Partial alpha on "+row.name)
 		result.convert(Image.FORMAT_RGBA8)
 		result.blend_rect(img,Rect2i(Vector2i.ZERO,img.get_size()),pos)
 		index+=1
@@ -32,8 +42,8 @@ func go():
 			var args=OS.get_cmdline_user_args()
 			if args:result.save_png(args[0]+"/portrait-"+str(images-index+1)+".png")
 			index=0
-	assert(images==786 and right==538)
-	print("PASS PORTRAITS ",images," unique slots")
+	assert(images==882 and right==634)
+	print("PASS PORTRAITS ",images," distinct sprites and binary north-coast alpha")
 	g.free()
 	await create_timer(0.2).timeout
 	quit()

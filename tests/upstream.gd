@@ -19,6 +19,20 @@ func finish_water():
 			"battle":battle()
 			"dialog","result":press(KEY_ENTER)
 			"identify":return
+			"score_desk":
+				var desk=g.tour.desk
+				assert(not desk.custom)
+				if desk.matches():press(KEY_ENTER)
+				else:press(KEY_F)
+			"concert_prompt":
+				match g.tour.ask_mode:
+					"repeat":press(KEY_2)
+					"wait":
+						wait_count+=1
+						press(KEY_T)
+					"give":press(KEY_1)
+					"ending":press(KEY_2)
+					_:assert(false,state())
 			"dig":
 				var board=g.sand.excavation
 				var before=board.board
@@ -212,9 +226,67 @@ func desert(starter):
 	print("PASS DESERT starter ",starter," at lake Lv.",at_lake,", final party ",g.party().map(func(u):return u.lv),", ",battles," battles, ",losses," losses, ",steps," steps, ",wait_count," waits")
 	g.free()
 
+func northern_stop(i):
+	var v=g.db.d.venues[i]
+	var z=v.zone
+	var start=g.units[0].lv
+	rest()
+	arrive(z,"N")
+	assert(g.zone==z and g.tour.met&(1<<i),state())
+	arrive(z,"a")
+	arrive(z,"B")
+	outfit()
+	for retry in 6:
+		if z in g.realm.defeated:break
+		rest()
+		arrive(z,"T")
+		if z not in g.realm.defeated:
+			train(z,mini(g.db.d.growth.size(),maxi(g.db.d.regions[z].rank,g.units[0].lv+2)))
+			outfit()
+	assert(z in g.realm.defeated,"Lost 6 times at "+str(z))
+	rest()
+	for part in 2:
+		g.guide.start(g,[z,"W"])
+		finish_water()
+		assert(g.tour.open(i) and g.tour.solved(i)==bool(part),state())
+	arrive(z,"K")
+	assert(g.tour.recorded(i))
+	visit_gallery(z-g.db.rail.origin)
+	g.guide.track(g,g.db.tour.task+1+i)
+	finish_water()
+	assert(g.tour.jobs[i]==3 and not g.save_error,state())
+	arrive(z,"H")
+	log_stage("Aurora %d entry Lv.%d"%[z,start])
+	assert(g.save_game() and not g.save_error)
+	g.free()
+	boot()
+	g.ui.effects=false
+	assert(g.zone==z and g.tour.jobs[i]==3 and g.tour.solved(i) and g.tour.recorded(i),state())
+
+func northern_finish():
+	g.guide.track(g,g.db.tour.task)
+	finish_water()
+	assert(g.tour.ending==2 and not g.tour.route(g))
+	assert(g.tour.jobs.count(3)==6 and g.tour.encores==63 and g.tour.heard==63)
+	assert(not g.save_error and g.Saves.read(g,file).tour.ending==2)
+
+func northern(starter):
+	fresh_bay(starter)
+	wait_count=0
+	for i in ([0,2,1] if starter==1 else [0,1,2]):northern_stop(i)
+	assert(g.badges==1 and g.post.gate(g,49) and g.tour.played==7)
+	var at_lake=g.units[0].lv
+	reach_lake()
+	assert(g.badges==2 and not g.post.gate(g,49))
+	for i in [3,4,5]:northern_stop(i)
+	northern_finish()
+	assert(not g.post.stamps and not g.rail.stops and not g.river.opened and not g.sand.opened and not g.story.finished)
+	print("PASS NORTH starter ",starter," at lake Lv.",at_lake,", final party ",g.party().map(func(u):return u.lv),", ",battles," battles, ",losses," losses, ",steps," steps, ",wait_count," waits")
+	g.free()
+
 func tour():
 	# A returning player with a completed story should be able to add all
-	# four itineraries to one save, then move between slots and history.
+	# five itineraries to one save, then move between slots and history.
 	voyage(0)
 	boot()
 	g.ui.effects=false
@@ -232,8 +304,11 @@ func tour():
 		visit_gallery(i)
 		visit_gallery(i+stops)
 		visit_gallery(i+2*stops)
+	for i in [0,2,1,3,4,5]:northern_stop(i)
+	northern_finish()
+	arrive(g.db.d.venues.back().zone,"I")
 	for q in g.db.d.quests:
-		if q.condition not in ["集印","岭馆","河馆","沙馆"]:continue
+		if q.condition not in ["集印","岭馆","河馆","沙馆","雪馆"]:continue
 		press(KEY_O)
 		press(KEY_J)
 		assert(g.mode=="quests" and g.choice==q.id)
@@ -246,7 +321,7 @@ func tour():
 	var inventory=g.Inventory.totals(g).duplicate(true)
 	var gallery=g.realm.room
 	for k in [KEY_F6,KEY_F9,KEY_ENTER]:press(k)
-	assert(g.mode=="map" and not g.river.opened and not g.sand.opened and not g.museum.count() and g.coins==money)
+	assert(g.mode=="map" and not g.river.opened and not g.sand.opened and not g.museum.count() and g.coins==money and not g.tour.played)
 	assert(g.rail.returned and g.post.delivered)
 	for k in [KEY_F6,KEY_TAB,KEY_F9,KEY_ENTER]:press(k)
 	assert(g.mode=="map" and g.realm.room==gallery and g.museum.count()==count)
@@ -258,7 +333,8 @@ func tour():
 	assert(g.story.finished and g.rail.returned and g.rail.stops==stops)
 	assert(not g.save_error and g.river.jobs.count(2)==8 and g.post.jobs.count(2)==8)
 	assert(g.sand.ending==1 and g.sand.deep==255 and g.sand.jobs.count(3)==8)
-	print("PASS TOUR main story + eight islands + rail + river + desert + 24 galleries in one save, ",battles," battles, ",steps," steps, manual rewind + indoor history recovery")
+	assert(g.tour.ending==2 and g.tour.jobs.count(3)==6 and g.tour.encores==63 and g.tour.heard==63)
+	print("PASS TOUR main story + eight islands + rail + river + desert + aurora + ",count," galleries in one save, ",battles," battles, ",steps," steps, manual rewind + indoor history recovery")
 	g.free()
 
 func go():
@@ -272,6 +348,10 @@ func go():
 	for i in 3:
 		if not args or "desert"+str(i) in args:
 			desert(i)
+			ran+=1
+	for i in 3:
+		if not args or "north"+str(i) in args:
+			northern(i)
 			ran+=1
 	if not args or "tour" in args:tour()
 	else:assert(ran>0,"Choose a starter index or tour")

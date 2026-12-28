@@ -11,6 +11,7 @@ var mail_page=false
 var rail_page=false
 var river_page=false
 var sand_page=false
+var tour_page=false
 var zoom=100
 var pan=Vector2.ZERO
 var drag=false
@@ -72,16 +73,18 @@ func follow_goal(g):
 	else:track(g,tracked)
 
 func cycle_chart(g):
-	if sand_page:open_chart(g,false)
+	if tour_page:open_chart(g,false)
+	elif sand_page:open_chart(g,true,false,false,false,true)
 	elif river_page:open_chart(g,true,false,false,true)
 	elif rail_page:open_chart(g,true,true,true)
 	elif mail_page:open_chart(g,true,true)
 	else:open_chart(g,true)
 
-func open_chart(g,mail,train=false,water=false,desert=false):
-	sand_page=desert
-	river_page=water and not desert
-	rail_page=train and not (water or desert)
+func open_chart(g,mail,train=false,water=false,desert=false,polar=false):
+	tour_page=polar
+	sand_page=desert and not polar
+	river_page=water and not (desert or polar)
+	rail_page=train and not (water or desert or polar)
 	mail_page=mail
 	pan=Vector2.ZERO
 	zoom=100
@@ -89,7 +92,8 @@ func open_chart(g,mail,train=false,water=false,desert=false):
 	g.note=""
 
 func chart_ids(g):
-	if sand_page:return range(g.db.sand.origin,g.db.d.zones.size())
+	if tour_page:return range(g.db.tour.origin,g.db.d.zones.size())
+	if sand_page:return range(g.db.sand.origin,g.db.tour.origin)
 	if river_page:return range(g.db.river.origin,g.db.sand.origin)
 	if rail_page:return range(g.db.rail.origin,g.db.river.origin)
 	return range(g.db.mail.origin,g.db.rail.origin) if mail_page else range(g.db.mail.origin)
@@ -114,6 +118,18 @@ func chart_island(g):
 	return g.db.mail.origin+mini(g.post.stamps,g.db.d.isles.size()-1)
 
 func chart_stop(g,i):
+	if tour_page:
+		match i:
+			0:
+				if not g.badges:g.note="取得第一枚徽章后可从浅潮湾乘船。"
+				else:start(g,[g.db.tour.entry,"P"])
+			1:g.menu("tracking");g.choice=g.db.tour.task
+			2:
+				g.menu("dex")
+				g.panels.tab=g.panels.FILTERS.dex.find("北岸")
+				g.panels.rebuild(g)
+			3:open_tour_log(g)
+		return
 	if sand_page:
 		match i:
 			0:
@@ -221,6 +237,18 @@ func water_trip(g,goal):
 		g.note="需要 %d 枚徽章，先在 V 第一页追踪主线。"%g.db.d.zones[z].badges
 		stop()
 		return
+	if z>=g.db.tour.origin:
+		var index=z-g.db.tour.origin
+		var show=goal[0]>=0 and goal[1] is String and goal[1] in ["W","K"]
+		if g.tour.missing(g,index)!=index or (show and not g.tour.open(index)):
+			var step=g.tour.target(g,index)
+			if follow_id==WATER_ROUTE and destination==step:stop();return
+			start(g,step,WATER_ROUTE)
+			if destination:water_goal=goal
+			return
+		if follow_id==WATER_ROUTE and goal[1] is String and goal[1]=="W" and destination[0]==z:stop();return
+		start(g,goal)
+		return
 	if z>=g.db.sand.origin:
 		var index=z-g.db.sand.origin
 		var dig=goal[0]>=0 and goal[1] is String and goal[1]=="W"
@@ -272,7 +300,7 @@ func start(g,a,task=-1):
 	if absi(a[0])>=g.db.mail.origin:
 		var why=g.post.gate(g,absi(a[0]))
 		if why:
-			g.msg(why+("   ·   V 追踪沙海" if absi(a[0])>=g.db.sand.origin else "   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
+			g.msg(why+("   ·   V 追踪巡演" if absi(a[0])>=g.db.tour.origin else "   ·   V 追踪沙海" if absi(a[0])>=g.db.sand.origin else "   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
 			stop()
 			return
 	if a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:
@@ -352,12 +380,17 @@ func finish(g,old):
 		g.msg("按 R 恢复遇敌，尝试与指定家族结缘。" if g.story.quiet else "在草丛中寻找目标家族，I 图鉴可标记寻踪。")
 		stop()
 		return
-	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish","dig","sand_prompt","revive"]:
+	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish","dig","sand_prompt","revive","score_desk","concert_prompt","identify"]:
 		arrived=true
 		waiting=true
 	else:stop()
 
-const LOG_PAGES=["旅人档案","风铃与航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记","发掘手册"]
+const LOG_PAGES=["旅人档案","风铃航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记","发掘手册","节目单"]
+const TOUR_LOG=9
+func open_tour_log(g):
+	g.menu("journal")
+	g.choice=TOUR_LOG
+	g.tour.page=clampi(g.zone-g.db.tour.origin,0,g.db.d.venues.size()-1)
 const SAND_LOG=8
 func open_sand_log(g):
 	g.menu("journal")
@@ -383,7 +416,8 @@ func hover(g,p):
 	if g.mode!="tracking":return
 	for i in PAGE:
 		if g.Layout.task(i).has_point(p):
-			g.choice=g.choice/PAGE*PAGE+i
+			var at=g.choice/PAGE*PAGE+i
+			if at<count(g):g.choice=at
 			break
 
 func mouse(g,p):
@@ -394,6 +428,16 @@ func mouse(g,p):
 		if layout.SEAL_LOG.has_point(p):return KEY_O
 		for i in LOG_PAGES.size():
 			if layout.log_tab(i).has_point(p):g.choice=i;g.note="";return 0
+		if g.choice==TOUR_LOG:
+			if layout.SAND_VISIT.has_point(p):return KEY_K
+			for i in g.db.d.venues.size():
+				if layout.river_row(i).has_point(p):
+					g.tour.page=i
+					g.note=""
+					return 0
+			for i in 4:
+				if layout.river_action(i).has_point(p):return [KEY_E,KEY_B,KEY_F,KEY_Q][i]
+			return 0
 		if g.choice==SAND_LOG:
 			if layout.SAND_VISIT.has_point(p):return KEY_K
 			for i in g.db.d.ruins.size():
@@ -427,6 +471,7 @@ func mouse(g,p):
 		if layout.TASK_PAGE.has_point(p):return KEY_TAB
 		for i in PAGE:
 			if layout.task(i).has_point(p):
+				if g.choice/PAGE*PAGE+i>=count(g):return 0
 				hover(g,p)
 				return KEY_ENTER
 		if layout.TASK_GO.has_point(p):
@@ -447,6 +492,19 @@ func log_input(g,k,ok,x,y):
 	if k==KEY_V:g.menu("tracking");g.choice=tracked;return
 	if journal:
 		g.note=""
+		if g.choice==TOUR_LOG:
+			if y:
+				g.tour.page=wrapi(g.tour.page+y,0,g.db.d.venues.size())
+				return
+			var i=g.tour.page
+			var z=g.db.tour.origin+i
+			if k==KEY_Q:
+				g.menu("tracking")
+				g.choice=g.db.tour.task+1+i
+				return
+			if ok or k in [KEY_B,KEY_F,KEY_K]:
+				water_trip(g,[-z,"D"] if k==KEY_B else [z,"W" if ok else "K" if k==KEY_K else "T"])
+				return
 		if g.choice==SAND_LOG:
 			if y:
 				g.sand.page=wrapi(g.sand.page+y,0,g.db.d.ruins.size())
@@ -495,6 +553,9 @@ func log_input(g,k,ok,x,y):
 		return
 	if k in [KEY_TAB,KEY_PAGEDOWN]:x=1
 	if k==KEY_PAGEUP:x=-1
-	g.choice=wrapi(g.choice+y+x*PAGE,0,count(g))
+	if x:
+		var next_page=wrapi(g.choice/PAGE+x,0,ceili(count(g)/float(PAGE)))
+		g.choice=mini(next_page*PAGE+g.choice%PAGE,count(g)-1)
+	else:g.choice=wrapi(g.choice+y,0,count(g))
 	if k==KEY_HOME:g.choice=0
 	if k==KEY_END:g.choice=count(g)-1

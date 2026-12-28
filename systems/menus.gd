@@ -7,7 +7,7 @@ const FILTERS={
 	"bag":["持有","补给","收服","装备","技能书","素材","全部"],
 	"shop":["全部","补给","收服","装备","技能书","素材","可购买"],
 	"workshop":["全部","可制作","已制作","补给","收服","装备","技能书"],
-	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海"],
+	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海","北岸"],
 	"skills":["全部","攻击","辅助","已携带","零消耗"],
 	"quests":["全部","可领取","进行中","已完成"],
 	"travel":["全部","可前往","未到访"]
@@ -123,6 +123,7 @@ func matches_filter(g,i,kind):
 				"邮路":return f.family in db.mail_families
 				"云岭":return f.family in db.rail_families
 				"水道":return f.family in db.river_families
+				"北岸":return f.family in db.tour_families
 				"沙海":return f.family in db.sand_families or f.family in db.fossils
 		"quests":
 			if kind=="已完成":return i in g.claimed

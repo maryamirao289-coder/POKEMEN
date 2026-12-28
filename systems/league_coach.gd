@@ -80,6 +80,27 @@ func pivot(game,side,threat,own):
 			best=game.SWITCH+i
 	return best
 
+func bell_choice(game,side,best,high,threat):
+	if not game.charges[side]:return best
+	var u=game.front(side)
+	var v=game.front(1-side)
+	var clear=u.state in ["眠","麻","弱","灼","缓","破"] or u.state=="毒" and u.hp*100<db.stat(u,0)*db.tech.low_hp
+	var lifted=u.duplicate()
+	if clear:
+		lifted.state=""
+		high=-INF
+	else:
+		lifted.energy=mini(db.rules.energy_max,u.energy+db.d.cadence[0].energy)
+		high+=db.d.cadence[0].cost_advantage
+	for i in u.moves.size():
+		var special=i+game.RING*(2 if clear else 1)
+		if not game.legal(side,special):continue
+		var value=move_value(lifted,v,db.d.skills[u.moves[i]],threat)
+		if value>high:
+			best=special
+			high=value
+	return best
+
 func follow_up(u,v,m,hit):
 	if hit>=v.hp:return 0.0
 	var unit=u.duplicate()
@@ -121,6 +142,10 @@ func move_value(u,v,m,threat):
 				if v.energy and threat.move>=0 and db.d.skills[threat.move].cost==v.energy and first:effect=threat.damage
 			"沐","净","涤":
 				if u.state:effect=policy.recover
+			"合":
+				if C.resonates(v,m) and not u.barrier:effect=threat.damage*(100-db.math.shield)/100.0
+			"休":
+				if C.speed(db,u)<C.speed(db,v):effect=minf(missing+(0.0 if first else threat.damage),db.stat(u,0)*db.tech.sustain_hp/100.0)
 			"引":
 				if C.resonates(v,m):effect=minf(missing,db.stat(u,0)*db.tech.link_heal/100.0)
 			"离","映":
@@ -141,7 +166,10 @@ func choose(game,side):
 	var threat=forecast(v,u)
 	var own=forecast(u,v)
 	var switch_to=pivot(game,side,threat,own)
-	if switch_to>=0:return switch_to
+	if switch_to>=0:
+		var ward=game.RING*3+switch_to
+		if game.legal(side,ward) and threat.damage*100>=u.hp*db.d.cadence[0].guard_at:return ward
+		return switch_to
 	var best=-1
 	var high=-INF
 	for i in u.moves.size():
@@ -150,4 +178,4 @@ func choose(game,side):
 		if value>high:
 			best=i
 			high=value
-	return best
+	return bell_choice(game,side,best,high,threat)

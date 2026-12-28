@@ -45,3 +45,9 @@ id,land_day,land_night,land_air,room_day,room_night,room_air
 43,34,36,wind,37,37,-
 44,36,36,grotto,37,37,-
 45,36,36,wind,37,37,-
+46,41,45,surf,41,42,-
+47,42,42,snowfall,42,46,-
+48,43,43,grotto,43,43,-
+49,44,37,wind,44,44,-
+50,45,45,surf,45,42,-
+51,46,46,wind,46,46,-

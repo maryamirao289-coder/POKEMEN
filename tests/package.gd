@@ -22,38 +22,43 @@ func go():
 	game.ui.effects=false
 	var db=game.db
 	assert(not str(version).is_empty())
-	assert(db.dex.size()==786 and db.d.spirits.size()==409 and db.d.skills.size()==264)
-	assert(db.d.items.size()==156 and db.d.recipes.size()==80 and db.balls.size()==20)
-	assert(game.audio.scores.size()==41 and db.d.sounds.size()==43)
+	assert(db.dex.size()==882 and db.d.spirits.size()==457 and db.d.skills.size()==288)
+	assert(db.d.items.size()==184 and db.d.recipes.size()==102 and db.balls.size()==22)
+	assert(game.audio.scores.size()==49 and db.d.sounds.size()==43)
 	for entry in game.audio.scores+db.d.sounds:
 		var stream=game.audio.fetch(entry.source,false)
 		assert(stream and stream.get_length()>0.03,entry.source)
-	for sheet in range(9,17)+range(49,54)+range(70,76):
+	for sheet in range(9,17)+range(49,54)+range(70,76)+range(87,92):
 		for icon in 16:
 			var path="res://assets/scenery/tile-%02d-%02d.png"%[sheet,icon]
 			var image=load(path)
 			assert(image and image.get_width()>=8,path)
-	for theme in ["river","sand"]:
+	for theme in ["river","sand","aurora"]:
 		var opening=load("res://assets/panoramas/title-"+theme+".png")
 		assert(opening and opening.get_size()==Vector2(480,270))
-	for index in 56:
+	for index in 64:
 		var path="res://assets/panoramas/scene-%02d.png"%index
 		var image=load(path)
 		assert(image and image.get_width()>=480,path)
-	for filename in ["art-source/isles/README.md","art-source/sand/sand-01.png","tools/compose.py","tests/sand.gd","tests/league.gd","README.md","local-archive/v16-qa/build.log","Play/Windbell-v15.exe"]:
+	for filename in ["server/Dockerfile","server/start.sh","art-source/aurora/aurora-01.png","art-source/isles/README.md","art-source/sand/sand-01.png","tools/compose.py","tests/sand.gd","tests/league.gd","README.md","local-archive/v16-qa/build.log","Play/Windbell-v15.exe"]:
 		assert(not FileAccess.file_exists("res://"+filename),filename)
 	assert(not FileAccess.file_exists("res://tests/harness.gd"))
 	assert(not FileAccess.file_exists("res://tests/manuals.gd"))
 	assert(FileAccess.file_exists("res://data/rail.json"))
-	assert(db.d.railstops.size()==8 and db.books.size()==72)
+	assert(db.d.railstops.size()==8 and db.books.size()==84)
 	assert(FileAccess.file_exists("res://data/river.json"))
-	assert(db.river.origin==30 and db.d.fishways.size()==8 and db.d.zones.size()==46)
-	assert(db.d.itinerary.size()==54 and db.d.quests.size()==65)
-	assert(db.d.exhibits.size()==24 and db.d.harbor.size()==46)
+	assert(db.river.origin==30 and db.d.fishways.size()==8 and db.d.zones.size()==52)
+	assert(db.d.itinerary.size()==61 and db.d.quests.size()==75)
+	assert(db.d.exhibits.size()==30 and db.d.harbor.size()==52)
 	assert(FileAccess.file_exists("res://data/sand.json"))
 	assert(db.sand.origin==38 and db.d.ruins.size()==8 and db.d.strata.size()==16)
-	assert(db.d.echoes.size()==8 and db.d.relics.size()==8 and db.d.learn.size()==8420)
-	assert(db.d.lineups.size()==12 and db.d.cups.size()==3)
+	assert(db.d.echoes.size()==8 and db.d.relics.size()==8 and db.d.learn.size()==9660)
+	assert(db.d.lineups.size()==16 and db.d.cups.size()==4)
+	assert(db.tour.origin==46 and db.d.venues.size()==6 and db.d.charts.size()==12)
+	assert(FileAccess.file_exists("res://data/tour.json"))
+	for row in db.d.venues:
+		for code in "XWQONKIHTBabc":assert(game.guide.point(game,row.zone,code).x>=0)
+		assert(game.guide.point(game,-row.zone,"D").x>=0)
 	for row in db.d.ruins:
 		for code in "XWQONKIHTBabc":assert(game.guide.point(game,row.zone,code).x>=0)
 		assert(game.guide.point(game,-row.zone,"D").x>=0)
@@ -152,12 +157,33 @@ func go():
 		excavation.hint(restored)
 		excavation.hint(restored)
 	assert(restored.sand.open(0) and restored.Saves.read(restored,file).sand.opened==1)
+	restored.tour.travel(restored,[db.tour.origin,"X"])
+	restored.tour.activate(restored,"N")
+	restored.tour.activate(restored,"W")
+	assert(restored.mode=="score_desk")
+	var desk=restored.tour.desk
+	desk.help(restored)
+	assert(desk.matches())
+	desk.submit(restored)
+	assert(restored.tour.open(0) and restored.Saves.read(restored,file).tour.played==1)
+	restored.tour.activate(restored,"I")
+	restored.museum.visit(restored,"D")
+	assert(restored.mode=="score_desk" and desk.custom)
+	desk.press(restored,KEY_3)
+	desk.press(restored,KEY_ENTER)
+	assert(restored.Saves.read(restored,file).tour.songs[0].begins_with("3"))
 	var untouched=FileAccess.get_sha256(file)
 	restored.ui.title(restored)
 	input.keycode=KEY_P
 	restored._input(input)
 	var arena=restored.league
 	assert(restored.mode=="league" and arena.page=="home")
+	assert(arena.lessons.size()==3)
+	var settings=arena.rules.config()
+	arena.rules.size=db.rules.max_party
+	for row in arena.lessons:
+		assert(arena.rules.valid_team(row.team) and arena.rules.from_code(row.code)==row.team)
+	assert(arena.rules.configure(settings))
 	arena.dispatch(restored,"local")
 	arena.start_session()
 	assert(arena.page=="build" and arena.rules.valid_team(arena.rosters[0]))
@@ -179,5 +205,5 @@ func go():
 	for tail in ["",".tmp",".bak",".bak.tmp",".league",".league.tmp",".league.bak"]:
 		if FileAccess.file_exists(file+tail):DirAccess.remove_absolute(file+tail)
 	await create_timer(0.4).timeout
-	print("PASS PACKAGED: 786 sprites, 304 tiles, 56 scenes + 2 titles, 84 audio files, 264 skills, starter, save/reload, 24 museums, stamp, fishway, recipe pin, sand excavation, hotseat PvP turn, final family battle")
+	print("PASS PACKAGED: 882 sprites, 384 tiles, 64 scenes + 3 titles, 92 audio files, 288 skills, starter, save/reload, 30 museums, stamp, fishway, recipe pin, excavation, concert, composer, hotseat PvP turn, final family battle")
 	quit()

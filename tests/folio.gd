@@ -42,7 +42,8 @@ func go():
 		hit(r.action(4,5))
 		assert(m.pending=="folio")
 		var books=m.folio.books(db,f.family)
-		assert(books.size() in [6,12])
+		assert(books.size() in [7,14])
+		assert(r.folio_book(books.size()-1).end.y<r.FOLIO_OPEN.position.y)
 		for item in books:
 			assert(db.book_ok({"id":f.family},db.d.items[item].value))
 		var habitats=[]
@@ -86,7 +87,7 @@ func go():
 	assert(g.mode=="bag" and g.choice==14 and g.member==0)
 	key(KEY_ESCAPE)
 	hit(r.folio_key(0))
-	assert(db.dex[g.choice].family==408)
+	assert(db.dex[g.choice].family==456)
 	hit(r.folio_key(1))
 	assert(g.choice==0)
 	key(KEY_R)

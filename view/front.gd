@@ -242,6 +242,7 @@ func options():
 	fit(g.note if g.note else hint,352,247,196,9,GOLD if g.note else PAPER,true)
 
 const BAY=preload("res://assets/panoramas/scene-27.png")
+const AURORA=preload("res://assets/panoramas/title-aurora.png")
 const DESERT=preload("res://assets/panoramas/title-sand.png")
 const MILL=preload("res://assets/panoramas/title-river.png")
 
@@ -315,26 +316,33 @@ func tile_button(rect,text_value,active=false):
 	fit(text_value,rect.get_center().x,rect.get_center().y+3,rect.size.x-5,9,color,true)
 
 func title_background():
-	if g.ui.theme==g.ui.TitleScene.SAND:
-		view.draw_texture(DESERT,Vector2.ZERO)
+	if g.ui.theme in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA]:
+		var polar=g.ui.theme==g.ui.TitleScene.AURORA
+		view.draw_texture(AURORA if polar else DESERT,Vector2.ZERO)
+		if polar:
+			for i in 42:
+				var x=fposmod(i*169+time*7+sin(i+time)*3,480)
+				var y=fposmod(i*47+time*(6+i%7),272)
+				r(x,y,1+i%2,1,"eeffffae")
+				if i%7==0 and sin(time+i)>0.3:star(x,y,"bbfaff")
 		for i in 13:
 			var x=44+i*17%174
-			var y=193+(i*23)%25
+			var y=(187 if polar else 193)+(i*23)%25
 			if sin(time*2.2+i*5)>0:r(x,y,4+i%4,1,"ffee99")
 			if cos(time*1.2+i*5)>0.35:star(7+(i*137)%232,5+i*13%35,"ffefc8")
 		if g.mode=="title":
 			for shift in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,2)]:
 				label("星 灵 物 语",355+shift.x,35+shift.y,29,"102646",true)
-			label("星 灵 物 语",355,37,29,"c96540",true)
+			label("星 灵 物 语",355,37,29,"337e94" if polar else "c96540",true)
 			label("星 灵 物 语",355,34,29,"fff4b7",true)
 			banner(291,41,128,18,"203759","ffcb7e")
-			label("逐  星  沙  海",355,54,10,GOLD,true)
+			label("极  光  巡  演" if polar else "逐  星  沙  海",355,54,10,GOLD,true)
 			for x in [301,408]:star(x,50,GOLD)
 			for i in 3:
 				var px=62+i*69
 				var py=244+i%2*11
 				oval(px,py,25,4,"65384d77")
-				view.creature([341,408,397][i],px,py+roundi(sin(time*1.7+i*2)*2),4)
+				view.creature(([409,449,440] if polar else [341,408,397])[i],px,py+roundi(sin(time*1.7+i*2)*2),4)
 		return
 	if g.ui.theme==g.ui.TitleScene.RIVER:
 		watermill()
@@ -436,8 +444,8 @@ func draw():
 		return
 	if g.ui.theme==g.ui.TitleScene.RIVER:
 		if g.mode=="title":companions(true)
-	elif g.ui.theme!=g.ui.TitleScene.SAND:meadow()
-	if g.ui.theme!=g.ui.TitleScene.SAND:logo()
+	elif g.ui.theme not in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA]:meadow()
+	if g.ui.theme not in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA]:logo()
 	if g.mode=="title":menu()
 	else:options()
 	if g.mode=="title":chip("v"+str(ProjectSettings.get_setting("application/config/version")),6,252,48,"1d3f56","d1efdf",8)

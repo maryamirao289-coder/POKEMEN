@@ -73,15 +73,15 @@ func draw(panel):
 		var x=box_rect.position.x
 		var y=box_rect.position.y
 		var hover=box_rect.has_point(g.ui.pointer)
-		r(x,y,105,17,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
-		chip(skill.element,x+2,y+2,14,type_color(skill.element))
-		fit(skill.name,x+19,y+13,48,9)
+		r(x,y,105,14,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
+		chip(skill.element,x+2,y,14,type_color(skill.element))
+		fit(skill.name,x+19,y+11,48,9)
 		var source="工坊" if b.id in db.restricted else "商店"
-		right("×%d"%mini(999,g.bag[b.id]) if g.bag[b.id] else source,x+100,y+13,8,TEAL)
+		right("×%d"%mini(999,g.bag[b.id]) if g.bag[b.id] else source,x+100,y+11,8,TEAL)
 	if books:
 		var item=books[current]
 		var skill=db.d.skills[db.d.items[item].value]
-		if books.size()<=6:
+		if books.size()<=7:
 			fit("技能书可教给同属性的伙伴",243,153,206,9,SLATE)
 			fit("学习后按 K 配置，最多携带四招",243,168,206,9,SLATE)
 		fit("%s攻  %d威  %d%%命中  %d能"%[skill.kind,skill.power,skill.accuracy,skill.cost],243,201,134,9,TEAL)

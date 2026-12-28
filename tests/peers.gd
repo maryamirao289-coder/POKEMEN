@@ -108,6 +108,10 @@ func run():
 			"act","switch":
 				if (host and step%3==0) or (not host and step%4==0):continue
 				var pick=arena.fight.computer(arena.side,2)
+				if arena.Match.signal_id(pick):
+					arena.dispatch(game,"ring")
+					arena.dispatch(game,"signal"+str(arena.Match.signal_id(pick)))
+					pick=arena.Match.base(pick)
 				if pick>=4 and arena.page=="act":arena.dispatch(game,"switch")
 				arena.dispatch(game,("cell"+str(pick-4)) if pick>=4 else ("move"+str(pick)))
 				if arena.modal!="order":

@@ -1,0 +1,14 @@
+**
+!project.godot
+!data/
+!data/balance.json
+!systems/
+!systems/catalog.gd
+!systems/combat.gd
+!systems/trial.gd
+!systems/league_*.gd
+!systems/online/
+!systems/online/*.gd
+!server/
+!server/headless.gd
+!server/season.sh

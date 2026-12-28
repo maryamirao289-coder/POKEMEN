@@ -1,0 +1,2 @@
+id,port,hello,ping,lost,retry,grace,room_life,build_time,select_time,turn_time,final_time,max_clients,rate,burst,code_length,public_stage,quick_stage,protocol
+0,7900,12,4,16,3,90,900,480,65,45,120,160,5,24,6,4,5,20

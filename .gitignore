@@ -18,6 +18,15 @@ export_credentials.cfg
 *.tmp
 *.bak
 windbell*.json
+# Private arena records, certificates and manual backups
+/season-*.jsonl
+/*backup*.tar.gz
+/server/season-*.jsonl
+/server/*.key
+/server/*.pem
+/server/*.crt
+/server/*backup*.tar.gz
+/server/ratings/
 # Local tooling
 .vscode/
 .idea/

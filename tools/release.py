@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -13,8 +14,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from build_space import CASES, directory, plain, regular, sha256, sweep, workspace
+from build_space import CASES, LONG_CASES, LOG_NAMES, directory, plain, regular, sha256, sweep, workspace
 from publish import publish, release_lock
+from local_host import check_launcher
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = "Windbell automated report v1\n"
@@ -27,6 +29,11 @@ def source_fingerprints(root):
         path = root / name
         if regular(path):
             inputs[name] = sha256(path)
+    if (root / "server").is_dir():
+        for path in (root / "server").iterdir():
+            if regular(path) and path.name in ("Dockerfile", "Dockerfile.dockerignore", "Caddyfile",
+                                               "compose.yaml", "start.sh", "season.sh", "headless.gd", "local.cmd", "README.md"):
+                inputs[path.relative_to(root).as_posix()] = sha256(path)
     # Explicit roots keep QA saves, local builds and independent projects out.
     folders = [root / name for name in ("data", "design", "systems", "view", "assets", "music")]
     while folders:
@@ -83,11 +90,11 @@ def previous_pack(previous, folder):
     if previous.suffix.lower() == ".exe":
         return previous
     if previous.suffix.lower() != ".zip":
-        raise ValueError("Expected a trusted Windbell 1.7 or 1.8 EXE or release ZIP")
+        raise ValueError("Expected a trusted Windbell 1.7, 1.8 or 1.9 EXE or release ZIP")
     with zipfile.ZipFile(previous) as archive:
-        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe")]
+        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe", "Windbell-v19.exe")]
         if len(members) != 1 or not members[0].file_size:
-            raise ValueError("Expected one Windbell-v17.exe or Windbell-v18.exe at the root of the ZIP")
+            raise ValueError("Expected one Windbell-v17.exe, Windbell-v18.exe or Windbell-v19.exe at the root of the ZIP")
         target = folder / "upgrade.exe"
         with archive.open(members[0]) as source, target.open("xb") as output:
             shutil.copyfileobj(source, output, 1024 * 1024)
@@ -129,15 +136,18 @@ class Runner:
         tmp.replace(target)
         print("报告已保存", target, flush=True)
 
-    def command(self, title, args, *, cwd=None, export=False, godot=True):
+    def command(self, title, args, *, cwd=None, export=False, godot=True, profile=None):
         env = os.environ.copy()
         if godot:
             env["WINDBELL_RUN_ID"] = self.folder.name[3:]
             if not export:  # real editor templates are needed for --export-release
-                profile = str(self.folder / "profile")
+                profile = profile or (self.folder / "profile")
+                if profile.parent != self.folder or not plain(profile) or not profile.is_dir():
+                    raise ValueError("Test profiles must stay in the owned workspace")
+                profile = str(profile)
                 env.update(APPDATA=profile, LOCALAPPDATA=profile, XDG_DATA_HOME=profile,
                            XDG_CONFIG_HOME=profile, XDG_CACHE_HOME=profile)
-            log = self.folder / ("godot-" + title + ".log" if title in CASES or title in ("peer-host", "peer-guest") else "godot.log")
+            log = self.folder / ("godot-" + title + ".log" if title in LOG_NAMES else "godot.log")
             if regular(log):
                 log.unlink()
             args = [self.engine, "--log-file", log, *args]
@@ -165,7 +175,8 @@ class Runner:
         flags += ["--path", self.root, "--quit-after", "600", "--script", script]
         if args:
             flags.extend(["--", *args])
-        self.command(case, flags)
+        title = "-".join((case, *args)) if (case, *args) in LONG_CASES else case
+        self.command(title, flags)
 
     def package_check(self, package):
         self.command("package", ["--headless", "--main-pack", package, "--quit-after", "200",
@@ -196,6 +207,43 @@ class Runner:
             if regular(path):
                 path.unlink()
 
+    def network_players(self, package=None, extra=()):
+        """Replace the guest process halfway through the first match."""
+        location = ["--main-pack", package] if package else ["--path", self.root]
+        flags = ["--headless", *location, "--script", self.root / "tests/network.gd", "--", self.folder]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            host = pool.submit(self.command, "network-host", [*flags, "host", *extra], cwd=self.folder)
+            for stage in ("restart", "resume"):
+                self.command("network-guest", [*flags, stage, *extra], cwd=self.folder)
+            host.result()
+        files = [self.folder / ("network-%s.json" % role) for role in ("host", "guest")]
+        if not all(regular(p) and p.stat().st_size for p in files) or sha256(files[0]) != sha256(files[1]):
+            raise RuntimeError("Public PvP clients disagree on ordered teams, seeds or results")
+        self.say("PASS NETWORK identical friend, quick and ranked series after guest process restart")
+        for path in [*files, self.folder / "network-resume.json", self.folder / "network-code.txt"]:
+            if regular(path):
+                path.unlink()
+
+    def network_check(self, package=None, proxy=None):
+        """Real process restarts and match decisions. No external endpoint or player profile."""
+        location = ["--main-pack", package] if package else ["--path", self.root]
+        flags = ["--headless", *location, "--script", self.root / "tests/network.gd", "--", self.folder]
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            server = pool.submit(self.command, "network-server", [*flags, "server"], cwd=self.folder)
+            try:
+                self.network_players(package, proxy(self.folder) if proxy else [])
+            finally:
+                (self.folder / "network-stop.txt").write_text("stop", encoding="ascii")
+            server.result()
+
+    def seat_check(self, package=None):
+        """Inspect real profile filenames while keeping all writes in an empty temporary home."""
+        location = ["--main-pack", package] if package else ["--path", self.root]
+        with tempfile.TemporaryDirectory(dir=self.folder, prefix="seats-") as profile:
+            self.command("two seats", ["--headless", *location, "--quit-after", "180",
+                                      "--script", self.root / "tests/seats.gd", "--", profile],
+                         cwd=self.folder, profile=Path(profile))
+
     def upgrade_check(self, previous, current):
         """Let the trusted older build write the fixture, never the live player profile."""
         for build in (previous_pack(previous, self.folder), current):
@@ -204,26 +252,29 @@ class Runner:
                                      "--script", self.root / "tests/upgrade.gd", "--",
                                      self.folder], cwd=self.folder)
 
-    def game_suites(self):
+    def run_suites(self, cases, long=False):
         jobs = self.opts.jobs
-        self.say("运行 %d 组游戏测试，最多同时运行 %d 组" % (len(CASES), jobs))
+        self.say("运行 %d 组%s，最多同时运行 %d 组" % (len(cases), "长流程测试" if long else "游戏测试", jobs))
         if jobs == 1:
-            for case in CASES:
-                self.script(case)
+            for case in cases:
+                self.script(*case)
         else:
             # Each headless test has its own log and PID-qualified save. Wait for
             # running workers to exit before the enclosing workspace is removed.
             with ThreadPoolExecutor(max_workers=jobs) as pool:
                 pending = []
                 try:
-                    for case in CASES:
-                        pending.append(pool.submit(self.script, case))
+                    for case in cases:
+                        pending.append(pool.submit(self.script, *case))
                     for done in as_completed(pending):
                         done.result()
                 finally:
                     for job in pending:
                         job.cancel()
-        self.say("PASS %d game suites" % len(CASES))
+        self.say("PASS %d %s suites" % (len(cases), "long" if long else "game"))
+
+    def game_suites(self):
+        self.run_suites([(case,) for case in CASES])
 
     def checks(self, package=None, guides=False, skip=False):
         self.script("database", "--check")
@@ -241,14 +292,10 @@ class Runner:
                 self.command("import", ["--headless", "--path", self.root, "--import"], export=True)
             self.game_suites()
             self.peer_check(package)
+            self.network_check(package)
+            self.seat_check(package)
             if self.opts.long:
-                self.script("voyage")
-                self.script("voyage", "alternate")
-                self.script("upstream")
-                self.script("large_save")
-                self.script("championship")
-                self.script("simulate")
-                self.script("trials", "120")
+                self.run_suites(LONG_CASES, long=True)
             if guides:
                 self.script("almanac", self.folder)
                 self.command("almanac comparison", ["node", "tools/test-guides.cjs",
@@ -257,7 +304,9 @@ class Runner:
             self.script("pointer", graphics=True)
             self.script("hitboxes", graphics=True)
             self.script("league_ui", graphics=True)
+            self.script("online_ui", graphics=True)
             self.script("sand_ui", graphics=True)
+            self.script("tour_ui", graphics=True)
 
     def bundle(self):
         sources = source_fingerprints(self.root)
@@ -271,6 +320,8 @@ class Runner:
             raise ValueError("Expected a Windows .exe: " + str(package))
         self.tested_digest = sha256(package)
         self.checks(package, guides=True, skip=self.opts.skip_game_checks)
+        if not self.opts.skip_game_checks:
+            check_launcher(self, package)
         notices = self.folder / "notices.txt"
         self.command("attribution", ["--headless", "--path", self.root, "--script",
                                      "tools/notices.gd", "--quit-after", "40", "--", notices])
@@ -292,7 +343,7 @@ def arguments(argv):
             continue
         sub.add_argument("--package", type=lambda value: Path(os.path.abspath(value)))
         sub.add_argument("--upgrade-from", type=lambda value: Path(os.path.abspath(value)),
-                         help="test migration from a trusted Windbell 1.7 or 1.8 EXE or ZIP in isolation")
+                         help="test migration from a trusted Windbell 1.7, 1.8 or 1.9 EXE or ZIP in isolation")
         sub.add_argument("--long", action="store_true")
         sub.add_argument("--jobs", type=int, choices=range(1, 5), default=2 if (os.cpu_count() or 1) >= 4 else 1,
                          help="parallel headless game tests, use 1 for serial execution")

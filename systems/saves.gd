@@ -1,7 +1,7 @@
 extends RefCounted
-const VERSION=9
-const PREVIOUS_FILES=["windbell18.json","windbell17.json","windbell16.json","windbell15.json","windbell14.json"]
-const CURRENT_NAME="windbell19.json"
+const VERSION=10
+const PREVIOUS_FILES=["windbell19.json","windbell18.json","windbell17.json","windbell16.json","windbell15.json","windbell14.json"]
+const CURRENT_NAME="windbell20.json"
 const UNIT_FIELDS=["id","uid","lv","xp","iv","gear","moves","books","hp","favorite"]
 
 static func pack_units(units):
@@ -18,7 +18,7 @@ static func snapshot(g):
 		"version":VERSION,"bells":g.story.bells,"scores":g.story.scores,"chests":g.story.chests,"finished":g.story.finished,
 		"units":pack_units(g.units),"coins":g.coins,"bag":g.Inventory.totals(g),"active":g.active,"next_uid":g.next_uid,
 		"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y],
-		"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),
+		"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),"tour":g.tour.serialize(),
 		"river":g.river.serialize(),"rail":g.rail.serialize(),"post":g.post.serialize(),"work":g.work.serialize(),
 		"records":g.records.serialize(g),"saved_at":int(Time.get_unix_time_from_system())
 	}
@@ -246,14 +246,14 @@ static func read(g,file):
 	return validate(g,parse(file))
 
 static func validate(g,a):
-	if not a is Dictionary or a.get("version") not in [4,5,6,7,8,VERSION]:return null
+	if not a is Dictionary or a.get("version") not in [4,5,6,7,8,9,VERSION]:return null
 	if not a.get("saved_at",0) is int or a.get("saved_at",0)<0:return null
 	if not a.get("checkpoint_time",0) is int or a.get("checkpoint_time",0)<0 or a.get("checkpoint_time",0)>32503680000000:return null
 	if not a.get("units") is Array or a.units.is_empty():return null
 	for k in ["active","zone","coins","next_uid","badges"]:
 		if not a.get(k) is int or a[k]<0:return null
 	if a.zone>=g.db.d.zones.size() or a.badges>2 or a.active>=mini(g.db.rules.max_party,a.units.size()):return null
-	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else [100] if a.version==7 else [128] if a.version==8 else []
+	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else [100] if a.version==7 else [128] if a.version==8 else [156] if a.version==9 else []
 	if a.get("bag") is Array and a.bag.size() in sizes and ints(a.bag,a.bag.size(),99999999):
 		while a.bag.size()<g.db.d.items.size():a.bag.append(0)
 	if not ints(a.get("bag"),g.db.d.items.size(),99999999) or not ints(a.get("pos"),2,30) or not a.get("claimed") is Array:return null
@@ -271,6 +271,7 @@ static func validate(g,a):
 		# Competition-only values are never authoritative for an adventure unit.
 		u.erase("league_stats")
 		u.erase("league_form")
+		u.erase("style")
 		u.species=g.db.number(u)
 		g.db.reset(u)
 		var valid=true
@@ -349,8 +350,20 @@ static func validate(g,a):
 			if a.work.ready.size()!=beds:return null
 			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
 			while a.exhibits.size()<g.db.d.exhibits.size():a.exhibits.append(0)
+	if a.version<10:
+		if a.zone>=g.db.tour.origin or room>=g.db.tour.origin or info.get("track",0)>=g.db.tour.task:return null
+		var fresh=preload("res://systems/tour_state.gd").new()
+		fresh.setup(g.db)
+		a.tour=fresh.serialize()
+		if a.version==9:
+			if not a.get("work") is Dictionary or not a.work.get("ready") is Array or not a.get("exhibits") is Array:return null
+			if a.exhibits.size()!=g.db.tour.origin-g.db.rail.origin:return null
+			var beds=(g.db.sources.size()-g.db.d.venues.size())*g.work.BEDS.length()
+			if a.work.ready.size()!=beds:return null
+			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
+			while a.exhibits.size()<g.db.d.exhibits.size():a.exhibits.append(0)
 	a.version=VERSION
-	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.sand.valid(g.db,a) or not g.museum.valid(g.db,a):return null
+	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.sand.valid(g.db,a) or not g.tour.valid(g.db,a) or not g.museum.valid(g.db,a):return null
 	var old_room=g.realm.room
 	g.realm.room=info.get("room",0)
 	var z=g.zone
@@ -453,6 +466,7 @@ static func restore(g,a):
 		g.records.restore(g,a.get("records",{}))
 		g.rail.restore(a.get("rail",{}))
 		g.sand.restore(g.db,a.get("sand",{}))
+		g.tour.restore(g.db,a.get("tour",{}))
 		g.river.restore(g,a.get("river",{}))
 		g.museum.restore(g.db,a.get("exhibits",[]))
 		g.post.setup(g.db)

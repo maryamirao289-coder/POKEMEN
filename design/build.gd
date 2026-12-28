@@ -1,5 +1,16 @@
 extends SceneTree
 const SCHEMA={
+  "tour":"id,origin,entry,entry_x,entry_y,task,bars,undo_limit,beat_ms,octave,coins,item,amount,xp,home_track,rank_track,fast_track",
+  "venues":"id,zone,name,needs,duel,material,family,landmark,intro,ending,backdrop,letter,reunion",
+  "credits":"id,zone,npc,landmark,condition,goal,subject,text,coins,item,amount,xp",
+  "tour_crew":"id,zone,role,npc,look,hair,shirt",
+  "notes":"id,name,pitch,shade",
+  "charts":"id,zone,name,lead_line,middle_line,low_line,initial,text,samples,xp",
+  "cadence":"id,uses,energy,cost_advantage,guard_at",
+  "relay":"id,port,hello,ping,lost,retry,grace,room_life,build_time,select_time,turn_time,final_time,max_clients,rate,burst,code_length,public_stage,quick_stage,protocol",
+  "ladder_rules":"id,season,rating,floor_rating,k,scale,placements,band,expand,expand_every,open_after,rematch_wait,board,queue_limit,fast_limit",
+  "divisions":"id,name,threshold,icon",
+  "styles":"id,name,plus,minus,points,text",
   "caravan":"id,origin,entry,entry_x,entry_y,task,undo_limit,coins,item,amount,xp",
   "ruins":"id,zone,name,needs,duel,material,family,landmark,intro,ending,backdrop",
   "echoes":"id,zone,name,sheet,icon,intro,reunion,bell,letter",
@@ -8,7 +19,7 @@ const SCHEMA={
   "strata":"id,zone,name,width,pattern,text,xp,samples",
   "league":"id,level,iv,budget,slots,port,timeout,turn_base,turn_member,energy,menu_track,duel_track,final_track,protocol,log_limit,shift_gain,shift_gap,stages,frame_ms,draft_size,history,pick_size,best_of",
   "lineups":"id,name,npc,roster,landmark,element,text",
-  "cups":"id,name,first,second,third,final,text",
+  "cups":"id,name,first,second,third,final,text,venues,sheet,icon",
   "grounds":"id,name,backdrop,element,text",
   "waterway":"id,origin,entry,entry_x,entry_y,task,height,flow_ms,undo_limit,coins,item,amount,xp,tune",
   "fishways":"id,zone,name,needs,duel,material,family,initial,ladder,intro,ending,backdrop",
@@ -30,7 +41,7 @@ const SCHEMA={
   "isles":"id,zone,material,name,npc,condition,goal,ref,duel,home,coins,item,amount,xp,intro,text,ending",
   "mailrun":"id,origin,task,renew_steps,harvest,lure_bonus,grass_cap,coins,item,amount,xp",
   "recipes":"id,item,amount,first,cost_a,second,cost_b,fee,stamps,exclusive",
-  "technique":"id,brave_hp,brave_power,clear_power,mark_power,empty_energy,empty_power,opening_power,recoil,late_round,low_hp,work_level,master_level,upstream_power,cut_power,clean_hp,echo_energy,intercept,tempered,link_heal",
+  "technique":"id,brave_hp,brave_power,clear_power,mark_power,empty_energy,empty_power,opening_power,recoil,late_round,low_hp,work_level,master_level,upstream_power,cut_power,clean_hp,echo_energy,intercept,tempered,link_heal,exact_power,boosted_power,sustain_hp",
   "naturalist":"id,species,text",
   "survey":"id,flag,share",
   "harbor":"id,name,climate,ground,trail,water,grass,shade,tip,bark,leaf,bloom,stone,cliff",
@@ -80,7 +91,7 @@ const SCHEMA={
   "quests": "id,npc,condition,goal,coins,item,amount,text,intro,ending,xp",
   "rules": "id,energy_max,start,critical,crit_power,stab,max_party,wild_coins,boss_coins"
 }
-const TEXT=["reunion","bell","letter","initial","ladder","landmark","subject","report","flavor","hint","land_air","room_air","scale","voice","pattern","category","attributes","shirt","hair","look","route","ground","trail","water","grass","shade","tip","bark","leaf","bloom","stone","cliff","climate","tune","roster","name","evolved","primary","secondary","shape","role","element","kind","effect","source","target","npc","condition","text","intro","ending"]
+const TEXT=["lead_line","middle_line","low_line","venues","reunion","bell","letter","initial","ladder","landmark","subject","report","flavor","hint","land_air","room_air","scale","voice","pattern","category","attributes","shirt","hair","look","route","ground","trail","water","grass","shade","tip","bark","leaf","bloom","stone","cliff","climate","tune","roster","name","evolved","primary","secondary","shape","role","element","kind","effect","source","target","npc","condition","text","intro","ending"]
 var db={}
 func build():
 	for key in SCHEMA:
@@ -117,7 +128,7 @@ func build():
 	var legacy={"spirits":145,"skills":168,"zones":14,"items":34,"quests":20}
 	for k in legacy:
 		if db[k].size()<legacy[k]:return k+" 旧版记录缺失"
-	for table in ["caravan","league","waterway","mixer","signals","mailrun","salvage","technique","survey","nursery","economy","tactics","stats","training","field","combat","presentation","campaign","atlas","guidance","navigation","exploration"]:
+	for table in ["tour","cadence","relay","ladder_rules","caravan","league","waterway","mixer","signals","mailrun","salvage","technique","survey","nursery","economy","tactics","stats","training","field","combat","presentation","campaign","atlas","guidance","navigation","exploration"]:
 		if db[table].size()!=1:return "应有一条参数记录 "+table
 	var extension=validate_isles()
 	if extension==null:return "无法校验邮路"
@@ -126,6 +137,8 @@ func build():
 	if river_error==null or river_error!="":return "洄声水道 "+str(river_error)
 	var addition=validate_sand()
 	if addition==null or addition!="":return "逐星沙海 "+str(addition)
+	var tour_error=validate_tour()
+	if tour_error==null or tour_error!="":return "极光巡演 "+str(tour_error)
 	var arena=validate_league()
 	if arena==null or arena!="":return "竞技场 "+str(arena)
 	var check=validate_campaign()
@@ -141,7 +154,7 @@ func build():
 		if a.source not in types or a.target not in types or pairs.has(a.source+a.target) or a.percent<40 or a.percent>200:return "matrix "+str(a.id)
 		pairs[a.source+a.target]=1
 	for m in db.skills:
-		if (m.element not in types and m.element!="无") or m.kind not in ["物","特"] or m.accuracy not in range(1,101) or m.cost>r.energy_max or m.chance>100 or m.effect.length()!=1 or m.effect not in "无眠灼缓麻毒吸盾破弱强速愈净充裂汲追涤乘逆离借奏留垒昂顺援印隙迎倾溯截沐洄拦砺映引":return "skills "+str(m.id)
+		if (m.element not in types and m.element!="无") or m.kind not in ["物","特"] or m.accuracy not in range(1,101) or m.cost>r.energy_max or m.chance>100 or m.effect.length()!=1 or m.effect not in "无眠灼缓麻毒吸盾破弱强速愈净充裂汲追涤乘逆离借奏留垒昂顺援印隙迎倾溯截沐洄拦砺映引拍振合休":return "skills "+str(m.id)
 	var pools={}
 	var count={}
 	for a in db.learn:
@@ -214,7 +227,7 @@ func build():
 	var manuals=[]
 	var icons={}
 	for a in db.items:
-		if a.sheet not in [11,13,14,15,16,49,70] or a.icon>=16:return a.name+" 图标位置无效"
+		if a.sheet not in [11,13,14,15,16,49,70,88] or a.icon>=16:return a.name+" 图标位置无效"
 		var address=Vector2i(a.sheet,a.icon)
 		if a.category!="技能书" and address in icons:return a.name+" 与 "+icons[address]+" 图标重复"
 		icons[address]=a.name
@@ -251,7 +264,9 @@ func build():
 	limits["河馆"]=db.fishways.size()
 	limits["轮钓"]=db.fisheries.size()*2
 	limits["水乡"]=db.encounters.filter(func(e):return e.zone>=db.waterway[0].origin and e.zone<db.caravan[0].origin).size()
-	limits["沙丘"]=db.encounters.filter(func(e):return e.zone>=db.caravan[0].origin).size()
+	limits["沙丘"]=db.encounters.filter(func(e):return e.zone>=db.caravan[0].origin and e.zone<db.tour[0].origin).size()
+	limits["北岸"]=db.encounters.filter(func(e):return e.zone>=db.tour[0].origin).size()
+	for k in ["首演","乐友","返场","乐印","雪馆","采音"]:limits[k]=db.venues.size()
 	for k in ["探方","复原","沙馆","砂藏","沙印"]:limits[k]=db.ruins.size()
 	for a in db.quests:
 		if not a.amount or not a.goal or a.item>=db.items.size() or a.goal>limits.get(a.condition,0):return a.npc+" 目标或奖励无效"
@@ -321,6 +336,12 @@ func check_grid(grid,stops,inside):
 	if seen.size()!=floor_tiles.size():return "存在孤立地块"
 	for code in targets:
 		if not steps.any(func(delta):return targets[code]+delta in seen):return "地标不可达 "+code
+		if code=="X" or not inside and code in ["I","Y","V","U","D"] and "K" in stops:
+			var safe=false
+			for delta in steps:
+				var landing=targets[code]+delta
+				if landing in seen and grid[landing.y][landing.x]!="g":safe=true
+			if not safe:return "出入口旁缺少可落脚的无草地块 "+code
 	return ""
 
 func integer_pair(pair):
@@ -454,6 +475,7 @@ func validate_isles():
 	for stat in ["brave_power","clear_power","mark_power","empty_power","opening_power","upstream_power","cut_power","intercept","tempered"]:
 		if tech[stat]<=100 or tech[stat]>200:return "招式增幅 "+stat
 	if tech.empty_energy>=db.rules[0].energy_max or not tech.late_round or tech.work_level>=tech.master_level or tech.master_level>db.growth.size():return "进阶技能设置"
+	if mini(tech.exact_power,tech.boosted_power)<100 or maxi(tech.exact_power,tech.boosted_power)>160 or tech.sustain_hp not in range(1,21):return "乐章招式配置"
 	if not tech.echo_energy or tech.echo_energy>db.rules[0].energy_max:return "接力回能"
 	for stat in ["brave_hp","recoil","low_hp","clean_hp","link_heal"]:
 		if tech[stat] not in range(1,100):return "招式阈值 "+stat
@@ -485,7 +507,7 @@ func validate_isles():
 			if e.species not in profiles or e.species in locals:return "邮路物种分布 "+str(e.species)
 			locals[e.species]=isle.zone
 	if db.spirits.size()!=profiles.size():return "每个家族都需要一则独立的观察记录"
-	for section in db.fishways+db.ruins:
+	for section in db.fishways+db.ruins+db.venues:
 		if section.material>=db.items.size() or section.material in materials:return section.name+" 素材重复或越界"
 		var item=db.items[section.material]
 		if item.category!="素材" or item.value!=materials.size()+1:return item.name+" 采集地"
@@ -634,7 +656,7 @@ const Nonogram=preload("res://systems/nonogram.gd")
 func validate_sand():
 	var cfg=db.caravan[0]
 	var count=db.ruins.size()
-	if count!=8 or db.zones.size()!=cfg.origin+count or db.itinerary.size()!=cfg.task+count+1 or db.itinerary[cfg.task].kind!="沙海":return "路线数量"
+	if count!=8 or db.tour[0].origin!=cfg.origin+count or db.tour[0].task!=cfg.task+count+1 or db.itinerary[cfg.task].kind!="沙海":return "路线数量"
 	if db.echoes.size()!=count or db.relics.size()!=count or db.strata.size()!=2*count or db.sand_crew.size()!=3*count:return "探方、遗存或居民数量"
 	var field_data=JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
 	if cfg.entry!=3 or not Rect2i(2,2,26,1).has_point(Vector2i(cfg.entry_x,cfg.entry_y)) or field_data[cfg.entry-2].grid[cfg.entry_y+1][cfg.entry_x]!=".":return "驼队入口"
@@ -707,8 +729,101 @@ func validate_sand():
 			if not Color.html_is_valid(person.shirt) or not Color.html_is_valid(person.hair):return r.name+" 角色配色"
 	return ""
 
+const Arrangement=preload("res://systems/arrangement.gd")
+
+func validate_tour():
+	var cfg=db.tour[0]
+	var size=db.venues.size()
+	if size!=6 or db.zones.size()!=cfg.origin+size or db.itinerary.size()!=cfg.task+size+1 or db.itinerary[cfg.task].kind!="巡演":return "沿线与手记"
+	if db.charts.size()!=2*size or db.credits.size()!=size or db.tour_crew.size()!=3*size:return "乐谱与演员"
+	if not cfg.amount or cfg.item>=db.items.size() or cfg.bars not in range(6,13) or cfg.beat_ms not in range(100,1001) or cfg.octave!=12 or cfg.undo_limit not in range(1,257):return "节拍器与奖励"
+	if db.notes.size()!=4 or db.notes[0].pitch:return "休止符"
+	for tone in db.notes:
+		if tone.id and tone.pitch not in range(48,85) or not Color.html_is_valid(tone.shade):return "音高与颜色"
+	for song in [cfg.home_track,cfg.rank_track,cfg.fast_track]:
+		if song>=db.scores.size():return "曲库"
+	var fields=JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
+	var maps=JSON.parse_string(FileAccess.get_file_as_string("res://data/tour.json"))
+	var chart=JSON.parse_string(FileAccess.get_file_as_string("res://data/waypoints.json"))
+	if cfg.entry!=4 or cfg.entry_x not in range(2,28) or cfg.entry_y not in range(2,15):return "港口"
+	var shore=fields[cfg.entry-2].grid[cfg.entry_y]
+	if shore[cfg.entry_x]!="~" or shore[cfg.entry_x+1]!="p":return "入口必须临路且不占用旧版落脚点"
+	if not maps is Array or maps.size()!=size or chart.get("tour",[]).size()!=size:return "地图与航图"
+	var gates={}
+	var inbound={}
+	var coords=[]
+	for v in db.venues:
+		if v.zone!=cfg.origin+v.id:return v.name+" 地区编号"
+		gates[v.zone]=""
+		inbound[v.zone]=0
+		var pair=chart.tour[v.id]
+		if not integer_pair(pair):return v.name+" 坐标"
+		var pt=Vector2i(pair[0],pair[1])
+		if not Rect2i(0,0,4,2).has_point(pt) or pt in coords:return v.name+" 航图重叠"
+		coords.append(pt)
+	var entrance=0
+	for link in chart.links:
+		var a=int(link[0])
+		var b=int(link[1])
+		if b==-a and b<0 and link[2]=="I":continue
+		if a not in gates and b not in gates:continue
+		if b not in gates or a>=b or link[3] not in ["X","V"] or link[3] in gates[b]:return "重叠的渡口"
+		gates[b]+=link[3]
+		if a==cfg.entry and b==cfg.origin and link[2]=="P":entrance+=1
+		elif a in gates and link[2] in ["U","Y","D"] and link[2] not in gates[a]:
+			if coords[a-cfg.origin].distance_squared_to(coords[b-cfg.origin])>2:return "站点相距过远"
+			gates[a]+=link[2]
+			inbound[b]|=1<<(a-cfg.origin)
+		else:return "无效渡口"
+	if entrance!=1:return "起航点"
+	for piece in db.charts:
+		if piece.zone!=cfg.origin+piece.id%size or not Arrangement.valid(piece):return piece.name+" 谱面无唯一解"
+		if (piece.id>=size)!=(piece.xp>0) or (piece.id>=size)!=(piece.samples>0):return piece.name+" 返场礼物"
+	for v in db.venues:
+		var i=v.id
+		var z=v.zone
+		var region=db.regions[z]
+		var friend=db.credits[i]
+		var entry=db.itinerary[cfg.task+1+i]
+		if db.zones[z].name!=v.name or maps[i].land!=v.name or v.duel>1 or v.needs!=inbound[z] or i and not v.needs or "X" not in gates[z]:return v.name+" 路线配置"
+		if not FileAccess.file_exists("res://assets/panoramas/scene-%02d.png"%v.backdrop):return v.name+" 战斗场地"
+		var problem=check_grid(maps[i].get("grid"),"HBNIQTWOKabc"+gates[z],false)
+		if problem:return v.name+problem
+		if maps[i].props.size()!="".join(maps[i].grid).count("l"):return v.name+" 景物数量"
+		for prop in maps[i].props:
+			if not integer_pair(prop) or not FileAccess.file_exists("res://assets/scenery/tile-%02d-%02d.png"%prop):return v.name+" 景物资源"
+		var locals=db.encounters.filter(func(e):return e.zone==z)
+		if locals.size()!=8:return v.name+" 物种数量"
+		for n in locals.size():
+			if locals[n].species!=v.family+n or db.encounters.any(func(e):return e.zone!=z and e.species==locals[n].species):return v.name+" 物种分布"
+		if friend.zone!=z or entry.kind!="乐友" or entry.ref!=i or not friend.amount or not friend.goal or friend.item>=db.items.size():return v.name+" 委托配置"
+		if friend.condition not in ["馆印","送物","返场","夜晚","采音"] and friend.condition not in region.climate:return v.name+" 没有该天气"
+		if friend.condition=="采音" and friend.goal>size or friend.condition=="送物" and friend.goal>db.economy[0].inventory_limit:return v.name+" 无法交付"
+		var trainers=db.trainers.filter(func(t):return t.zone==z)
+		if trainers.size()!=1:return v.name+" 训练师"
+		for j in 3:
+			var actor=db.tour_crew[i*3+j]
+			if actor.zone!=z or actor.role!="NQT"[j] or actor.npc!=[region.npc,friend.npc,trainers[0].npc][j] or not Color.html_is_valid(actor.shirt) or not Color.html_is_valid(actor.hair):return v.name+" 剧团成员"
+	return ""
+
 func validate_league():
 	var cfg=db.league[0]
+	var net=db.relay[0]
+	var season=db.ladder_rules[0]
+	var burst=db.cadence[0]
+	if burst.uses not in range(1,4) or burst.energy not in range(1,db.rules[0].energy_max) or burst.guard_at>100 or burst.cost_advantage>100:return "响铃参数"
+	if net.port<1024 or net.port==cfg.port or net.protocol!=cfg.protocol or net.code_length!=6:return "公网协议与端口"
+	if net.ping<1 or net.lost<3*net.ping or not net.retry or net.hello<net.retry or net.grace<net.lost:return "心跳与重连"
+	if net.build_time<net.select_time or net.turn_time<15 or net.select_time<net.turn_time or net.room_life<net.build_time or net.final_time<net.grace:return "计时"
+	if net.max_clients<2 or net.burst<net.rate or net.rate<1 or maxi(net.public_stage,net.quick_stage)>=db.grounds.size():return "大厅容量或场馆"
+	if not season.season or not season.k or not season.scale or season.floor_rating>=season.rating or not season.board or not season.placements:return "天梯积分"
+	if not season.expand_every or not season.band or not season.expand or season.open_after>=season.queue_limit or season.fast_limit<net.grace or season.rematch_wait>=season.queue_limit:return "排队规则"
+	if not db.divisions or db.divisions[0].threshold!=0:return "基础段位"
+	for tier in db.divisions:
+		if tier.icon>=16 or tier.id and db.divisions[tier.id-1].threshold>=tier.threshold:return "段位顺序"
+	if not db.styles or db.styles[0].points:return "默认训练"
+	for style in db.styles:
+		if maxi(style.plus,style.minus)>5 or style.points>12 or style.id and (not style.points or style.plus==style.minus):return "训练增减"
 	if cfg.level!=db.growth.size() or cfg.iv>db.stats[0].iv_cap or cfg.energy>db.rules[0].energy_max or cfg.budget<100 or cfg.budget>600:return "赛场属性"
 	if not cfg.protocol or cfg.slots not in range(1,13) or cfg.port<1024 or cfg.timeout<3 or not cfg.turn_member or not cfg.turn_base:return "联机或赛制"
 	if cfg.pick_size!=3 or db.rules[0].max_party!=2*cfg.pick_size or cfg.best_of!=3:return "登场人数与局数"
@@ -716,7 +831,7 @@ func validate_league():
 	if cfg.stages!=4 or cfg.log_limit<cfg.turn_base or cfg.frame_ms<100 or cfg.shift_gain<100 or not cfg.shift_gap:return "杯赛场次与演出"
 	for id in [cfg.menu_track,cfg.duel_track,cfg.final_track]:
 		if id>=db.scores.size():return "配乐"
-	if db.grounds.size()!=cfg.stages or not db.cups or not db.lineups:return "赛场"
+	if db.grounds.size()<cfg.stages or not db.cups or not db.lineups:return "赛场"
 	for arena in db.grounds:
 		if not FileAccess.file_exists("res://assets/panoramas/scene-%02d.png"%arena.backdrop):return arena.name+" 背景"
 	for team in db.lineups:
@@ -725,6 +840,9 @@ func validate_league():
 		for member in ids:
 			if not member.is_valid_int() or int(member)<0 or int(member)>=db.spirits.size() or ids.count(member)!=1:return team.name+" 队员"
 	for cup in db.cups:
+		if cup.venues.split("|").size()!=cfg.stages or not FileAccess.file_exists("res://assets/scenery/tile-%02d-%02d.png"%[cup.sheet,cup.icon]):return cup.name+" 场次或奖杯图标"
+		for venue in cup.venues.split("|"):
+			if not venue.is_valid_int() or int(venue) not in range(db.grounds.size()):return cup.name+" 场馆配置"
 		var rounds=[cup.first,cup.second,cup.third,cup.final]
 		for slot in rounds:
 			if slot>=db.lineups.size() or rounds.count(slot)!=1:return cup.name+" 对阵表"
@@ -783,7 +901,7 @@ func validate_campaign():
 			walk.append(pos)
 		for i in walk.size():
 			if walk[i].distance_squared_to(walk[i-1])!=1:return person.npc+" 路线不连续"
-	if db.itinerary.size()!=db.caravan[0].task+1+db.ruins.size() or db.discoveries.size()!=4:return "旅途手记数量"
+	if db.itinerary.size()!=db.tour[0].task+1+db.venues.size() or db.discoveries.size()!=4:return "旅途手记数量"
 	for t in db.itinerary:
 		if t.kind=="旅行" and (t.ref>=db.trails.size() or t.name!=db.trails[t.ref].name):return t.name+" 委托索引"
 		if t.kind=="航海" and t.ref>=db.voyage.size():return t.name+" 航海奖励"
@@ -836,7 +954,7 @@ func validate_campaign():
 			if a.item>=db.items.size() or unique.has(a.item):return "道具重复或越界 "+table
 			unique[a.item]=true
 			if table=="balls" and (a.shade.length()!=6 or not a.shade.is_valid_hex_number() or db.items[a.item].category!="收服"):return "收服球外观 "+str(a.item)
-			if table=="balls" and a.condition not in ["始终","夜晚","雨","首轮","异常","雾","雪","风","缠斗","低血","新种","白昼","水栖","满能","同属","草木","暗影","火岩","成年"]:return "捕捉条件 "+a.condition
+			if table=="balls" and a.condition not in ["始终","夜晚","雨","首轮","异常","雾","雪","风","缠斗","低血","新种","白昼","水栖","满能","同属","草木","暗影","火岩","成年","冰星","印记"]:return "捕捉条件 "+a.condition
 	for item in db.items:
 		if item.effect=="技能书" and item.value>=db.skills.size():return item.name+" 引用了未知招式"
 	var supplies={}

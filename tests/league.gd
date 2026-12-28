@@ -11,6 +11,7 @@ func go():
 	db=preload("res://systems/catalog.gd").new()
 	var rules=Arena.Rules.new(db)
 	rules.seed_rng.seed=4701
+	practice_teams()
 	var seen={}
 	for f in db.dex:
 		var row=rules.recommend(f.id)
@@ -25,7 +26,7 @@ func go():
 		var moves=rules.moves(f.family)
 		for mid in moves:
 			assert(mid in db.known(u) or db.book_ok(u,mid))
-	assert(seen.size()==409)
+	assert(seen.size()==db.d.spirits.size() and seen.size()==457)
 	var bad=rules.create_team()
 	bad[0].moves[1]=bad[0].moves[0]
 	assert(not rules.valid_team(bad))
@@ -55,6 +56,7 @@ func go():
 				full_duel(rules,rules.create_team(),rules.create_team())
 	session()
 	select_mode()
+	veto_drills()
 	var next_version=FileAccess.open(file+".league",FileAccess.WRITE)
 	next_version.store_string(JSON.stringify({"version":Book.SCHEMA+1}))
 	next_version.close()
@@ -252,3 +254,122 @@ func select_mode():
 		s.setup(s.MODE_CUP)
 		assert(not s.rules.preview and not s.selection)
 	print("PASS SELECTION three opponents / hidden squads / six-slot codes / replay with different leads")
+
+func veto_drills():
+	for level in 3:
+		var s=Arena.new()
+		s.db=db
+		s.rules=Arena.Rules.new(db)
+		s.rules.seed_rng.seed=18771+level
+		s.book=Book.new(s.rules,"")
+		s.practice()
+		assert(s.drill and s.rules.size==3 and s.rules.series==1 and s.veto_enabled())
+		s.ai_level=level
+		s.start_session()
+		s.ready()
+		assert(s.page=="web_ban" and not s.fight)
+		var picks=s.selection
+		if level:
+			var visible=picks.veto_target(1,level)
+			var saved=picks.teams[0].duplicate(true)
+			for row in picks.teams[0]:
+				row.moves=[]
+				row.gear=-1
+				row.style=3
+			assert(visible==picks.veto_target(1,level))
+			picks.teams[0]=saved
+		s.confirm_ban()
+		assert(s.page=="web_ban" and s.note)
+		s.ban_pick=level+1
+		s.confirm_ban()
+		assert(s.page=="select" and picks.blocked[1]==level+1)
+		for i in 2:assert(not picks.toggle(i,picks.blocked[i]))
+		picks.picks[0]=picks.plan(0,level)
+		s.select_party()
+		assert(s.page=="act")
+		for i in 2:assert(picks.teams[i][picks.blocked[i]] not in s.rosters[i])
+		for step in 230:
+			match s.page:
+				"act","switch":
+					s.choose(s.fight.computer(s.side,1))
+					s.confirm_yes(null)
+				"waiting":s.resolve_if_ready()
+				"replay":s.after_replay()
+				"end":break
+				_:assert(false,s.page)
+		assert(s.page=="end" and s.book.stats[5]==[0,0,0] and s.book.recent[0][0]==0)
+		s.home()
+		s.setup(s.MODE_LOCAL)
+		s.rules.configure([3,3,0,1,0,0,1])
+		s.cycle("veto",1)
+		s.start_session()
+		s.ready()
+		s.uncover()
+		s.ready()
+		var chosen=[]
+		for i in 550:
+			match s.page:
+				"cover":s.uncover()
+				"web_ban":
+					assert(s.ban_pick==-1)
+					if not s.side:assert(s.selection.blocked==[-1,-1])
+					s.ban_pick=(s.side+s.rounds*2)%6
+					chosen.append(s.ban_pick)
+					s.confirm_ban()
+				"select":
+					assert(s.selection.blocked[s.side]==chosen[-1-s.side])
+					s.selection.picks[s.side]=s.selection.plan(s.side,level)
+					s.select_party()
+				"act","switch":
+					s.choose(s.fight.computer(s.side,level))
+					s.confirm_yes(null)
+				"replay":s.after_replay()
+				"break":s.prepare_lead()
+				"end":break
+				_:assert(false,s.page)
+		assert(s.page=="end" and chosen.size()==s.rounds*2 and s.rounds>=2)
+		var preview=s.Review.new(db)
+		assert(preview.decode(s.book,s.book.tapes[0],s.book.recent[0]))
+	print("PASS DRILL offline ranked practice and hidden hotseat bans / series resets / no rated results")
+
+# Exercise the advertised sequences against a real opponent that keeps
+# its active unit in play. In a normal match a switch can deny the link.
+func practice_teams():
+	var school=Arena.new()
+	school.db=db
+	school.rules=Arena.Rules.new(db)
+	school.lessons=school.Advice.lessons(db)
+	assert(not school.can_lessons())
+	school.practice()
+	assert(school.can_lessons() and school.lessons.size()==3)
+	for row in school.lessons:
+		assert(school.rules.valid_team(row.team) and school.rules.team_code(row.team)==row.code)
+	school.rules.format=2
+	assert(not school.can_lessons())
+	school.rules.format=0
+	school.rules.shuffle_pool(1234)
+	assert(not school.can_lessons())
+	school.rules.shuffle_pool(0)
+	assert(school.can_lessons())
+	var bay=school.lessons[0].team
+	var ice=school.lessons[1].team
+	var fusion=school.lessons[2].team
+	var fight=Match.new(school.rules)
+	var opposition=[ice[2],ice[0],ice[3]]
+	assert(db.d.skills[opposition[0].moves[2]].effect=="弱")
+	assert(fight.start([[bay[2],bay[0],bay[1]],opposition]))
+	assert(fight.resolve([3,2],7111) and fight.front(0).pass_guard)
+	assert(fight.resolve([Match.SWITCH+1,2],7112))
+	assert(fight.front(0).barrier and not fight.teams[0][0].pass_guard and fight.charges[0]==1)
+	assert(fight.start([[ice[5],ice[1],ice[4]],opposition]))
+	assert(fight.resolve([2,2],7113) and fight.front(1).mark=="星")
+	assert(not fight.legal(0,3) and fight.legal(0,Match.RING+3))
+	assert(fight.resolve([Match.RING+3,2],7114))
+	assert(fight.front(0).barrier and not fight.front(1).mark and not fight.charges[0])
+	assert(fight.start([[fusion[2],fusion[4],fusion[0]],opposition]))
+	assert(fight.resolve([2,2],7115) and fight.front(1).mark=="雷")
+	assert(fight.resolve([3,2],7116))
+	assert(fight.front(0).energy>0 and not fight.front(1).mark)
+	assert(fight.resolve([3*Match.RING+Match.SWITCH+1,2],7117))
+	assert(fight.front(0).barrier and not fight.charges[0])
+	print("PASS LESSONS 3 six-member codes, relay shield, star harmony, thunder link, guarded swap")

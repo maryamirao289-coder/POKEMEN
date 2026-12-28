@@ -11,6 +11,8 @@ func setup(db):
 	fields.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/rail.json")))
 	fields.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/river.json")))
 	fields.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/sand.json")))
+	fields.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://data/tour.json")))
+	fields[db.tour.entry-2].grid[db.tour.entry_y][db.tour.entry_x]="P"
 	fields[db.sand.entry-2].grid[db.sand.entry_y][db.sand.entry_x]="E"
 	TUNES.clear()
 	PEOPLE.clear()
@@ -39,6 +41,7 @@ func goal(g):
 		if not g.rail.returned:return "云岭线  ·  V 第四页追踪列车"
 		if not g.river.returned:return "洄声水道  ·  V 第五页追踪洄游"
 		if not g.sand.ending:return "逐星沙海  ·  V 第六页追踪旧海"
+		if not g.tour.ending:return "极光巡演  ·  V 第七页追踪乐团"
 		return "全线通航  ·  探索旅程与异闻"
 	if not g.badges:return "集齐三位伙伴，挑战村东暮星鸮" if g.units.size()<g.db.d.guidance[0].party else "村庄东桥  ·  挑战暮星鸮"
 	if 2 not in bells:return "竹溪林  ·  奏响竹笛"

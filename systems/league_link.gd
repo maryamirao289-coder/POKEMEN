@@ -87,7 +87,7 @@ func send(values):
 
 func receive(line):
 	var parts=line.split(",")
-	if not parts or parts.size()>40:return failed("对战消息格式不符")
+	if not parts or parts.size()>44:return failed("对战消息格式不符")
 	var values=[]
 	for token in parts:
 		if token.length()>10 or not token.is_valid_int():return failed("对战指令格式不符")

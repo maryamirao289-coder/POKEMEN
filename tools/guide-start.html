@@ -77,6 +77,11 @@ button:disabled{opacity:.42;cursor:default}
 .duo img{max-height:110px;object-fit:contain}
 #issue{color:#82451b;font-size:14px}
 #code{font-family:monospace}
+.practice{margin:15px 0 10px;padding:12px;background:#e4f1ea;border:1px solid #99c8b5;border-radius:10px}
+.practice summary{cursor:pointer;color:var(--bay);font-weight:700}
+.practice .faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end}
+.practice img{max-width:100%;height:auto}
+.practice small{display:block;margin-top:8px}
 #copyCode,#swap{background:var(--bay);color:white}
 .field-grid{display:grid;max-width:470px;margin:16px auto 22px;grid-template-columns:minmax(48px,1.4fr) repeat(var(--side),minmax(0,1fr));gap:2px;padding:9px;border-radius:10px;background:#e2c493}
 .field-grid span{font:bold clamp(11px,1.5vw,15px)/1.25 monospace;align-self:center;text-align:center;color:#654136;letter-spacing:0}
@@ -86,9 +91,18 @@ button:disabled{opacity:.42;cursor:default}
 .field-grid button:hover,.field-grid button:focus-visible{outline:2px solid #d65d2e}
 .field-grid .suggest{outline:3px solid #d65d2e;outline-offset:-4px}
 @media(max-width:450px){.opts{grid-template-columns:minmax(0,1fr)}.field-grid{padding:5px;gap:1px}.duo{justify-content:center}.field-grid span{font-size:10px}}
+.scoreline{display:grid;grid-template-columns:38px repeat(var(--beats),minmax(0,1fr)) 38px;align-items:stretch;gap:3px;margin:7px 0}
+.scoreline>*{display:grid;place-items:center;min-height:37px;font-weight:bold;border-radius:6px}
+.scoreline span{background:#edf2ef;font-variant-numeric:tabular-nums}
+.scoreline .exact{background:#1d7067;color:#fff}
+.scoreline .miss{background:#ffe3bc;color:#70412a}
+.scoreline small{font-size:13px}
+.scoreline button{padding:3px}
+.scoreline .pulse{box-shadow:0 0 0 2px #153352 inset}
+@media(max-width:610px){.scoreline{grid-template-columns:28px repeat(var(--beats),minmax(0,1fr)) 28px;gap:1px}.scoreline>*{font-size:13px;border-radius:3px}.scoreline small{font-size:11px}}
 </style></head>
 <body><main>
-<header><img alt="" id="banner"><small>星灵物语　·　逐星沙海　 V/*VERSION*/</small><h1>出发之前</h1>
+<header><img alt="" id="banner"><small>星灵物语　·　极光巡演　 V/*VERSION*/</small><h1>出发之前</h1>
 <p id="counts"></p><a href="野外手册.html">野外手册 ↗</a><a href="星灵形态图鉴.html">形态图鉴 ↗</a></header>
 <nav aria-label="旅行准备">
 <button data-view="start">前几步</button>
@@ -97,6 +111,7 @@ button:disabled{opacity:.42;cursor:default}
 <button data-view="capture">收服测算</button>
 <button data-view="weather">天气与相遇</button>
 <button data-view="fishway">鱼梯练习</button>
+<button data-view="music">合奏练习</button>
 <button data-view="dig">探方练习</button>
 <button data-view="keys">操作速查</button>
 </nav><div id="view"></div>
@@ -120,7 +135,7 @@ const keys=s=>s.split('|').map(x=>'<kbd>'+x+'</kbd>').join(' ')
 const controls=(fields,x)=>'<div class="split"><aside>'+fields+'</aside><article id="output">'+x+'</article></div>'
 const P=db('campaign'),F=db('field'),C=db('combat'),tech=db('technique'),stats=db('stats')
 const first=D.starters.map(s=>D.forms.find(f=>f.family===s.species))
-$('banner').src=src(art.covers[D.ruins.at(-1).backdrop])
+$('banner').src=src(art.covers[D.venues.at(-1).backdrop])
 $('counts').textContent=D.forms.length+' 个形态　/　'+D.skills.length+' 种招式　/　'+D.items.length+' 种物品'
 let page='start'
 
@@ -136,7 +151,8 @@ function start(){
  '<p>按 '+keys('1|2|3|4')+' 直接出招，按 '+keys('F')+' 查看详细效果。零耗能招式可积攒能量。不要一直耗能，留意对方的弱点和剩余体力。</p>'+
  '<p>收服野生星灵时，目标体力越低，成功率越高。默认在体力高于 '+C.safe_hp+'% 时留手。降到这条线或以下后，普通攻击可能直接击倒目标。按 '+keys('B')+' 查看收服球，'+keys('R')+' 选中当前最合适的一颗，确认后才会投出。</p>'+
  '<div class="summary">想提前试算？切到「收服测算」页面，调整目标体力、回合数和天气，对比所有收服球。</div>'+
- '<h3>直接挑战朋友</h3><p>在标题页按 '+keys('P')+' 进入星铃竞技场，选同机双人或局域网，确定人数、天气和赛制后自由配队。全图鉴开放，竞技场不会花掉冒险道具。<a href="#arena">先组一支队，生成队码 ↗</a></p>'+
+ '<h3>直接挑战朋友</h3><p>在标题页按 '+keys('P')+' 进入星铃竞技场。选择公网竞技，连接同一台自建服务器，创建好友房后复制邀请。好友可以在连接页粘贴并确认。也可同机双人、局域网对战或离线演练。全图鉴开放，竞技场不会花掉冒险道具。<a href="#arena">先组一支队，生成队码 ↗</a></p>'+
+ '<h3>给最后一拍留个座位</h3><p>拿到第一枚徽章，从'+zone(db('tour').entry)+'北岸乘船，按 '+keys('V')+' 到第七页追踪'+link('q'+db('tour').task,'极光巡演')+'。找船长听汽笛，调整声部让每一拍的总和对上指挥的数字。<a href="#music">先练习第一曲 ↗</a></p>'+
  '<h3>去逐星沙海找回一封旧信</h3><p>拿到第一枚徽章，从'+zone(db('caravan').entry)+'北口乘驼队。按 '+keys('V')+' 第六页追踪'+link('q'+db('caravan').task,'写给慢行者的信')+'。浅层探方完成后，可以承接复原任务。按 '+keys('L')+' 打开发掘手册，回访时有新的对话。<a href="#dig">试解第一幅拓本 ↗</a></p>'+
  '<h3>一枚徽章后，沿洄声水道溯流</h3><p>从'+zone(db('waterway').entry)+'的乌篷船出发，按 '+keys('V')+' 到第五页追踪'+link('q'+db('waterway').task,'逆流的月牙')+'。在水道按 '+keys('L')+' 查看河岸钓记，点选鱼群可以自动前往。<a href="#fishway">先来练习调水 ↗</a></p>'+
  '<h3>两枚徽章后的云岭线</h3><p>去'+zone(db('railway').entry)+'东南站台，或在 '+keys('V')+' 第四页追踪'+link('q'+db('railway').task,'春天的第一列车')+'。查线途中按 '+keys('G')+' 切到云岭线，查看各站开放情况。已到访的车站可在 '+keys('M')+' 快速旅行。</p>'+
@@ -149,13 +165,15 @@ function keyboard(){
   ['探索地图',[
    ['WASD|↑↓←→','移动。点击地图会自动寻路，点击 NPC 会靠近并互动。'],
    ['Enter|空格|E|Z','确认或互动。Esc 返回，鼠标右键也可取消。'],
-   ['G|Tab','世界地图。切换风铃群岛、候风邮路、云岭线、洄声水道和逐星沙海，鼠标滚轮缩放，拖动查看，Home 复位。'],
+   ['G|Tab','世界地图。切换风铃群岛、候风邮路、云岭线、洄声水道、逐星沙海和极光北岸，鼠标滚轮缩放，拖动查看，Home 复位。'],
    ['←|→|↑|↓','鱼梯中，左右选闸，上键向右放水，下键向左放水。点击两池间的箭头也能移水。'],
    ['F|退格|R','调水时看提示、撤销、重置。Esc 记住水位退出。'],
    ['L|1|2','河岸钓记里，上下选河岸，1 昼钓，2 夜钓。E 去水闸，B 找鱼碑，F 找训练师，Q 看委托。'],
+   ['↑|↓|←|→','北岸合奏时上下切换声部，左右循环移动整行。每一列的数字之和应和指挥谱一致。'],
+   ['空格|F|Z|R|E','合奏时试听、提示、撤销、重置、提交。自由作曲时用 1～3 输入音符，0 清空一格。'],
    ['L|E|Q|K','发掘手册里，上下选择遗迹，E 发掘，Q 追踪复原，K 前往回访地点。'],
    ['E|X|F|Z','探方中，左键或 E 填色，右键或 X 标空。F 提示，再按 F 落笔。Z 撤销，Esc 保存离开。'],
-   ['O|Tab','风物集印册。切换云岭线、洄声水道和逐星沙海，按 E 前往，集印后按 I 查看家族，J 领取委托报酬。'],
+   ['O|Tab','风物集印册。切换云岭线、洄声水道、逐星沙海和极光北岸，按 E 前往，集印后按 I 查看家族，J 领取委托报酬。'],
    ['M|N','M 查看旅行地点与分布，N 开关小地图。'],
    ['V|Y|J|L','任务追踪、异闻、调查委托、旅途手记。'],
    ['Q|K|I','队伍与仓库、技能配置、图鉴。图鉴内按 R 展开家族图册。'],
@@ -177,8 +195,9 @@ function keyboard(){
    ['空格','战斗演出期间跳过当前演出。非演出期间为确认。']
   ]],
   ['竞技场',[
-   ['P','标题页进入。局域网一方建房，另一方在同一网络输入房主的 IPv4 地址。'],
+   ['P','标题页进入。公网竞技可粘贴邀请或输入域名。局域网联机可输入房主的内网 IPv4 地址。'],
    ['Tab|T|R','配队时切换位置，T 比较攻防覆盖，R 准备对战。从载入页粘贴同人数的队码。'],
+   ['K','每局一枚响铃。可选蓄音补能、清音解除异常，或护送换人传盾。倒下后的补位不能用响铃。'],
    ['1|2|3|4','出招后确认，再由双方同时结算。Q 打开换人列表。'],
    ['空格|L','跳过本回合演出，L 查看战报。三局制每局间可以重新选择首发。六选三可以每局重新选择三位伙伴。'],
    ['空格|←|→|Tab','我的战绩中点选比赛回看。空格暂停，左右逐步查看，Tab 交换视角。'],
@@ -201,15 +220,15 @@ function capture(){
  '<label>体力上限<input id="max" min="1" type="number" value="55"></label>'+
  '<label>回合数<input id="turn" min="1" type="number" value="1"></label>'+
  '<label>天气<select id="sky">'+choose(D.climates.map(x=>[x.condition,x.condition]),'晴')+'</select></label>'+
- [['dark','夜晚'],['status','有异常状态'],['new','尚未结缘此形态'],['rare','超稀有星灵'],['water','目标含水属性'],['charged','目标能量已满'],['shared','双方有相同属性'],['leaf','目标含草属性'],['shade','目标含影属性'],['magma','目标含火或岩属性'],['grown','目标已进化']].map(([k,n])=>'<label class="check"><input type="checkbox" id="'+k+'" '+(k==='new'?'checked':'')+'>'+n+'</label>').join('')+
+ [['dark','夜晚'],['status','有异常状态'],['new','尚未结缘此形态'],['rare','超稀有星灵'],['water','目标含水属性'],['charged','目标能量已满'],['shared','双方有相同属性'],['leaf','目标含草属性'],['shade','目标含影属性'],['magma','目标含火或岩属性'],['grown','目标已进化'],['polar','目标含冰或星属性'],['marked','目标有属性印记']].map(([k,n])=>'<label class="check"><input type="checkbox" id="'+k+'" '+(k==='new'?'checked':'')+'>'+n+'</label>').join('')+
  '</div><hr><div id="forecast"></div><p><small>仅适用于可收服的野生目标。神兽试炼胜利后直接结缘。多颗球概率相同，优先列出标价更低的球。</small></p>'
  mount.innerHTML=controls(inputs,'')
  calculate()
 }
 
-function chanceList(hp,max,turn,sky,dark,status,fresh,rare,water=false,charged=false,shared=false,leaf=false,shade=false,magma=false,grown=false){
+function chanceList(hp,max,turn,sky,dark,status,fresh,rare,water=false,charged=false,shared=false,leaf=false,shade=false,magma=false,grown=false,polar=false,marked=false){
  const base=P.base+Math.round(P.weak*(1-hp/max))+(status?P.status:0)-(rare?P.rare:0)
- const enabled={始终:true,首轮:turn===1,缠斗:turn>=tech.late_round,低血:hp*100<=max*tech.low_hp,异常:status,新种:fresh,夜晚:dark,白昼:!dark,水栖:water,满能:charged,同属:shared,草木:leaf,暗影:shade,火岩:magma,成年:grown}
+ const enabled={始终:true,首轮:turn===1,缠斗:turn>=tech.late_round,低血:hp*100<=max*tech.low_hp,异常:status,新种:fresh,夜晚:dark,白昼:!dark,水栖:water,满能:charged,同属:shared,草木:leaf,暗影:shade,火岩:magma,成年:grown,冰星:polar,印记:marked}
  return D.balls.map(b=>{
    const i=D.items[b.item]
    const boost=(enabled[b.condition]??(b.condition===sky))?i.value:0
@@ -218,7 +237,7 @@ function chanceList(hp,max,turn,sky,dark,status,fresh,rare,water=false,charged=f
 }
 function calculate(){
  const max=num($('max').value),hp=num($('hp').value,max),turn=num($('turn').value)
- const rows=chanceList(hp,max,turn,$('sky').value,$('dark').checked,$('status').checked,$('new').checked,$('rare').checked,$('water').checked,$('charged').checked,$('shared').checked,$('leaf').checked,$('shade').checked,$('magma').checked,$('grown').checked)
+ const rows=chanceList(hp,max,turn,$('sky').value,$('dark').checked,$('status').checked,$('new').checked,$('rare').checked,$('water').checked,$('charged').checked,$('shared').checked,$('leaf').checked,$('shade').checked,$('magma').checked,$('grown').checked,$('polar').checked,$('marked').checked)
  const winner=rows[0]
  $('forecast').innerHTML='<h3>推荐 '+thing(winner.i.id)+'</h3><p>目标剩余 '+hp+' / '+max+'，约 '+(100*hp/max).toFixed(1)+'%。</p><div class="summary">'+winner.b.text+'。单次收服率 <b>'+winner.rate+'%</b>。</div>'+
  '<p>'+(hp*100>C.safe_hp*max?'默认留手开启时，致命攻击保留 1 点体力。':'一般攻击可能直接击倒目标。可使用带「留」效果的招式。')+'</p>'
@@ -290,9 +309,10 @@ function forecast(){
  const calendar=D.omens.filter(o=>o.zone===id)
  const gate=D.fishways.find(r=>r.zone===id)
  const poolSide=gate&&D.fisheries[gate.id],ruin=D.ruins.find(r=>r.zone===id)
- const fossil=ruin&&D.relics[ruin.id]
- $('local').innerHTML=hero(ruin?.backdrop??gate?.backdrop??D.railstops.find(r=>r.zone===id)?.backdrop??id,'sky')+'<h3>'+zone(id)+' · '+sky+'</h3>'+caps([night?'夜晚':'白天','高草每步 '+rate+'%'])+
+ const fossil=ruin&&D.relics[ruin.id],venue=D.venues.find(v=>v.zone===id)
+ $('local').innerHTML=hero(venue?.backdrop??ruin?.backdrop??gate?.backdrop??D.railstops.find(r=>r.zone===id)?.backdrop??id,'sky')+'<h3>'+zone(id)+' · '+sky+'</h3>'+caps([night?'夜晚':'白天','高草每步 '+rate+'%'])+
  '<p><small>这里按地表天气和普通遭遇表计算。避敌期间不会随机遇敌。异闻、特殊钓点和追踪加成另算。</small></p>'+
+ (venue?'<h3>极光巡演</h3><p><a href="#music-'+venue.id+'">'+venue.landmark+'合奏练习</a> · '+link('q'+(db('tour').task+1+venue.id),D.credits[venue.id].npc+'的委托')+'</p>':'')+
  (gate?'<h3>鱼梯与钓台</h3><p><a href="#fishway-'+gate.id+'">'+gate.name+'</a>通水后，'+(night?'夜钓':'昼钓')+'可遇到 '+partner(night?poolSide.moon:poolSide.sun)+'，Lv.'+poolSide.low+'–'+poolSide.high+'。提竿窗口 '+poolSide.bite_ms/1000+' 秒。</p>':'')+
  (fossil?'<h3>古代家族</h3><p>'+partner(fossil.species)+'　'+fossil.landmark+' · '+fossil.condition+(fossil.condition===sky||fossil.condition===(night?'夜晚':'白天')?' ✓ 当前可观察':' · 可抵达后等待')+'</p><p>先完成 <a href="#dig-'+ruin.id+'">'+ruin.landmark+'</a>，再向'+fossil.npc+'接取委托。</p>':'')+
  (calendar.length?'<h3>当地异闻</h3>'+calendar.map(o=>'<p>'+link('o'+o.id,D.spirits[o.species].name)+'　'+o.condition+' '+(o.condition===sky||o.condition===(night?'夜晚':'白天')?'✓':'')+'</p>').join(''):'')
@@ -390,12 +410,14 @@ const validMoves=D.spirits.map(s=>[...new Set([
 ])])
 function entryFor(form){
  const kit=D.league_kits[byId(form).family]
- return [form,kit.gear,...kit.moves.split(',').map(Number)]
+ return [form,kit.gear,...kit.moves.split(',').map(Number),0]
 }
 function rosterIssue(rows){
  if(!sizes.includes(rows.length))return '对战队伍需要 1、3 或 6 位伙伴。'
  const found=new Set()
- for(const [form,gear,...skills] of rows){
+ for(const row of rows){
+   const [form,gear]=row,skills=row.slice(2,6)
+   if(row.length!==7||!row.every(Number.isInteger)||!D.styles[row[6]])return '训练方向无效。'
    const f=byId(form)
    if(!f)return '图鉴编号不存在。'
    if(found.has(f.family))return '同一家族只能派出一位。'
@@ -410,11 +432,13 @@ function encodeSquad(rows){
  return rosterIssue(rows)?'':storagePrefix+rows.flat().join(',')
 }
 function decodeSquad(code){
- if(typeof code!=='string'||code.length>360||!code.startsWith(storagePrefix))return []
+ if(typeof code!=='string'||code.length>360)return []
+ const legacy=code.startsWith('SL19:'),width=legacy?6:7
+ if(!legacy&&!code.startsWith(storagePrefix))return []
  const tokens=code.slice(storagePrefix.length).split(',')
- if(!sizes.includes(tokens.length/6)||tokens.some(v=>!/^(-1|0|[1-9][0-9]{0,4})$/.test(v)))return []
+ if(!sizes.includes(tokens.length/width)||tokens.some(v=>!/^(-1|0|[1-9][0-9]{0,4})$/.test(v)))return []
  const rows=[]
- for(let i=0;i<tokens.length;i+=6)rows.push(tokens.slice(i,i+6).map(Number))
+ for(let i=0;i<tokens.length;i+=width)rows.push(tokens.slice(i,i+width).map(Number).concat(legacy?[0]:[]))
  return rosterIssue(rows)?[]:rows
 }
 const exampleTeam=(id,n)=>D.lineups[id].roster.split('|').slice(0,n).map(k=>entryFor(listByFamily[+k].at(-1).id))
@@ -423,18 +447,43 @@ function arena(){
  const controlsHtml='<h2>星铃竞技场</h2><small>在标题页按 P。这里生成的队码可以带入游戏。关闭网页前请复制留存。</small>'+
  '<div class="opts"><label>阵容人数<select id="teamSize">'+choose(sizes.map(n=>[n,n===6?'6 对 6 或 6 选 3':n+' 对 '+n]),arenaRows.length)+'</select></label>'+
  '<button id="lead">设为首发</button><label class="wide">参考队伍<select id="sample">'+choose(D.lineups.map(s=>[s.id,s.name+' · '+s.landmark]),preset)+'</select></label></div>'+
- '<p id="sampleText"></p><button id="preset">套用参考队伍</button><hr><div id="slots"></div>'+
+ '<p id="sampleText"></p><button id="preset">套用参考队伍</button>'+
+ '<details class="practice"><summary>战术练习队 · 看打法和六人阵容</summary>'+
+ '<div class="opts"><label class="wide">选择练习队<select id="lesson">'+choose(D.lessons.map((r,i)=>[i,r.name]),0)+'</select></label></div>'+
+ '<div id="lessonNotes"></div><button id="applyLesson">载入这六位伙伴</button><small>载入会替换编辑中的整队。有需要时请先复制当前队码。</small></details><hr><div id="slots"></div>'+
  '<div class="opts"><label class="wide">粘贴或复制队码<input id="code" type="text" spellcheck="false" autocomplete="off" maxlength="360"></label>'+
  '<button id="useCode">读取队码</button><button id="copyCode">复制当前队伍</button></div><div id="issue" role="status"></div>'
  mount.innerHTML=controls(controlsHtml,'')
+ lessonNotes(0)
  paintArena()
+}
+function lessonNotes(index){
+ const lesson=D.lessons[index]
+ const team=decodeSquad(lesson.code)
+ $('lessonNotes').innerHTML='<div class="faces">'+team.map(r=>img(r[0],52)).join('')+'</div>'+
+ '<p>'+team.map(r=>byId(r[0]).name).join('、')+'</p>'+
+ ['opener','combo','caution'].map((key,i)=>'<p><b>'+['开局','衔接','留意'][i]+'　</b>'+lesson[key]+'</p>').join('')
 }
 function choicesHere(){
  const query=$('arenaQuery').value.trim().replace(/^[#№]/,'')
  const occupied=new Set(arenaRows.filter((r,i)=>i!==activeSlot).map(r=>byId(r[0]).family))
- const group=D.forms.filter(f=>!occupied.has(f.family)&&[fmt(f.id,3),f.name,family(f).name,types(family(f)).join('/'),family(f).role].some(v=>v.includes(query)))
+ const group=D.forms.filter(f=>!occupied.has(f.family)&&[fmt(f.id,3),f.name,family(f).name,types(family(f)).join('/'),family(f).role,...validMoves[f.family].map(id=>D.skills[id].name)].some(v=>v.includes(query)))
  $('candidate').innerHTML=choose(group.map(f=>[f.id,fmt(f.id,3)+' '+f.name+'　'+types(family(f)).join('/')]),arenaRows[activeSlot][0])
  $('swap').disabled=!group.length
+}
+const fieldTitles=['体力','物攻','物防','特攻','特防','速度']
+function leagueStats(row){
+ const fields=['hp','atk','defense','magic','resist','speed'],s=family(byId(row[0])),gear=D.items[row[1]],plan=D.styles[row[6]],growth=D.growth[competition.level-1]
+ const total=fields.reduce((sum,k)=>sum+s[k],0)
+ const sheet=fields.map((k,i)=>{
+   const value=s[k]*competition.budget/total
+   const bonus=gear&&gear.attributes.split('|').includes(k)?gear.value:0
+   return competition.iv+(i?stats.stat_base+stats.evo_stat+Math.round(value*stats.stat_pct/100)+growth.stat+bonus:stats.hp_base+stats.evo_hp+Math.round(value*stats.hp_pct/100)+growth.hp)
+ })
+ const gain=Math.min(sheet[plan.minus]-1,plan.points)
+ sheet[plan.plus]+=gain
+ sheet[plan.minus]-=gain
+ return sheet
 }
 function paintArena(message=''){
  const row=arenaRows[activeSlot],f=byId(row[0]),s=family(f)
@@ -453,13 +502,18 @@ function paintArena(message=''){
  })
  const gear=equipment.find(e=>e.id===row[1])
  $('output').innerHTML='<div class="duo"><div>'+img(f.id,120)+'</div><div><h2>№ '+fmt(f.id,3)+'　'+link('p'+s.id,f.name)+'</h2>'+caps([types(s).join(' / '),s.role+'型','Lv.'+competition.level])+ '<small>弱点 '+(hurt.join('、')||'无')+'　抵抗 '+(counter.join('、')||'无')+'</small></div></div>'+
- '<div class="opts"><label>名称、编号、属性或定位<input type="search" id="arenaQuery" aria-label="检索竞技场伙伴"></label><label>候选形态<select id="candidate"></select></label>'+
+ '<div class="opts"><label>名称、编号、属性、定位或技能<input type="search" id="arenaQuery" aria-label="检索竞技场伙伴"></label><label>候选形态<select id="candidate"></select></label>'+
  '<button id="swap">替换当前队员</button><button id="auto">重配四招</button>'+
- '<label class="wide">携带装备<select id="worn">'+choose([[-1,'无装备'],...equipment.map(e=>[e.id,e.name+'　'+e.effect+' +'+e.value])],row[1])+'</select></label></div>'+
+ '<label class="wide">携带装备<select id="worn">'+choose([[-1,'无装备'],...equipment.map(e=>[e.id,e.name+'　'+e.effect+' +'+e.value])],row[1])+'</select></label>'+
+ '<label class="wide">训练方向<select id="style">'+choose(D.styles.map(t=>[t.id,t.name+' · '+t.text+(t.points?'（转移 '+t.points+' 点）':'')]),row[6])+'</select></label></div>'+
+ '<small>均衡赛能力值 · 已计入训练与装备</small>'+caps(leagueStats(row).map((n,i)=>fieldTitles[i]+' '+n))+
  (gear?'<p>'+icon(gear)+'　'+thing(gear.id)+'</p>':'')+
- '<h3>自由配招</h3><p>可用全部等级招式和适用技能书。选择已携带的招式会交换位置。至少保留一招零耗能攻击。</p><div class="opts">'+row.slice(2).map(selectMove).join('')+'</div>'+
+ '<h3>自由配招</h3><p>可用全部等级招式和适用技能书。选择已携带的招式会交换位置。至少保留一招零耗能攻击。</p><div class="opts">'+row.slice(2,6).map(selectMove).join('')+'</div>'+
  '<div class="summary">全队无人抵抗且有成员怕的属性　<b>'+(noCover.join('、')||'无')+'</b><br>同一家族限上一位。'+(arenaRows.every(([id])=>!byId(id).advanced&&family(byId(id)).evolve)?'这队也能参加幼体赛。':'幼体赛仅开放能进化的初始形态。')+'</div>'+
  '<h3>在游戏里使用</h3><p>选相同人数的自由配队，进入「载入阵容」，点击粘贴队码。玩六选三时，请先在这里组好六人队。每局开始前可以看到对方六位伙伴的形态和属性，然后按出场顺序暗选三位。均衡赛把六项基础能力按原比例折算到 '+competition.budget+' 点，原力赛保留成长差异。双方个体值均为 '+competition.iv+'。候选池赛还要符合当局的候选范围。</p>'+
+ '<h3>好友房与排位</h3><p>在「公网竞技」中，输入主办方提供的域名，也可以粘贴好友邀请并核对域名后确认。连接同一服务器时可只输入 '+db('relay').code_length+' 位房间码。队码以 '+storagePrefix+' 开头，与房间码分开使用。旧队码 SL19 可读入，默认使用本色训练。</p>'+
+ '<p>排位为均衡赛。双方各自从对手六位伙伴中禁掉一位，再从自己的剩余队员里暗选三位。每人累计可断线 '+db('relay').grace+' 秒，用同一台设备重连可继续。每回合 '+db('relay').turn_time+' 秒。按 K 选择响铃，每局全队共享 '+db('cadence').uses+' 次。</p>'+
+ '<p>赛季初始 '+db('ladder_rules').rating+' 分，完成 '+db('ladder_rules').placements+' 场后定段。只有排位赛影响本服积分。</p>'+caps(D.divisions.map(t=>t.name+' '+Math.max(db('ladder_rules').floor_rating,t.threshold)))+
  '<p>同机双人用交接画面隐藏选择。局域网模式由一位玩家建房，另一位玩家输入房主的内网 IPv4 地址。双方使用同一版本并保持连接。只在可信局域网内联机。</p>'
  choicesHere()
  const issue=rosterIssue(arenaRows)
@@ -470,6 +524,7 @@ function paintArena(message=''){
 function arenaChange(b){
  const row=arenaRows[activeSlot]
  if(b.id==='arenaQuery'){choicesHere();return}
+ if(b.id==='lesson'){lessonNotes(+b.value);return}
  if(b.id==='sample'){preset=+b.value;$('sampleText').textContent=D.lineups[preset].text;return}
  if(b.id==='teamSize'){
    const count=+b.value
@@ -480,8 +535,9 @@ function arenaChange(b){
    }
    activeSlot=Math.min(activeSlot,count-1)
  }else if(b.id==='worn')row[1]=+b.value
+ else if(b.id==='style')row[6]=+b.value
  else if(b.dataset.move!==undefined){
-   const slot=+b.dataset.move+2,next=+b.value,existing=row.indexOf(next,2)
+   const slot=+b.dataset.move+2,next=+b.value,existing=row.slice(0,6).indexOf(next,2)
    if(existing>=2)row[existing]=row[slot]
    row[slot]=next
  }else return
@@ -495,7 +551,15 @@ async function arenaAction(b){
  }else if(b.id==='preset'){
    arenaRows=exampleTeam(preset,arenaRows.length)
    activeSlot=0
- }else if(b.id==='auto')arenaRows[activeSlot].splice(2,4,...entryFor(arenaRows[activeSlot][0]).slice(2))
+ }else if(b.id==='applyLesson'){
+   const lesson=D.lessons[+$('lesson').value]
+   const rows=decodeSquad(lesson.code)
+   if(rows.length!==D.rules[0].max_party){$('issue').textContent='练习队与当前版本不符，保留原队伍。';return}
+   arenaRows=rows
+   activeSlot=0
+   paintArena('已载入「'+lesson.name+'」，可以逐位调整训练和四招。')
+   return
+ }else if(b.id==='auto')arenaRows[activeSlot].splice(2,4,...entryFor(arenaRows[activeSlot][0]).slice(2,6))
  else if(b.id==='swap'&&$('candidate').value)arenaRows[activeSlot]=entryFor(+$('candidate').value)
  else if(b.id==='useCode'){
    const rows=decodeSquad($('code').value.trim())
@@ -599,14 +663,110 @@ function pitAction(b,alternate=false){
  paintDig()
 }
 
+let chart, phases, undoScore=[], hintScore='', context, playing=[], timer
+const voiceLines=()=>[chart.lead_line,chart.middle_line,chart.low_line].filter(v=>/[123]/.test(v))
+function shifted(i){
+ const v=voiceLines()[i]
+ return v.slice(phases[i])+v.slice(0,phases[i])
+}
+function beats(goal=false){
+ const parts=voiceLines().map((v,i)=>goal?v:shifted(i))
+ return Array.from(chart.lead_line,(_,k)=>parts.reduce((sum,v)=>sum+(Number(v[k])||0),0))
+}
+function musicPractice(index){
+ chart=D.charts[index]||D.charts[0]
+ phases=Array.from(String(chart.initial).padStart(3,'0'),Number)
+ undoScore=[]
+ hintScore=''
+ const room=D.venues.find(v=>v.zone===chart.zone)
+ const side='<h2>极光巡演</h2><label>选择曲目<select id="whichSong">'+choose(D.charts.map(v=>[v.id,D.zones[v.zone].name+' · '+v.name]),chart.id)+'</select></label>'+
+ '<hr>'+hero(room.backdrop,'sky')+'<h3>'+zone(room.zone)+'　·　'+room.landmark+'</h3>'+
+ '<p>左右移动整行，让每一拍的合计都等于目标。圆点表示休止，记作 0。两端的音符会绕回另一侧。</p>'+
+ '<div class="opts"><button id="listen">试听</button><button id="cue">提示一步</button><button id="undoScore">撤销</button><button id="resetScore">重置</button></div>'+
+ '<small>网页练习不写入存档。在游戏里按 E 提交首演，之后可再来挑战返场曲。</small>'
+ mount.innerHTML=controls(side,'')
+ drawScore()
+}
+function drawScore(){
+ const goal=beats(true),now=beats(),correct=now.filter((v,i)=>v===goal[i]).length
+ const row=(a,c,b)=>'<div class="scoreline" style="--beats:'+goal.length+'">'+a+c+b+'</div>'
+ const name=t=>'<small>'+t+'</small>'
+ const cell=(s,i,cls='',css='')=>'<span data-beat="'+i+'" class="'+cls+'" style="'+css+'">'+s+'</span>'
+ const turn=(i,d)=>'<button data-part="'+i+'" data-step="'+d+'" aria-label="第'+(i+1)+'声部向'+(d<0?'左':'右')+'">'+(d<0?'←':'→')+'</button>'
+ const line=(v,i)=>row(turn(i,-1),Array.from(shifted(i),(key,j)=>key==='.'?cell('·',j):cell(key,j,'','background:#'+D.notes[Number(key)].shade)).join(''),turn(i,1))
+ const solved=correct===goal.length
+ $('output').innerHTML='<h2>'+chart.name+'</h2><p>对齐 '+correct+' / '+goal.length+' 拍　·　'+undoScore.length+' 步</p>'+
+ row(name('目标'),goal.map((v,i)=>cell(v,i)).join(''),name('拍'))+voiceLines().map(line).join('')+
+ row(name('合计'),now.map((v,i)=>cell(v,i,v===goal[i]?'exact':'miss')).join(''),name(''))+
+ '<div class="summary" role="status">'+(solved?'合奏完成！'+chart.text+'　<a href="#music-'+((chart.id+1)%D.charts.length)+'">练下一曲 ↗</a>':hintScore||'下方合计变绿的拍子已对齐。试试先固定一个声部。')+'</div>'
+ $('undoScore').disabled=!undoScore.length
+ $('cue').disabled=solved
+}
+function stopScore(){
+ if(timer!==undefined){clearInterval(timer);timer=undefined}
+ for(const sound of playing)sound.stop()
+ playing=[]
+ document.querySelectorAll('.scoreline .pulse').forEach(s=>s.classList.remove('pulse'))
+ if($('listen'))$('listen').textContent='试听'
+}
+function listenScore(){
+ if(timer!==undefined){stopScore();return}
+ try{
+   context??=new AudioContext()
+   context.resume()
+   const mix=db('mixer'),tour=db('tour'),duration=mix.tone_ms/1000
+   let position=0
+   function beat(){
+     if(position>=chart.lead_line.length){stopScore();return}
+     document.querySelectorAll('.scoreline [data-beat]').forEach(s=>s.classList.toggle('pulse',Number(s.dataset.beat)===position))
+     for(let i=0;i<voiceLines().length;i++){
+       const value=Number(shifted(i)[position])
+       if(!value)continue
+       const pitch=D.notes[value].pitch+(1-i)*tour.octave
+       const at=context.currentTime,osc=context.createOscillator(),amp=context.createGain()
+       osc.frequency.value=440*2**((pitch-69)/12)
+       amp.gain.setValueAtTime(mix.tone_peak/128,at)
+       amp.gain.linearRampToValueAtTime(0,at+duration)
+       osc.connect(amp).connect(context.destination)
+       osc.start(at)
+       osc.stop(at+duration)
+       playing.push(osc)
+     }
+     position++
+   }
+   $('listen').textContent='停止'
+   beat()
+   timer=setInterval(beat,tour.beat_ms)
+ }catch{stopScore();hintScore='浏览器无法播放声音，仍可对照数字练习。';drawScore()}
+}
+function musicAction(b){
+ if(b.id==='listen'){listenScore();return}
+ stopScore()
+ hintScore=''
+ const width=chart.lead_line.length
+ if(b.id==='resetScore'){musicPractice(chart.id);return}
+ if(b.id==='cue'){
+   const i=phases.findIndex(p=>p)
+   if(i!==-1)hintScore='把第 '+(i+1)+' 声部向'+(phases[i]<=width/2?'右':'左')+'移一格。'
+ }else if(b.id==='undoScore'&&undoScore.length)phases=undoScore.pop()
+ else if(b.dataset.part!==undefined){
+   undoScore.push([...phases])
+   const i=Number(b.dataset.part)
+   phases[i]=(phases[i]-Number(b.dataset.step)+width)%width
+ }
+ drawScore()
+}
 function openTab(){
+ if(page==='music')stopScore()
  const code=location.hash.slice(1)
  const lock=code.match(/^fishway(?:-(\d+))?$/)
  const dig=code.match(/^dig(?:-(\d+))?$/)
- page=dig?'dig':lock?'fishway':['arena','start','squad','capture','weather','keys'].includes(code)?code:'start'
+ const music=code.match(/^music(?:-(\d+))?$/)
+ page=music?'music':dig?'dig':lock?'fishway':['arena','start','squad','capture','weather','keys'].includes(code)?code:'start'
  document.querySelectorAll('[data-view]').forEach(el=>{el.classList.toggle('on',el.dataset.view===page);el.setAttribute('aria-pressed',String(el.dataset.view===page))})
  if(page==='squad')roster()
  else if(page==='arena')arena()
+ else if(page==='music')musicPractice(Number(music[1]||0))
  else if(page==='dig')digPractice(Number(dig[1]||0))
  else if(page==='fishway')practice(Number(lock[1]||0))
  else if(page==='capture')capture()
@@ -618,6 +778,7 @@ document.addEventListener('click',e=>{
  if(!b)return
  if(b.dataset.view)location.hash=b.dataset.view
  else if(page==='arena')arenaAction(b)
+ else if(page==='music')musicAction(b)
  else if(page==='dig')pitAction(b)
  else if(page==='fishway')practiceAction(b)
  else if(page==='squad'){
@@ -635,6 +796,7 @@ mount.addEventListener('contextmenu',e=>{
 })
 mount.addEventListener('input',e=>{
  if(page==='arena')arenaChange(e.target)
+ if(page==='music'&&e.target.id==='whichSong')location.hash='music-'+e.target.value
  if(page==='dig'&&e.target.id==='whichPit')location.hash='dig-'+e.target.value
  if(page==='fishway'&&e.target.id==='waterway')location.hash='fishway-'+e.target.value
  if(page==='capture')calculate()

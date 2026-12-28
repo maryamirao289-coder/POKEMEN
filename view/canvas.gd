@@ -85,6 +85,8 @@ var notebooks=preload("res://view/panels.gd").new(self)
 var charts=preload("res://view/cartography.gd").new(self)
 var postal=preload("res://view/postal.gd").new(self)
 var museum=preload("res://view/museum.gd").new(self)
+var tour_view=preload("res://view/tour.gd").new(self)
+var concert=preload("res://view/concert.gd").new(self)
 var sand_view=preload("res://view/sand.gd").new(self)
 var dig_view=preload("res://view/dig.gd").new(self)
 var river_view=preload("res://view/river.gd").new(self)
@@ -437,6 +439,8 @@ func _draw():
 	if g.mode in ["title","options"]:front_view.draw();return
 	if g.mode=="slots":slots_ui();return
 	if g.mode=="dig":dig_view.dig();return
+	if g.mode=="score_desk":concert.draw();return
+	if g.mode=="concert_prompt":landscape();concert.prompt();return
 	if g.mode=="sand_prompt":landscape();dig_view.prompt();return
 	if g.mode=="revive":dig_view.reveal();return
 	if g.mode=="fishway":fishway.draw();return
@@ -558,6 +562,7 @@ func landscape():
 	if g.zone>=g.db.mail.origin:
 		focus_zone=g.zone
 		if w.room>=g.db.rail.origin:museum.indoor(feet)
+		elif g.zone>=g.db.tour.origin:tour_view.draw(feet)
 		elif g.zone>=g.db.sand.origin:sand_view.draw(feet)
 		elif g.zone>=g.db.river.origin:river_view.draw(feet)
 		elif w.room:islands.indoor(feet)

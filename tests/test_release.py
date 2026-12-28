@@ -53,6 +53,33 @@ class Cleanup(Sandbox):
             os.utime(marker, (past, past))
         return folder
 
+    def test_reject_profile_outside_lease(self):
+        with work.workspace(self.root) as folder:
+            runner = release.Runner(self.root, folder, release.arguments(["check"]))
+            with patch("release.subprocess.run") as invoke:
+                with self.assertRaisesRegex(ValueError, "owned workspace"):
+                    runner.command("no-profile", [], profile=self.root)
+                invoke.assert_not_called()
+        self.assert_clean()
+
+    def test_long_runs_use_distinct_managed_logs_with_one_or_more_workers(self):
+        expected = {"-".join(case) for case in work.LONG_CASES}
+        self.assertEqual(len(expected), len(work.LONG_CASES))
+        for jobs in ("1", "3"):
+            with work.workspace(self.root) as folder:
+                opts = release.arguments(["check", "--long", "--jobs", jobs])
+                runner = release.Runner(self.root, folder, opts)
+
+                def record(title, args):
+                    self.assertIn(title, work.LOG_NAMES)
+                    with (folder / ("godot-" + title + ".log")).open("x") as stream:
+                        stream.write(title)
+
+                with patch.object(runner, "command", side_effect=record) as calls:
+                    runner.run_suites(work.LONG_CASES, long=True)
+                    self.assertEqual({call.args[0] for call in calls.call_args_list}, expected)
+            self.assert_clean()
+
     def test_upgrade_fixture_reads_only_embedded_old_game(self):
         path = self.root / "v17.zip"
         with ZipFile(path, "w") as archive:
@@ -70,7 +97,7 @@ class Cleanup(Sandbox):
         self.assertEqual(path.read_bytes(), original)
 
     def test_upgrade_rejects_missing_old_game(self):
-        for name in ("Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
+        for name in ("Windbell-v20.exe", "nested/Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
             path = self.root / "v17.zip"
             with ZipFile(path, "w") as archive:
                 archive.writestr(name, b"wrong build")
@@ -314,6 +341,28 @@ class Publishing(Sandbox):
         with self.assertRaises(ValueError):
             self.build(external=external, tested="0" * 64)
         self.assertEqual(self.archive.read_bytes(), before)
+        self.assert_clean()
+
+    def test_server_kit_contains_only_runtime_assets(self):
+        self.path("docs/风铃湾V2.0试玩指南.md")
+        for relative in [*publish.SERVER20, "server/local.cmd", "server/README.md"]:
+            self.path(relative, relative.encode())
+        for private in [".env", "Arena/profile.json", "server/test.key",
+                        "server/season-1.jsonl", "systems/online/identity.gd"]:
+            self.path(private, b"private")
+        self.build(b"v20", "2.0.0")
+        active = self.root / "Play" / publish.names("2.0.0")[1]
+        with ZipFile(active) as kit:
+            server = [s for s in kit.namelist() if s.startswith("windbell-server/")]
+            self.assertEqual(len(server), len(set(publish.SERVER20)))
+            for relative in publish.SERVER20:
+                self.assertEqual(kit.read("windbell-server/" + relative), relative.encode())
+            self.assertIn("本机开服.cmd", kit.namelist())
+            self.assertFalse(any(kit.read(k) == b"private" for k in kit.namelist()))
+        self.build(b"v20", "2.0.0")
+        self.build(b"v20b", "2.0.1")
+        self.assertTrue((self.versions / active.name).exists())
+        self.assertFalse(active.exists())
         self.assert_clean()
 
     def test_concurrent_publisher_cannot_start_an_export(self):

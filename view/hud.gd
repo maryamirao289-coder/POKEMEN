@@ -141,6 +141,8 @@ func hints():
 			for row in g.db.d.caves:
 				if row.room==g.realm.room:pool.append(g.db.d.spirits[row.species].name)
 			extra="洞穴伙伴   "+"  /  ".join(pool)+("  ·  避敌中" if g.story.quiet else "")
+		elif g.zone==g.db.tour.entry and g.badges and not g.tour.met:
+			extra="北岸渡船前往鸣汐埠    ·    V 第七页追踪极光巡演"
 		elif g.zone==g.db.sand.entry and g.badges and not g.sand.met:
 			extra="北坡驼队通往杏灯驿    ·    V 第六页追踪逐星沙海"
 		elif g.zone==g.db.river.entry and g.badges and not g.river.met:
@@ -191,7 +193,7 @@ func radar_texture(node):
 		for x in 30:
 			var p=Vector2i(x,y)
 			var c=g.realm.ground(node,p) if node>=0 else g.port.tile(-node,p) if node<=-3 else "#" if g.realm.interior_wall(p) else "."
-			var color="d39761" if node>=g.db.sand.origin else "91bf9c" if node>=0 or node in [-3,-6] else "c6aa93" if node in [-4,-5,-8] else "e1d09f"
+			var color="a6d7ed" if node>=g.db.tour.origin else "d39761" if node>=g.db.sand.origin else "91bf9c" if node>=0 or node in [-3,-6] else "c6aa93" if node in [-4,-5,-8] else "e1d09f"
 			match c:
 				"#","h","f","s":color="354f63"
 				"~":color="407aaa"
@@ -202,6 +204,7 @@ func radar_texture(node):
 				"S":color="4a5770"
 				"N","L","A","B","K","F","Q","1","2","3","J","I":color=ORANGE
 			if node<=-3 and c in EDGES:color=TURQUOISE
+			if node==g.db.tour.entry and c=="P":color=MINT
 			if node==g.db.sand.entry and c=="E":color="ffb958"
 			if node<=-g.db.sand.origin and c=="D":color=MINT
 			if node==g.db.rail.entry and c=="R":color="ffb958"

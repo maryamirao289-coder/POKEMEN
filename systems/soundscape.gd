@@ -51,6 +51,19 @@ func setup(g):
 		voices.append(voice)
 	ready=true
 
+# Stop every playing voice while its node is still alive. A driver may
+# retain the final mix block until the next audio tick.
+func shutdown():
+	if not ready:return
+	ready=false
+	enabled=false
+	for pair in stream_pairs:
+		for state in pair:release_channel(state,false)
+	for player in voices:
+		player.stop()
+		player.stream=null
+	tones.clear()
+
 func preferences(cfg,reading):
 	var labels=["music_level","effects_level","air_level"]
 	for i in labels.size():
@@ -76,7 +89,7 @@ func choose(g):
 	if mode=="slots":mode=g.slots.origin
 	if mode=="options":mode=g.ui.origin
 	if mode=="league":return g.league.music()
-	if mode in ["title","pick"]:return mix.theme
+	if mode in ["title","pick"]:return g.db.tour.home_track if g.ui.theme==g.ui.TitleScene.AURORA else mix.theme
 	if mode=="battle":
 		if g.enemy.get("boss",false):return mix.trial if g.db.legendary(g.enemy.id) else mix.guardian
 		return mix.trainer if g.realm.trainer>=0 else mix.wild
@@ -149,8 +162,8 @@ func tick(g,dt):
 	air=atmosphere(g)
 	var fade=mix.fade_to_menu if g.mode in ["options","title","battle","league"] else mix.fade_ms
 	if preview>=0:fade=mix.preview_ms
-	mix_pair(0,bgm,channel(g,0),dt*1000/float(fade))
-	mix_pair(1,air,channel(g,2),dt*1000/float(mix.weather_ms))
+	mix_pair(0,bgm,0.0 if g.mode=="score_desk" else channel(g,0),dt*1000/float(fade))
+	mix_pair(1,air,0.0 if g.mode=="score_desk" else channel(g,2),dt*1000/float(mix.weather_ms))
 
 func voice(g,stream,gain):
 	if not stream:return

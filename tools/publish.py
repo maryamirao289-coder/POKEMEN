@@ -20,6 +20,28 @@ def names(version):
     return "Windbell-v" + major + minor + ".exe", "Windbell-v" + version + "-Windows.zip"
 
 
+# Versioned allowlist. Only the server's code and the shared balance data
+# belong in the deployment kit. Never include a local .env, certificate,
+# player identity, generated log, or season ledger in a public bundle.
+SERVER20 = """
+project.godot data/balance.json
+systems/catalog.gd systems/combat.gd systems/trial.gd systems/league_rules.gd
+systems/league_coach.gd systems/league_match.gd systems/league_selection.gd
+systems/online/wire.gd systems/online/ladder.gd systems/online/contest.gd
+systems/online/hub.gd systems/online/server.gd
+server/headless.gd server/Caddyfile server/compose.yaml server/start.sh server/season.sh
+server/Dockerfile server/Dockerfile.dockerignore
+""".split()
+
+
+def server_files(root, version):
+    if int(version.split(".")[0]) < 2:
+        return {}
+    return {"本机开服.cmd": root / "server" / "local.cmd",
+            "自建服务器.txt": root / "server" / "README.md",
+            **{"windbell-server/" + path: root / path for path in SERVER20}}
+
+
 def entries(root, version, package, notices):
     edition = version.rsplit(".", 1)[0]
     return {
@@ -28,6 +50,7 @@ def entries(root, version, package, notices):
         "试玩指南.txt": root / "docs" / ("风铃湾V" + edition + "试玩指南.md"),
         "LICENSE.txt": root / "LICENSE",
         "GODOT-LICENSES.txt": notices,
+        **server_files(root, version),
     }
 
 
@@ -98,7 +121,7 @@ def retire(runner, previous, current):
     if not regular(source) or sha256(source) != previous["zip"]:
         runner.say("KEEP old release: archive missing or edited")
         return
-    members = (old_exe, *GUIDES, "试玩指南.txt", "LICENSE.txt", "GODOT-LICENSES.txt")
+    members = (old_exe, *GUIDES, "试玩指南.txt", "LICENSE.txt", "GODOT-LICENSES.txt", *server_files(root, previous["version"]))
     if contents(source, members)[old_exe] != previous["exe"]:
         raise ValueError("Old executable is not recoverable from its ZIP")
     saved = directory(root, "local-archive", "versions") / old_zip
@@ -168,6 +191,9 @@ def publish(runner, package, notices):
     metadata = directory(root, "local-archive", "reports") / "last-release.json"
     previous = read_receipt(metadata)
     sources = entries(root, version, package, notices)
+    for path in sources.values():
+        if not regular(path):
+            raise ValueError("Missing or unsafe release input: " + str(path))
     digests = {name: sha256(path) for name, path in sources.items()}
     if runner.tested_digest != digests[exe_name]:
         raise ValueError("Executable changed after tests")

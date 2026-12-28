@@ -88,7 +88,7 @@ static func valid(db,a):
 				for i in count:n+=int(bool(mask&(1<<i)))
 				if quest.goal>n:return false
 			"沙印":
-				if quest.goal>a.realm.defeated.filter(func(z):return z>=db.sand.origin).size():return false
+				if quest.goal>a.realm.defeated.filter(func(z):return z>=db.sand.origin and z<db.tour.origin).size():return false
 	return true
 
 func missing(g,index):
@@ -113,7 +113,7 @@ func target(g,index):
 func route(g):
 	if ending:return []
 	var cfg=g.db.sand
-	if g.zone>=cfg.origin and not open(g.zone-cfg.origin):return target(g,g.zone-cfg.origin)
+	if g.zone>=cfg.origin and g.zone<g.db.tour.origin and not open(g.zone-cfg.origin):return target(g,g.zone-cfg.origin)
 	for row in g.db.d.ruins:
 		if not open(row.id):return target(g,row.id)
 	return [cfg.origin,"N","把信交还杏姑"]

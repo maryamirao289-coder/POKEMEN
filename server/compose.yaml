@@ -1,0 +1,49 @@
+name: windbell
+services:
+  arena:
+    platform: linux/amd64
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    environment:
+      WINDBELL_BEHIND_PROXY: "1"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    volumes:
+      - ratings:/var/lib/windbell
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [game]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/7900"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+  edge:
+    image: caddy:2.11.9-alpine
+    depends_on:
+      arena:
+        condition: service_healthy
+    environment:
+      ARENA_DOMAIN: ${ARENA_DOMAIN:?Set ARENA_DOMAIN to your public DNS name}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - config:/config
+    restart: unless-stopped
+    networks: [game, public]
+networks:
+  game:
+    internal: true
+  public: {}
+volumes:
+  ratings: {}
+  tls: {}
+  config: {}

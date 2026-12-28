@@ -113,6 +113,8 @@ func go():
 	key(KEY_TAB)
 	assert(g.museum.page==16)
 	key(KEY_TAB)
+	assert(g.museum.page==24)
+	key(KEY_TAB)
 	assert(g.museum.page==0)
 	key(KEY_I)
 	assert(g.mode=="album" and g.museum.feedback)
@@ -138,6 +140,7 @@ func go():
 		if r.duel:g.realm.defeated.append(r.zone)
 	open_river()
 	open_sand()
+	open_tour()
 	for row in g.db.d.exhibits:
 		if g.museum.done(row.id):continue
 		if row.id%2:
@@ -155,9 +158,9 @@ func go():
 		g.World.walk(g,Vector2i.DOWN)
 		assert(g.realm.room==0 and not g.blocked(g.pos) and g.zone==row.zone and g.pos==g.post.arrive(g,row.zone,"I"))
 		assert(g.Saves.read(g,file)!=null)
-	assert(g.museum.count()==24 and answers==24)
+	assert(g.museum.count()==30 and answers==30)
 	for row in g.db.d.quests:
-		if row.condition not in ["集印","河馆","岭馆","沙馆"]:continue
+		if row.condition not in ["集印","河馆","岭馆","沙馆","雪馆"]:continue
 		key(KEY_O)
 		press(g.Layout.SEAL_REWARDS)
 		assert(g.mode=="quests" and g.choice==row.id and g.Progress.goal(g,row)>=row.goal)
@@ -167,9 +170,9 @@ func go():
 		assert(row.id in g.claimed and g.coins==original+row.coins)
 		key(KEY_ESCAPE)
 	var saved=g.Saves.read(g,file)
-	assert(saved and saved.exhibits.count(4)==24 and saved.claimed.has(63))
+	assert(saved and saved.exhibits.count(4)==30 and saved.claimed.has(63))
 	g.ui.reset(g)
 	assert(not g.museum.count() and not g.claimed and not g.realm.room)
 	g.free()
-	print("PASS MUSEUM ",answers," rooms, 48 clues, 24 wrong answers + retries, 24 first rewards, 6 quests, ",reloads," indoor reloads, protected gates, 1 locked river branch")
+	print("PASS MUSEUM ",answers," rooms, 60 clues, 30 wrong answers + retries, 30 first rewards, 7 quests, ",reloads," indoor reloads, protected gates, 1 locked river branch")
 	quit()

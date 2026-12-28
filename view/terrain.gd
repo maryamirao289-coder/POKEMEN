@@ -1,6 +1,7 @@
 extends RefCounted
 # Deterministic pixel terrain. The computed tiles are also the collision map.
 # No calls to the gameplay RNG. A new frame only animates water and foliage.
+const Snow=preload("res://view/snow.gd")
 const Dunes=preload("res://view/dunes.gd")
 var img:Image
 var grid:Array
@@ -46,7 +47,7 @@ func setup(rows,colors):
 					blades.append(Vector3i(i*16,j*16,s))
 				".":
 					if s%11==0:glints.append(Vector3i(i*16,j*16,s))
-				"H","L","N","B","R","E":landmarks.append([tile,i*16+8,j*16+12])
+				"H","L","N","B","R","E","P":landmarks.append([tile,i*16+8,j*16+12])
 
 func build():
 	img=Image.create(480,272,false,Image.FORMAT_RGB8)
@@ -57,6 +58,18 @@ func build():
 			var s=sample(i,j)
 			var x=i*16
 			var y=j*16
+			if z>=46:
+				match tile:
+					"#":Snow.bluff(self,i,j,s)
+					"~":water(i,j,s)
+					"=":bridge(i,j,s)
+					"g":grass_floor(i,j,s)
+					"X","Y","V","U","D","I","p":road(i,j,s)
+					"K","O","l","B":
+						if Snow.is_pier(self,i,j):Snow.pier(self,i,j,s)
+						else:Snow.floor_tile(self,i,j,s)
+					_:Snow.floor_tile(self,i,j,s)
+				continue
 			if z>=38:
 				match tile:
 					"#":Dunes.wall(self,i,j,s)
@@ -90,6 +103,7 @@ func build():
 			var s=sample(i,j)
 			var x=i*16
 			var y=j*16
+			if z>=46:continue
 			match grid[j][i]:
 				"#":
 					if forested:
@@ -178,6 +192,9 @@ func road(i,j,s):
 			var b=y+15*corner[2]+(1-2*corner[2])*k
 			rect(a,b,3-k,1,c.ground)
 			rect(a+(3-k if not corner[1] else -1),b,1,1,rim)
+	if z>=46:
+		Snow.way(self,i,j,s,paving)
+		return
 	var stone=paving.darkened(0.10)
 	var sun=paving.lightened(0.18)
 	var u=x+2+s%6
@@ -204,7 +221,8 @@ func water(i,j,s):
 	var left=code(i-1,j) not in ["~","=",""]
 	var right=code(i+1,j) not in ["~","=",""]
 	rect(x,y,16,16,c.water)
-	if z>=38:
+	if z>=46:Snow.lagoon(self,i,j,s)
+	elif z>=38:
 		Dunes.pool(self,i,j,s,top,bottom,left,right)
 		if z==42:
 			shore=Color("ffbd5a")

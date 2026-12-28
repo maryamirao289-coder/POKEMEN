@@ -6,13 +6,22 @@ func go():
 	key(KEY_ENTER)
 	clear_text()
 	var args=OS.get_cmdline_user_args()
-	var data={"capture":[],"weather":[],"affinity":[],"codes":[],"pools":[]}
+	var data={"capture":[],"weather":[],"affinity":[],"codes":[],"training":[],"pools":[]}
 	var rules=preload("res://systems/league_rules.gd").new(g.db)
 	for s in g.db.d.spirits:data.pools.append(rules.moves(s.id))
+	for form in g.db.dex.size():
+		var member=rules.create_team(0)[0]
+		member.form=form+1
+		member.style=form%g.db.d.styles.size()
+		member.gear=g.db.gear.keys()[form%g.db.gear.size()]
+		var u=rules.fighter(member,1)
+		var sheet=[]
+		for index in 6:sheet.append(g.db.stat(u,index))
+		data.training.append([member.form,member.gear,member.style,sheet])
 	for size in rules.sizes:
 		rules.size=size
 		for group in g.db.d.lineups:data.codes.append(rules.team_code(rules.create_team(group.id)))
-	for family in [2,131,273,277,336,337,352,363,388,399,403,408]:
+	for family in [2,131,273,277,336,337,352,363,388,399,403,408,409,416,436,456]:
 		g.encounter(family,23)
 		var target=g.db.number(g.enemy)
 		var limit=g.db.stat(g.enemy,0)
@@ -24,6 +33,7 @@ func go():
 			g.realm.minutes=g.db.field.rest_am if mode%5<2 else g.db.field.rest_pm
 			g.enemy.sky=g.db.d.climates[mode%g.db.d.climates.size()].condition
 			g.enemy.state="毒" if active else ""
+			g.enemy.mark="火" if mode%5==4 else ""
 			g.lead().id=[0,273,277,336][mode%4]
 			g.enemy.energy=mode%(g.db.rules.energy_max+1)
 			var affinities=g.db.types(g.enemy.id).split("/")
@@ -36,7 +46,7 @@ func go():
 			g.enemy.hp=[1,limit,g.db.tech.low_hp*limit/100,randi_range(1,limit)][mode%4]
 			var values=[]
 			for id in g.db.balls:values.append(g.Combat.chance(g,id))
-			data.capture.append([g.enemy.hp,limit,g.turn,g.enemy.sky,g.realm.night(),active,fresh,g.db.rare(family),water,charged,shared,"草" in affinities,"影" in affinities,"火" in affinities or "岩" in affinities,g.db.evolved(g.enemy),values])
+			data.capture.append([g.enemy.hp,limit,g.turn,g.enemy.sky,g.realm.night(),active,fresh,g.db.rare(family),water,charged,shared,"草" in affinities,"影" in affinities,"火" in affinities or "岩" in affinities,g.db.evolved(g.enemy),"冰" in affinities or "星" in affinities,g.enemy.mark!="",values])
 	for zone in g.db.d.zones.size():
 		g.realm.room=0
 		g.zone=zone

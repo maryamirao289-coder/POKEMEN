@@ -4,7 +4,7 @@ extends SceneTree
 const ORIGIN="res://art-source/panoramas/vista-%02d.png"
 const RUNTIME="res://assets/panoramas/scene-%02d.png"
 const SIZE=Vector2i(480,176)
-const COUNT=28
+const COUNT=32
 func seam(src):
 	var width=src.get_width()
 	var height=src.get_height()
@@ -63,8 +63,8 @@ func run(pair):
 
 func _initialize():
 	var args=OS.get_cmdline_user_args()
-	if args and args[0] in ["title","title-sand"]:
-		if not opening("sand" if args[0]=="title-sand" else "river"):push_error("Invalid title");quit(1);return
+	if args and args[0] in ["title","title-sand","title-aurora"]:
+		if not opening(args[0].trim_prefix("title-") if args[0]!="title" else "river"):push_error("Invalid title");quit(1);return
 		print("PASS TITLE")
 		quit()
 		return
@@ -75,6 +75,6 @@ func _initialize():
 	for i in range(1,COUNT+1):
 		if idx and i!=idx:continue
 		if not run(i):push_error("Invalid panorama pair "+str(i));quit(1);return
-	if not idx and (not opening() or not opening("sand")):push_error("Invalid title");quit(1);return
+	if not idx and (not opening() or not opening("sand") or not opening("aurora")):push_error("Invalid title");quit(1);return
 	print("PASS PANORAMA ",idx if idx else COUNT)
 	quit()

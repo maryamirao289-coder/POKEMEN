@@ -25,6 +25,9 @@ func field_base(id):
 		r(x,y,4+p.z%3,1,c.water.lightened(0.28))
 		if p.z%4==0:r(x+3,y+2,3,1,c.water.lightened(0.41))
 		if p.z%5==0 and sin(time*2+p.z)>0.72:star(x,y,c.tip)
+	for p in data.glints:
+		if sin(time*2+p.z)>0.88:star(p.x+7,p.y+5,c.bloom)
+	if id>=g.db.tour.origin:return # The coast animates its own reeds.
 	var breeze=2 if g.realm.weather(id)=="风" else 1
 	for p in data.blades:
 		var swing=roundi(breeze*sin(time*2.6+p.x*0.083+p.y*0.06))
@@ -32,8 +35,6 @@ func field_base(id):
 		var y=p.y+8-p.z%3
 		r(x+swing,y,2,1,c.tip)
 		r(x+swing/2,y+1,1,3,c.grass)
-	for p in data.glints:
-		if sin(time*2+p.z)>0.88:star(p.x+7,p.y+5,c.bloom)
 
 func draw(id):
 	field_base(id)
@@ -114,6 +115,7 @@ func ruins(id,data):
 		var x=item[1]
 		var y=item[2]
 		match item[0]:
+			"P":view.tour_view.entrance(x,y,Vector2i(x/16,y/16))
 			"E":view.sand_view.entrance(x,y,Vector2i(x/16,y/16))
 			"R":
 				if g.zone==id:view.trains.platform(x,y,Vector2i(x/16,y/16),"R")

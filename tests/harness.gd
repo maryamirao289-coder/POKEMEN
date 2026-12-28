@@ -29,10 +29,15 @@ func go():
 func _finalize():
 	if not file:return
 	var base=ProjectSettings.globalize_path(file) # isolated fixture, never user://
-	for tail in ["",".legacy",".league",".slot1",".slot2",".slot3",".checkpoint1",".checkpoint2",".checkpoint3"]:
+	for tail in ["",".legacy",".league",".online",".slot1",".slot2",".slot3",".checkpoint1",".checkpoint2",".checkpoint3"]:
 		for ext in ["",".tmp",".bak",".bak.tmp"]:
 			if FileAccess.file_exists(base+tail+ext):
 				DirAccess.remove_absolute(base+tail+ext)
+func drain_audio():
+	# The Dummy driver mixes on its own thread, even in a hidden window.
+	# Wait for the last audio block instead of relying on a single GPU frame.
+	if DisplayServer.get_name()!="headless":await create_timer(0.32).timeout
+
 func boot():
 	g=load("res://Main.tscn").instantiate()
 	g.path=file
@@ -57,6 +62,12 @@ func open_sand():
 		g.sand.met|=1<<row.id
 		g.sand.opened|=1<<row.id
 		g.sand.boards[row.id]=g.db.d.strata[row.id].pattern
+func open_tour():
+	for v in g.db.d.venues:
+		if v.duel and v.zone not in g.realm.defeated:g.realm.defeated.append(v.zone)
+		g.tour.met|=1<<v.id
+		g.tour.played|=1<<v.id
+		g.tour.parts[v.id]=[0,0,0]
 func shot(name):
 	if DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().is_empty():return
 	g.timer=0

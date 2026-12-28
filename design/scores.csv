@@ -40,3 +40,11 @@ id,source,name,bpm,root,scale,voice,meter,pattern,trim,text,cover
 38,flags,小旗迎风,121,60,ion,whistle,4,march,11,竞技场大厅与组队,54
 39,cup,第二次出招,151,58,dor,square,4,chase,12,竞技场对战,52
 40,champions,你的名字响彻看台,158,57,min,brass,4,storm,12,竞技场星空决赛,55
+41,mooring,小船敲三下,116,60,ion,whistle,3,skip,11,鸣汐埠的白昼与出航,56
+42,resin,雪落在弓上,102,59,lyd,pluck,3,soft,9,弓松林与乐器房,57
+43,stalactite,一百步的回声,91,58,dor,glass,4,cave,9,晶穹洞与冰下展室,58
+44,foundry,汽笛轮舞,126,58,mix,mallet,4,dance,10,汽锤镇与管风工坊,59
+45,sonar,等一口呼吸,90,57,min,flute,3,mist,9,鲸歌湾与北岸的夜,60
+46,aurora,给观众的休止符,104,60,lyd,bell,4,soft,10,极光剧场与终演,61
+47,polaris,星光满座,157,59,dor,brass,4,storm,11,北辰冰场的排位对战,62
+48,clockwork,齿轮上的约定,147,58,har,square,4,chase,11,黄金工坊的自由交锋,63
