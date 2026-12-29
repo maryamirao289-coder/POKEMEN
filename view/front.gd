@@ -225,7 +225,7 @@ func menu():
 func options():
 	banner(240,11,224,248,"1a344a","7eb4af")
 	label("游戏设置",352,34,14,GOLD,true)
-	tile_button(Layout.AUDIO_BUTTON,"R 音量与唱片架")
+	tile_button(Layout.AUDIO_BUTTON,"R 音量与唱片架" if not g.audio.output_issue else "R 音频 · "+g.audio.output_issue)
 	tile_button(Layout.STYLE_BUTTON,"C 切换 · "+g.ui.THEMES[(g.ui.theme+1)%g.ui.THEMES.size()])
 	var names=["背景音乐","战斗演出","操作音效","动态效果","近处路牌","窗口显示","返回"]
 	var values=["关" if g.realm.muted else "开",str(g.ui.battle_speed).trim_suffix(".0")+" 倍","开" if g.ui.effects else "关","标准" if g.ui.motion else "减弱","开" if g.ui.markers else "关","全屏" if g.ui.full else "窗口","Esc"]
@@ -369,7 +369,10 @@ func records():
 	r(233,42,1,192,"446179")
 	chip("R",26,16,17,GOLD,INK,9)
 	label("海风唱片架",50,29,14,PAPER)
-	fit("正在播放  "+a.scores[a.last_bgm if a.last_bgm>=0 else a.choose(g)].name if not g.realm.muted else "音乐已关闭",225,28,130,9,MINT,true)
+	var audible=not g.realm.muted and a.channel(g,0)>0.0 and not a.output_issue
+	var status="音乐已关闭" if not audible else a.driver+" · "+a.scores[a.last_bgm if a.last_bgm>=0 else a.choose(g)].name
+	fit(a.output_issue if a.output_issue else status,222,28,137,9,GOLD if a.output_issue else MINT,true)
+	tile_button(panel.RECONNECT,"F5 检查输出" if a.output_issue=="无声驱动" else "F5 重连音频")
 	tile_button(Layout.LISTEN_CLOSE,"Esc 返回")
 	if cover_id!=song.cover:
 		cover_id=song.cover
@@ -377,7 +380,7 @@ func records():
 	r(28,46,191,61,"82bdb6")
 	if cover:view.draw_texture_rect(cover,Rect2(29,47,189,59),false)
 	r(29,47,189,59,"12344724")
-	var playing=a.last_bgm==panel.disc and not g.realm.muted
+	var playing=a.last_bgm==panel.disc and audible and a.length>0
 	disc_art(59,76,playing)
 	chip("%02d / %02d"%[song.id+1,a.scores.size()],167,51,46,"163049",PAPER,8)
 	if playing and a.length>0:
@@ -404,7 +407,7 @@ func records():
 	tile_button(Layout.LISTEN_RESET,"Home 恢复音量")
 	for i in mini(Layout.LISTEN_PAGE,a.scores.size()-panel.first):
 		var row=a.scores[i+panel.first]
-		var on=row.id==a.last_bgm and not g.realm.muted
+		var on=row.id==a.last_bgm and audible and a.length>0
 		var pos=Layout.disc(i)
 		var y=pos.position.y
 		var selected=row.id==panel.disc
@@ -421,7 +424,8 @@ func records():
 	tile_button(Layout.LISTEN_NEXT,"→")
 	label("%d  /  %d"%[1+panel.first/Layout.LISTEN_PAGE,ceili(float(a.scores.size())/Layout.LISTEN_PAGE)],351,229,10,PAPER,true)
 	var tip="↑↓ 选曲    ← → 翻页    Enter 试听    Tab 调音量" if panel.focus==0 else "↑↓ 切换    ← → 音量    Enter 静音 / 恢复    Tab 切换"
-	fit(tip,240,251,415,9,MINT,true)
+	var info=a.output_hint()
+	fit(info if info else tip,240,251,415,9,GOLD if info else MINT,true)
 
 func disc_art(x,y,playing):
 	oval(x+1,y+2,24,24,"18334780")

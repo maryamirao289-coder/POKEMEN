@@ -127,6 +127,15 @@ func journey():
 	tap(g.Layout.river_row(7))
 	tap(g.Layout.river_action(0))
 	route()
+	# Resume the selected journal site after a loss, without auto-delivering
+	# the ending that a full route would also track.
+	for retry in 3:
+		if g.sand.opened==255:break
+		assert(g.mode=="map" and "营地恢复" in g.note,context())
+		key(KEY_L)
+		tap(g.Layout.river_row(7))
+		tap(g.Layout.river_action(0))
+		route()
 	assert(g.sand.opened==255 and g.zone==45 and not g.sand.ending,context())
 	assert(nav.next(g,cfg.task)==[38,"N","把信交还杏姑"])
 	nav.track(g,cfg.task)

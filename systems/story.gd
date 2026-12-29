@@ -63,7 +63,7 @@ func talk(g,title,texts,fight=false):
 	page=0
 	start_fight=fight
 func intro(g):
-	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","铃医师展开湿透的值夜簿。最后一班船靠岸时，灯塔熄了，海峡那头却还有两点光。","南边的草丛里有幼崽的脚印。点击地面行走，点击居民交谈。","每走一步草丛都有机会遇敌。体力越低越容易收服，失败会被反击。按 M 查分布，V 追踪目标。"])
+	talk(g,"序章   ·   停摆的风铃",["铃医师说，风暴吹断了灯塔的铃绳。昨晚，有三只幼崽没找到回湾的路。","村东的暮星鸮守着旧航图。带三位伙伴去找它，看看它还认不认得铃声。","铃医师展开湿透的值夜簿。最后一班船靠岸时，灯塔熄了，海峡那头却还有两点光。","南边的草丛里有幼崽的脚印。点击地面行走，点击居民交谈。","每走一步草丛都有机会遇敌。体力越低越容易收服，失败会被反击。按 M 查分布，V 追踪目标。","出战上限 Lv.%d。越级伙伴保留原等级，获得徽章后逐步发挥实力。按 Q 查看下一步。"%g.db.command_limit])
 func melody(zone):
 	var a=[]
 	for n in TUNES[zone-2]:a.append(NOTES[int(n)])
@@ -127,7 +127,7 @@ func input(g,k,ok,x):
 				if g.summon>=0:
 					var o=g.db.d.omens[g.summon]
 					g.summon=-1
-					g.encounter(o.species,o.level,g.db.legendary(o.species))
+					g.encounter(o.species,g.Progress.trial_level(g,o),g.db.legendary(o.species))
 				elif start_fight:g.encounter(g.db.d.guardians[2].species,g.db.d.campaign[0].final,true)
 				else:
 					g.mode="map"
@@ -166,9 +166,12 @@ func victory(g):
 	if g.zone==13:
 		finished=true
 		after=["星龙收起双翼。三只小小的身影跟着铃声，从雾里一前一后钻出来。","最小的那只咬住了铃绳，尾尖亮了两下。守塔人翻开值夜簿，认出了海峡那边的求救灯号。","灯塔重新照亮了湾口。铃医师把旧铃绳系在你的背包上。","铃绳上还系着半张海图。领航员说，海峡的两座灯已经很久没有一同亮过了。","终章 · 到潮灯港登船，点亮两岛北灯，再回码头与领航员会合。"]
+		if g.tower.best>=10:after.append("云层散开，雾钟上方出现一座悬空的花园。阿澄正在等你。")
 	elif g.badges<=g.zone:
 		g.badges=g.zone+1
 		after=["暮星鸮交给你一幅航图。三段铃声分别保存在竹溪林、风车岭和晨曦庭。","获得风铃徽章。点击左上目标前往竹溪林，先向带问号的竹匠打听曲调。","月影湖有船前往洄音埠。想帮小鱼回家，可以按 V 翻到第五页，追踪「逆流的月牙」。"] if g.zone==0 else ["月辉鸮用喙轻敲船舷。两短一长，和守夜簿里记下的灯号一样。","月辉鸮飞向湖心，雾散了。守塔人的妹妹在晨曦庭等你。","获得月影徽章。古矿场东南的列车通车了！按 V 翻到第四页，可追踪云岭线。"]
+		if g.badges==1:after.append("阿弥捎来一张褪色的船票。潮灯港旧雾钟又响了，按 F 或点钟塔赴约。")
+		elif g.tower.best>=5:after.append("月影徽章与钥匙合上了。齿轮工坊的大门已经开启。")
 func follow(g):
 	if after.size():
 		talk(g,"旅途见闻",after)

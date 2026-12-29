@@ -7,7 +7,7 @@ const FILTERS={
 	"bag":["持有","补给","收服","装备","技能书","素材","全部"],
 	"shop":["全部","补给","收服","装备","技能书","素材","可购买"],
 	"workshop":["全部","可制作","已制作","补给","收服","装备","技能书"],
-	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海","北岸"],
+	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海","北岸","钟塔"],
 	"skills":["全部","攻击","辅助","已携带","零消耗"],
 	"quests":["全部","可领取","进行中","已完成"],
 	"travel":["全部","可前往","未到访"]
@@ -24,9 +24,14 @@ var swap=0
 var habitat_index=0
 var learn=0
 var proposal=[]
+var book_slot=-1
 var history=[]
 var from_folio=false
 var scroll=0
+
+static func level_text(db,u):
+	var active=db.battle_level(u)
+	return "%d→%d"%[u.lv,active] if active<u.lv else "Lv.%d"%u.lv
 
 func open(g):
 	pending=""
@@ -78,6 +83,12 @@ func back(g):
 			folio.volume=a[9]
 			if pending=="box":boxes.rebuild(g)
 	else:
+		if g.tower.menu_return:
+			g.tower.menu_return=false
+			g.tower.wait_release=true
+			g.mode="tower"
+			g.tower.write(g)
+			return
 		g.leave("")
 		g.timer=0
 
@@ -113,7 +124,8 @@ func matches_filter(g,i,kind):
 			var a=db.d.spirits[f.family]
 			if element and element not in [a.primary,a.secondary]:return false
 			match kind:
-				"本地":return db.habitats[f.family].any(func(h):return h.node==g.guide.node(g))
+				"钟塔":return f.family in db.clock_families
+				"本地":return db.habitats[f.family].any(func(h):return not h.has("tower") and h.node==g.guide.node(g))
 				"未收录":return f.id not in g.records.bonded
 				"已收录":return f.id in g.records.bonded
 				"异闻":return db.omens.has(f.family)
@@ -183,13 +195,17 @@ func habitat(g):
 	var list=g.db.habitats[g.db.dex[g.choice].family]
 	var here=g.guide.node(g)
 	for i in list.size():
-		if list[i].node==here:return list[(i+habitat_index)%list.size()]
+		if not list[i].has("tower") and list[i].node==here:return list[(i+habitat_index)%list.size()]
 	for i in list.size():
 		var z=list[i].node
 		if z<0 or g.badges>=g.db.d.zones[z].badges:return list[(i+habitat_index)%list.size()]
 	return list[habitat_index%list.size()]
 
 func walk_to_habitat(g,link):
+	if g.tower.menu_return:g.note="请先离开钟塔再寻路";return
+	if link.has("tower"):
+		g.tower.open(g,link.tower)
+		return
 	if link.has("fossil"):
 		g.guide.track(g,g.db.sand.task+1+link.fossil)
 		return
@@ -234,15 +250,62 @@ func use(g):
 	var issue=g.Inventory.reason(g,i,g.member)
 	if issue:g.note=issue;return
 	var a=g.db.d.items[i]
+	if a.effect=="技能书":
+		show_fitting(g)
+		return
+	if i in g.db.gear:
+		commit_fitting(g)
+		return
 	if g.use_item(i,g.member):
 		var u=g.units[g.member]
-		var message=g.db.title(u)+(" 已装备 " if a.category=="装备" else " 已使用 ")+a.name
-		if a.effect=="技能书":message=g.db.title(u)+" 学会了 "+g.db.d.skills[a.value].name+"，按 K 配招"
+		var message=g.db.title(u)+" 已使用 "+a.name
 		if a.effect in ["全队回复","营地"]:message="同行伙伴恢复体力，已使用 "+a.name
 		if a.effect=="引灵":message="香气将持续 %d 步，草丛遇敌率上升"%a.value
 		g.save_game()
 		rebuild(g)
 		g.note=message
+
+func fitting_item(g):
+	return g.db.d.recipes[g.choice].item if g.mode=="workshop" else g.choice
+
+func show_fitting(g):
+	if g.db.d.items[fitting_item(g)].category not in ["装备","技能书"]:return
+	pending="fitting"
+	book_slot=-1
+	g.note=""
+
+func commit_fitting(g):
+	var id=fitting_item(g)
+	var a=g.db.d.items[id]
+	var issue=g.Inventory.commit_fitting(g,id,g.member,book_slot)
+	if issue:g.note=issue;return
+	var message=g.db.title(g.units[g.member])
+	if id in g.db.gear:message+=" 已装备 "+a.name
+	else:
+		message+=" 学会了 "+g.db.d.skills[a.value].name
+		message+="，按 K 配招" if book_slot<0 else "，已装入第 %d 格"%(book_slot+1)
+	pending=""
+	rebuild(g)
+	g.note=message
+
+func fitting_input(g,k,ok,x,y):
+	var id=fitting_item(g)
+	if k==KEY_V:back(g);return
+	var item=g.db.d.items[id]
+	if (k==KEY_K or ok) and item.effect=="技能书":
+		var index=g.db.known(g.units[g.member]).find(item.value)
+		if index>=0:
+			subpage(g,"skills",index,g.member)
+			return
+	if ok:commit_fitting(g);return
+	g.note=""
+	if x or k==KEY_T:
+		book_slot=-1
+		if x:g.member=wrapi(g.member+x,0,g.units.size())
+		else:next_recipient(g,id)
+	elif item.effect=="技能书":
+		if y:book_slot=wrapi(book_slot+y,-1,4)
+		if k>=KEY_0 and k<=KEY_4:book_slot=k-KEY_1
 
 func nursery_page(g):
 	g.note=""
@@ -276,9 +339,10 @@ func can_target(g):
 	var item=g.db.d.items[g.choice]
 	return item.category in ["装备","技能书","素材"] or item.effect in ["回复","复苏","清愈","净化"]
 
-func next_recipient(g):
-	if not can_target(g):g.note=g.Inventory.details(g,g.db.d.items[g.choice]);return
-	var id=g.choice
+func next_recipient(g,id=-1):
+	if id<0:
+		if not can_target(g):g.note=g.Inventory.details(g,g.db.d.items[g.choice]);return
+		id=g.choice
 	if g.db.d.items[id].category=="素材":
 		g.work.seek_item(g,g.db.d.items[id])
 		return
@@ -286,7 +350,8 @@ func next_recipient(g):
 		var i=(g.member+n+1)%g.units.size()
 		if not g.Inventory.reason(g,id,i,false):
 			g.member=i
-			g.note=("同行" if i<g.db.rules.max_party else "仓库")+"   "+g.db.title(g.units[i])+"   ·   U 确认使用"
+			if pending!="fitting":
+				g.note=("同行" if i<g.db.rules.max_party else "仓库")+"   "+g.db.title(g.units[i])+"   ·   "+("V 试配" if g.db.d.items[id].category in ["装备","技能书"] else "U 使用")
 			return
 	g.note="暂无适用的伙伴"
 
@@ -295,6 +360,7 @@ func overlay_input(g,k,ok,x,y):
 	if pending=="box":boxes.handle(g,k,ok,x,y);return
 	if k==KEY_ESCAPE:back(g);return
 	match pending:
+		"fitting":fitting_input(g,k,ok,x,y)
 		"folio","index":folio.input(g,k,ok,x,y)
 		"swap":
 			if ok:confirm_swap(g)
@@ -318,7 +384,7 @@ func overlay_input(g,k,ok,x,y):
 		"learn":
 			if k==KEY_L:back(g);return
 			if ok:x=1
-			var n=g.db.pools[g.db.dex[g.choice].family].size()
+			var n=g.db.pool_for({"id":g.db.dex[g.choice].family}).size()
 			if x or y:learn=wrapi(learn+x*7+y,0,n)
 			if k==KEY_HOME:learn=0
 			if k==KEY_END:learn=n-1
@@ -332,6 +398,9 @@ func input(g,k,ok,x,y,menus):
 	if not FILTERS.has(g.mode):return
 	if g.mode in ["shop","bag","workshop"] and k in [KEY_F,KEY_SLASH]:
 		finder.begin(g)
+		return
+	if g.mode in ["shop","bag","workshop"] and order and k==KEY_V:
+		show_fitting(g)
 		return
 	if g.mode in ["bag","shop"] and order:
 		if k==KEY_T:next_recipient(g);return
@@ -475,11 +544,19 @@ func mouse(g,p):
 		if pending in ["folio","index"]:return folio.mouse(g,p)
 		if layout.MODAL_NO.has_point(p):return KEY_ESCAPE
 		if layout.MODAL_OK.has_point(p):return KEY_ENTER
+		if pending=="fitting":
+			if layout.FIT_PREV.has_point(p):return KEY_A
+			if layout.FIT_NEXT.has_point(p):return KEY_D
+			if layout.FIT_TARGET.has_point(p):return KEY_T
+			if g.db.d.items[fitting_item(g)].effect=="技能书":
+				for i in 5:
+					if layout.fit_slot(i).has_point(p):return KEY_0+i
+			return 0
 		if pending=="swap":
 			for i in g.party().size():
 				if layout.swap(i).has_point(p):swap=i;g.note=""
 		elif pending=="learn":
-			var n=g.db.pools[g.db.dex[g.choice].family].size()
+			var n=g.db.pool_for({"id":g.db.dex[g.choice].family}).size()
 			var start=clampi(learn-3,0,maxi(0,n-7))
 			for i in mini(7,n-start):
 				if layout.learn(i).has_point(p):learn=start+i
@@ -514,12 +591,14 @@ func mouse(g,p):
 			if layout.DISCOVER.has_point(p):
 				subpage(g,"dex",g.db.number(g.units[g.choice])-1,g.member)
 		"workshop":
+			if layout.FIT_RECIPE.has_point(p):return KEY_V
 			if layout.INCREMENT.has_point(p):return KEY_PLUS
 			if layout.DECREMENT.has_point(p):return KEY_MINUS
 			if layout.PLAN.has_point(p):return KEY_T
 			if layout.FIRST_MATERIAL.has_point(p):g.work.seek(g,g.db.d.recipes[g.choice],0);return 0
 			if layout.SECOND_MATERIAL.has_point(p):g.work.seek(g,g.db.d.recipes[g.choice],1);return 0
 		"bag","shop":
+			if layout.FIT_OPEN.has_point(p):return KEY_V
 			if layout.SUITABLE.has_point(p) and can_target(g):return KEY_T
 			if layout.PREV_UNIT.has_point(p):return KEY_A
 			if layout.NEXT_UNIT.has_point(p):return KEY_D

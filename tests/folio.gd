@@ -19,7 +19,7 @@ func go():
 	hit(r.FILTER)
 	hit(r.SECONDARY)
 	hit(r.INDEX)
-	for i in [8,8,8,11]:hit(r.numpad(i))
+	for i in [0,10,7,2,11]:hit(r.numpad(i))
 	assert(m.pending=="index" and g.note)
 	hit(r.INDEX_CLEAR)
 	for i in [2,7,5,11]:hit(r.numpad(i))
@@ -87,7 +87,7 @@ func go():
 	assert(g.mode=="bag" and g.choice==14 and g.member==0)
 	key(KEY_ESCAPE)
 	hit(r.folio_key(0))
-	assert(db.dex[g.choice].family==456)
+	assert(db.dex[g.choice].family==556)
 	hit(r.folio_key(1))
 	assert(g.choice==0)
 	key(KEY_R)
@@ -104,6 +104,18 @@ func go():
 	for f in db.dex:
 		g.records.bonded[f.id]=true
 	assert(g.Progress.goal(g,db.d.quests[30])==64)
+	# A habitat on floor zero is valid. A link to a later floor must
+	# select that floor without bypassing the story or badge requirements.
+	for family in [465,556]:
+		g.menu("dex")
+		m.move_to(g,db.form_start[family]-1)
+		var target=m.habitat(g)
+		assert(target.has("tower") and target.tower==db.clock_families[family])
+		key(KEY_G)
+		assert(g.mode=="tower" and g.tower.page=="select" and g.tower.cursor==target.tower)
+		key(KEY_ENTER)
+		assert(g.mode=="tower" and g.tower.page=="select" and not g.tower.best)
+		key(KEY_ESCAPE)
 	g.free()
 	await create_timer(0.1).timeout
 	print("PASS FOLIO ",checked," form numbers, habitats, filters, mouse, books, history, 64 island families")

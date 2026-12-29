@@ -19,7 +19,7 @@ func go():
 		seed(841)
 		key(KEY_F)
 		assert(randi()==control,"Preview advanced RNG")
-		assert(panel.visible and panel.level==o.level and panel.target.id==o.species)
+		assert(panel.visible and panel.level==g.Progress.trial_level(g,o) and panel.target.id==o.species)
 		assert(panel.lineup.size()==g.db.rules.max_party and panel.shown.size()==4)
 		if g.db.legendary(o.species):
 			assert(panel.target.moves==g.db.trials[o.species].roster and panel.challenge!=null)
@@ -69,12 +69,14 @@ func go():
 	g.story.finished=true
 	g.story.bells=[2,7,11,13]
 	key(KEY_E)
-	assert(g.realm.pending==0 and g.realm.can_scale(g) and g.realm.match_level==default_level)
+	assert(g.realm.pending==0 and g.realm.can_scale(g) and g.realm.match_level==35 and "进阶" in g.story.heading)
 	var rect=g.Layout.DIALOG_SCALE.get_center()
 	click(rect.x,rect.y)
-	assert(g.realm.match_level==40 and "进阶" in g.story.heading)
+	assert(g.realm.match_level==default_level and "进阶" not in g.story.heading)
+	key(KEY_R)
+	assert(g.realm.match_level==35 and "进阶" in g.story.heading)
 	key(KEY_F)
-	assert(panel.visible and panel.level==40 and panel.target.lv==40)
+	assert(panel.visible and panel.level==35 and panel.target.lv==35)
 	key(KEY_ESCAPE)
 	key(KEY_R)
 	assert(g.realm.match_level==default_level and "进阶" not in g.story.heading)

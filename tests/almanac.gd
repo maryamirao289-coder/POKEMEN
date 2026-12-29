@@ -21,7 +21,7 @@ func go():
 	for size in rules.sizes:
 		rules.size=size
 		for group in g.db.d.lineups:data.codes.append(rules.team_code(rules.create_team(group.id)))
-	for family in [2,131,273,277,336,337,352,363,388,399,403,408,409,416,436,456]:
+	for family in [2,131,273,277,336,337,352,363,388,399,403,408,409,416,436,456,457,464,465,515,556]:
 		g.encounter(family,23)
 		var target=g.db.number(g.enemy)
 		var limit=g.db.stat(g.enemy,0)

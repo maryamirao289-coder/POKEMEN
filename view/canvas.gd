@@ -75,6 +75,7 @@ const PIX=[
 "    oggo ooggo   ",
 "     oo   oo     "]]
 var font=SystemFont.new()
+var tower_ui=preload("res://view/tower_ui.gd").new(self)
 var actors=preload("res://view/actors.gd").new(self)
 var overworld=preload("res://view/overworld.gd").new(self)
 var front_view=preload("res://view/front.gd").new(self)
@@ -432,6 +433,7 @@ func _exit_tree():
 func _draw():
 	if g.mode=="league":arena_view.draw();return
 	if g.playing():battle();return
+	if g.mode=="tower":tower_ui.draw();return
 	if g.prep.visible:myths.prepare();return
 	if g.mode=="omens":myths.draw();return
 	if g.mode in ["album","identify"]:museum.draw();return

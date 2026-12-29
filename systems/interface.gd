@@ -148,6 +148,7 @@ func front(g,k,ok,y,x):
 		4:g.league.open(g)
 func reset(g):
 	g.records=preload("res://systems/records.gd").new()
+	g.tower.restore({})
 	g.rail.restore({})
 	g.river.restore(g,{})
 	g.sand.setup(g.db)
@@ -429,6 +430,7 @@ func map_mouse(g,p):
 	if layout.HUD_PARTY.has_point(p):return KEY_L
 	if layout.HUD_COINS.has_point(p):return KEY_B
 	if layout.HUD_TIME.has_point(p):return KEY_G
+	if layout.HUD_TOWER.has_point(p):return KEY_F
 	if layout.HUD_TRACK.has_point(p):
 		if g.omen>=0:return KEY_Y
 		if g.guide.next(g,g.guide.tracked).is_empty():return KEY_V

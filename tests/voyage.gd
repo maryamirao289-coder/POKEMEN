@@ -73,6 +73,18 @@ func outfit():
 		press(KEY_ESCAPE)
 		press(KEY_ESCAPE)
 		assert(g.mode=="map")
+		var u=g.units[i]
+		if u.gear>=0:continue
+		# Budget for training equipment from actual shop earnings.
+		var id=4 if g.db.stat(u,1)>=g.db.stat(u,3) else 5
+		if not g.bag[id] and g.coins<g.db.d.items[id].price:continue
+		press(KEY_B)
+		g.panels.move_to(g,id)
+		if not g.bag[id]:press(KEY_ENTER)
+		for j in posmod(i-g.member,g.units.size()):press(KEY_D)
+		press(KEY_U)
+		press(KEY_ESCAPE)
+		assert(g.mode=="map" and u.gear==id)
 
 func arrive(z,code):
 	g.guide.start(g,[z,code])
@@ -145,7 +157,8 @@ func voyage(starter):
 			arrive(zone,"trainer")
 			if zone not in g.realm.defeated:
 				print("Rematch needed ",zone," at ",g.units[0].lv)
-				train(zone,g.units[0].lv+2)
+				train(zone,maxi(g.db.d.regions[zone].rank,g.units[0].lv+2))
+				outfit()
 		assert(zone in g.realm.defeated and g.zone==zone)
 		arrive(zone,"L")
 		assert(g.post.stamps==i+1)
@@ -209,7 +222,14 @@ func early_rail(starter):
 		rest()
 		arrive(z,"N")
 		arrive(z,"O")
-		arrive(z,"Q")
+		# A wipe on the early route ends auto-walk at the station camp.
+		# Resume the exact unsigned step, before starting the trainer fight.
+		for retry in 4:
+			if g.rail.stage==3:break
+			if g.rail.stage==0:arrive(z,"N")
+			if g.rail.stage==1:arrive(z,"O")
+			if g.rail.stage==2:arrive(z,"Q")
+		assert(g.rail.stage==3 and g.rail.stops==stop.id)
 		if stop.duel:
 			outfit()
 			for retry in 6:
@@ -220,8 +240,9 @@ func early_rail(starter):
 				train(z,mini(50,maxi(suggested,g.units[0].lv+2)))
 				outfit()
 			assert(z in g.realm.defeated,str([z,g.zone,g.note]))
+		rest()
 		arrive(z,"N")
-		assert(g.rail.stops==stop.id+1)
+		assert(g.rail.stops==stop.id+1,str([stop.id,g.zone,g.pos,g.note,g.rail.stage]))
 		log_stage("Early rail "+str(stop.id+1))
 	g.guide.track(g,g.db.rail.task)
 	finish_route()

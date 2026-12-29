@@ -1,4 +1,4 @@
-extends "res://tests/campaign.gd"
+extends "res://tests/voyage.gd"
 # Continue a real campaign save. All levels, coins, items, notes, event
 # conditions and recruits come from player-accessible actions.
 var rematches=0
@@ -114,10 +114,47 @@ func rematch():
 	if before==g.coins:print("  rematch lost in ",z)
 	assert(rematches<110,"postgame training stalled")
 
+# Reselect via the ordinary team screen when a fixed six cannot counter
+# a matchup. No injected members, items or levels.
+func adapt(o):
+	rest()
+	var target_unit=g.prep.sample_opponent(g.db,o.species,g.Progress.trial_level(g,o),true)
+	var roster=g.db.trials[o.species].roster
+	var scores=[]
+	for u in g.units:
+		var damage=0
+		var risk=1
+		for mid in u.moves:
+			var m=g.db.d.skills[mid]
+			damage=maxi(damage,g.Combat.damage(g.db,u,target_unit,m)*m.accuracy)
+		for mid in roster:
+			risk=maxi(risk,g.Combat.damage(g.db,target_unit,u,g.db.d.skills[mid]))
+		scores.append([u,damage*float(u.hp)/risk])
+	scores.sort_custom(func(a,b):return a[1]>b[1])
+	var selected=scores.slice(0,g.party().size()).map(func(a):return a[0])
+	press(KEY_Q)
+	for u in selected:
+		var k=g.units.find(u)
+		if k<g.party().size():continue
+		g.panels.move_to(g,k)
+		press(KEY_ENTER)
+		assert(g.panels.pending=="swap")
+		for i in g.party().size():
+			if g.units[i] not in selected:
+				g.panels.swap=i
+				break
+		press(KEY_ENTER)
+	g.panels.move_to(g,g.units.find(selected[0]))
+	press(KEY_ENTER)
+	press(KEY_ESCAPE)
+	assert(g.mode=="map" and g.lead()==selected[0])
+	equip_team()
+
 func meet(o):
 	var legendary=g.db.legendary(o.species)
 	var level=o.level
 	if legendary:
+		assert(g.db.command_limit>=level-2,"Explore more before training")
 		while g.party().map(func(u):return u.lv).max()<level-2:rematch()
 		if o.id%4==0:equip_team()
 	for attempt in 18:
@@ -149,11 +186,92 @@ func meet(o):
 			return
 		if legendary:
 			rematch()
-			if attempt%2==1:equip_team()
+			if attempt%3==1:adapt(o)
 	assert(false,"failed encounter "+str(o.id))
 
+func scenic(index):
+	# Compare exploration with the grass-focused path in campaign.gd.
+	# Once the initial party is full, only take encounters along the route.
+	fresh_bay(index)
+	train(2,5,6)
+	undertake(0,"trainer")
+	collect()
+	for z in [2,3,4,7,6,5,8,9,10,11,12,13]:
+		for retry in 4:
+			if z not in g.story.scores:undertake(z,"N")
+			if z not in g.story.chests:undertake(z,"B")
+			if z not in g.story.bells:undertake(z,"L")
+			if z in g.story.bells:break
+		assert(z in g.story.bells)
+		collect()
+		outfit()
+		if z not in g.realm.defeated:undertake(z,"trainer")
+		collect()
+		if z in [6,5] and g.badges==1:
+			rest()
+			g.guide.track(g,0)
+			finish_route()
+			log_stage("Scenic lake")
+	assert(g.badges==2)
+	for j in g.guide.stages.size():
+		if g.guide.stages[j]==3:continue
+		rest()
+		g.guide.track(g,j+3)
+		finish_route()
+	collect()
+	log_stage("Twelve bells")
+	for i in 4:
+		var z=g.db.mail.origin+i
+		rest()
+		arrive(z,"N")
+		arrive(z,"B")
+		for retry in 4:
+			if z in g.realm.defeated:break
+			rest()
+			arrive(z,"trainer")
+		rest()
+		arrive(z,"L")
+		assert(g.post.stamps==i+1,str([i,g.note]))
+		collect()
+		outfit()
+	log_stage("Four islands")
+	for row in g.db.d.railstops.slice(0,4):
+		var z=row.zone
+		rest()
+		for code in ["N","O","Q"]:arrive(z,code)
+		for retry in (4 if row.duel else 1):
+			if z in g.realm.defeated:break
+			rest()
+			arrive(z,"trainer")
+		rest()
+		arrive(z,"N")
+		assert(g.rail.stops==row.id+1,str([row.id,g.note]))
+		collect()
+		outfit()
+	log_stage("Four stations")
+	for z in range(8,14):
+		if z not in g.realm.defeated:undertake(z,"trainer")
+	collect()
+	outfit()
+	if g.badges==2:
+		for retry in 3:
+			if g.story.finished:break
+			rest()
+			g.guide.track(g,0)
+			finish_route()
+	log_stage("Scenic star")
+	assert(g.story.finished and g.units.size()==6 and g.story.bells.size()==12)
+	print("Scenic outcome ",g.story.finished," trainers ",g.realm.defeated.size()," quests ",g.claimed.size())
+	g.free()
+
 func go():
-	play(0)
+	if OS.get_cmdline_user_args().has("--scenic"):
+		for i in 3:scenic(i)
+		print("PASS SCENIC three starts")
+		await create_timer(0.45).timeout
+		quit()
+		return
+	voyage(0)
 	boot()
 	g.ui.effects=false
 	if not g.story.quiet:key(KEY_R)

@@ -86,6 +86,12 @@ func clear_text():
 	for i in 25:
 		if g.mode not in ["result","dialog"]:break
 		key(KEY_SPACE)
+func resume_from_camp(task):
+	assert(g.mode=="map" and "营地恢复" in g.note and g.guide.tracked==task)
+	assert(g.party().all(func(u):return u.hp==g.db.stat(u,0)))
+	key(KEY_V)
+	assert(g.mode=="tracking" and g.choice==task)
+	key(KEY_ENTER)
 func walk_to(x,y):
 	var dest=Vector2i(x,y)
 	var steps={g.pos:[]}

@@ -41,7 +41,7 @@ func status():
 	var color=g.guide.data.colors[node] if node>=0 else "95c9eb"
 	r(6,6,78,18,GOLD if hot(Layout.HUD_PLACE) else color)
 	fit(location,45,18,75,9,INK,true)
-	fit(g.db.title(u)+" L"+str(u.lv),90,18,82,9,GOLD if hot(Layout.HUD_LEAD) else PAPER)
+	fit(g.db.title(u)+" L"+str(g.db.battle_level(u)),90,18,82,9,GOLD if hot(Layout.HUD_LEAD) else PAPER)
 	meter(173,11,31,7,level,"526973",tint)
 	fit("%d/%d"%[u.hp,hp],226,18,41,8,tint if level<=0.2 else PAPER,true)
 	banner(254,4,222,22,INK,"5a8891")
@@ -98,10 +98,11 @@ func directives():
 		goal=g.db.d.spirits[o.species].name+" · "+g.gate(o)
 	var rect=Layout.HUD_TRACK
 	var c=GOLD if hot(rect) else INK
-	r(4,28,164,20,c)
-	r(6,48,161,2,"172d4260")
+	r(4,28,117,20,c)
+	r(6,48,114,2,"172d4260")
 	star(13,38,INK if hot(rect) else GOLD)
-	fit(goal,21,41,141,9,INK if hot(rect) else GOLD)
+	fit(goal,21,41,96,9,INK if hot(rect) else GOLD)
+	command(Layout.HUD_TOWER,"F 钟塔","bdb5ed")
 	command(Layout.HUD_TASK,"V 任务",GOLD)
 	command(Layout.HUD_MYTH,"Y 异闻",TURQUOISE)
 	command(Layout.HUD_QUIET,"R 避敌" if not g.story.quiet else "R 避敌中",INK if not g.story.quiet else "adf1d4",PAPER if not g.story.quiet else INK)
@@ -110,7 +111,7 @@ func directives():
 	command(Layout.HUD_MINI,"N 小地图",INK,TURQUOISE if nav.mini else PAPER)
 	if g.records.pin>=0:
 		var f=g.db.dex[g.records.pin]
-		var local=g.db.habitats[f.family].any(func(h):return h.node==nav.node(g))
+		var local=g.db.habitats[f.family].any(func(h):return not h.has("tower") and h.node==nav.node(g))
 		var info=" · 本地" if local else " · 标记"
 		if f.family in g.db.fossils:info=" · 复原"
 		elif g.db.tracking(g,nav.node(g))==f.family:info=" · 笛 %d%%"%g.db.d.survey[0].share

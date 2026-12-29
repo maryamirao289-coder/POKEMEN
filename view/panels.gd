@@ -86,6 +86,12 @@ func footer():
 	chip("‹ 上页",20,235,36,"476780",PAPER)
 	chip("下页 ›",424,235,36,"476780",PAPER)
 	var hint=g.note if g.note else HELP[g.mode]
+	if g.mode=="team" and not g.note and db.command_hint:
+		hint="徽章上限 %d  ·  %s"%[db.command_limit,db.command_hint]
+		if g.choice in range(g.units.size()):
+			var tag=db.title(g.units[g.choice])+" · "
+			for msg in db.unlocked_moves:
+				if msg.begins_with(tag):hint+="   K 新招 "+msg.trim_prefix(tag)
 	if not m.order and not g.note:hint="Tab 切换分类    Esc 返回"
 	var index=m.order.find(g.choice)
 	fit(hint,65,246,300,9,GOLD if g.note else PAPER)
@@ -135,7 +141,8 @@ func list_page():
 				left=53
 				title=db.title(u)
 				if u.get("favorite",false):star(48,y+6,"d65b37")
-				suffix="Lv.%d"%u.lv
+				suffix=m.level_text(db,u)
+				if db.battle_level(u)<u.lv:tint=RUST
 				var group="首" if i==g.active else str(i+1) if i<db.rules.max_party else "库"
 				chip(group,151,y+5,17,TEAL if i==g.active else INK if i<db.rules.max_party else "657884",PAPER)
 				width=56
@@ -216,15 +223,18 @@ func profile():
 	star(273,113,TEAL)
 	thumbnail(id,236,96,1.0,f.advanced)
 	fit(f.name,290,64,99,13)
-	chip("Lv.%d"%u.lv if team else "已标记" if g.records.pin==c else "#%03d"%f.id,396,51,52,INK,PAPER,9)
+	chip(m.level_text(db,u) if team else "已标记" if g.records.pin==c else "#%03d"%f.id,396,51,52,INK,GOLD if team and db.battle_level(u)<u.lv else PAPER,9)
 	chip(db.types(id),290,71,51,type_color(a.primary),INK)
 	fit(a.role+("型" if a.role.length()==1 else "")+("    #%03d"%f.id if team else "    "+g.records.status(f.id)),347,82,103,9,SLATE)
 	if team:
 		var cap=db.stat(u,0)
+		var limited=db.battle_level(u)<u.lv
+		chip("原 %d · 出战 %d"%[u.lv,db.battle_level(u)] if limited else "徽章上限 Lv.%d"%db.command_limit,193,125,86,RUST if limited else TEAL,PAPER,9)
 		fit("HP %d/%d"%[u.hp,cap],290,99,81,9,TEAL)
 		meter(370,93,78,6,float(u.hp)/cap,"ddd4bb","41af85")
 		var need=db.needed(u)
-		fit("XP %d/%d"%[u.xp,need] if need else "等级上限",290,114,81,9,SLATE)
+		var paused=u.lv>=db.command_limit and need>0
+		fit("徽章限级 · 暂停" if paused else "XP %d/%d"%[u.xp,need] if need else "等级上限",290,114,81,9,RUST if paused else SLATE)
 		meter(370,108,78,6,float(u.xp)/need if need else 1.0,"ddd4bb","528fb5")
 		fit("装备   "+(db.d.items[u.gear].name if u.gear>=0 else "无"),290,130,155,9,SLATE)
 	else:
@@ -234,9 +244,10 @@ func profile():
 		var link=m.habitat(g)
 		var z=link.node
 		var suffix=("%s  Lv.%d"%[db.d.omens[link.omen].condition,link.low]) if link.has("omen") else "Lv.%d–%d"%[link.low,link.high]
-		fit(g.guide.place(g,z)+"  "+suffix,290,116,160,9)
+		fit(("钟塔 %d 层"%(link.tower+1) if link.has("tower") else g.guide.place(g,z))+"  "+suffix,290,116,160,9)
 		var rarity=("神兽试炼" if db.legendary(id) else "珍稀异闻") if link.has("omen") else "海钓" if z<=-11 else "%s · 占比 %d%%"%[view.tier(link.weight),link.weight]
-		if link.has("fossil"):rarity="复原 · "+db.d.relics[link.fossil].condition+(" · 已结缘" if g.sand.jobs[link.fossil]==3 else " · G 出发")
+		if link.has("tower"):rarity="调查点 · %d%% · G 前往"%link.weight
+		elif link.has("fossil"):rarity="复原 · "+db.d.relics[link.fossil].condition+(" · 已结缘" if g.sand.jobs[link.fossil]==3 else " · G 出发")
 		elif link.has("water"):rarity=link.water+"河钓 · "+("已开放" if g.river.open(z-db.river.origin) else "需开闸")
 		elif z>=0 and not link.has("omen"):
 			var weight=db.share(g,z,id)
@@ -280,6 +291,7 @@ func inventory():
 		var price="单价 %d"%a.price if a.id not in db.restricted else "仅可卖出"
 		fit(a.category+"    "+price+"    卖出 %d 金币"%a.sell,192,104,254,10,TEAL)
 	if a.effect=="技能书":fit(db.effect_text(db.d.skills[a.value]),192,119,253,9,TEAL)
+	elif a.category=="装备":fit(gear_changes(u,a.id),192,119,253,9,TEAL)
 	elif a.category=="收服":fit("条件  "+db.ball_by_id[a.id].condition,192,119,254,9,TEAL)
 	else:fit("A / D 切换使用对象    K 查看配招",192,119,258,8,SLATE)
 	r(190,125,259,42,SOFT)
@@ -287,15 +299,113 @@ func inventory():
 	chip("›",429,139,18,TEAL,PAPER,11)
 	thumbnail(u.id,233,145,0.5,db.evolved(u))
 	var group="首发" if g.member==g.active else "同行" if g.member<db.rules.max_party else "仓库"
-	fit("%s   %s  Lv.%d"%[group,db.title(u),u.lv],257,141,165,10)
-	fit("HP %d/%d    装备 %s"%[u.hp,db.stat(u,0),db.d.items[u.gear].name if u.gear>=0 else "无"],257,157,165,9,SLATE)
+	fit("%s   %s  %s"%[group,db.title(u),m.level_text(db,u)],257,141,165,10)
+	var status="HP %d/%d    装备 %s"%[u.hp,db.stat(u,0),db.d.items[u.gear].name if u.gear>=0 else "无"]
+	if a.effect=="技能书":status=g.Inventory.study_hint(db,u,a.value)
+	fit(status,257,157,165,9,SLATE)
 	var issue=g.Inventory.reason(g,a.id,g.member,false)
-	var ready="可学习，学会后按 K 配招" if a.effect=="技能书" else "可装备" if a.category=="装备" else "可使用"
+	var ready="可穿戴 · 旧装备退回" if a.category=="装备" else "可使用"
 	var target=m.can_target(g)
-	fit(issue if issue else ready,192,184,184 if target else 255,9,RUST if issue else TEAL)
+	var preview=a.category in ["装备","技能书"]
+	if preview:
+		btn(Layout.FIT_OPEN,"V","试配" if a.effect=="技能书" else "试穿",GOLD)
+		if a.effect=="技能书":ready=learners(a.value);issue=""
+	fit(issue if issue else ready,192,184,113 if preview else 184 if target else 255,9,RUST if issue else TEAL)
 	if target:btn(Layout.SUITABLE,"T","去采集" if a.category=="素材" else "找伙伴",SOFT)
 	if shop:actions([["E","买入" if a.id not in db.restricted else "不可买",GOLD if a.id not in db.restricted else "c8cdbe"],["X","出售"],["U","学技能" if a.effect=="技能书" else "使用"]])
 	else:actions([["U","学技能" if a.effect=="技能书" else "装备" if a.category=="装备" else "使用"],["R","卸下装备"],["B","商店"]])
+
+const GEAR_STATS=["体力","物攻","物防","特攻","特防","速度"]
+
+func gear_changes(u,id):
+	var sample=g.Inventory.try_gear(u,id)
+	var changes=[]
+	for stat in range(1,GEAR_STATS.size()):
+		var delta=db.stat(sample,stat)-db.stat(u,stat)
+		if delta:changes.append(GEAR_STATS[stat]+"%+d"%delta)
+	return "  ".join(changes) if changes else "与当前装备属性相同"
+
+func learners(mid):
+	var ready=[]
+	var learned=0
+	for i in mini(g.units.size(),db.rules.max_party):
+		var u=g.units[i]
+		if mid in db.known(u):learned+=1
+		elif db.book_ok(u,mid):ready.append(str(i+1))
+	if ready:return "同行可学  "+"、".join(ready)+" 号"
+	return "同行已会 %d · 无需再学"%learned if learned else "同行无人可学"
+
+func fitting():
+	var a=db.d.items[m.fitting_item(g)]
+	var book=a.effect=="技能书"
+	var u=g.units[g.member]
+	var issue=g.Inventory.fitting_issue(g,a.id,g.member,m.book_slot)
+	fit(("技能试配   " if book else "装备试穿   ")+a.name,90,39,213,11,PAPER)
+	right("持有 ×%d"%g.bag[a.id],390,39,9,GOLD)
+	btn(Layout.FIT_PREV,"","◀",SOFT)
+	btn(Layout.FIT_TARGET,"T","找人",MINT)
+	btn(Layout.FIT_NEXT,"","▶",SOFT)
+	var group="同行" if g.member<db.rules.max_party else "仓库"
+	thumbnail(u.id,130,59,0.32,db.evolved(u))
+	fit("%s %d  ·  %s   %s"%[group,g.member+1,db.title(u),m.level_text(db,u)],146,64,153,10)
+	var action="确认穿戴"
+	var learned=book and a.value in db.known(u)
+	if book:
+		var skill=db.d.skills[a.value]
+		action="仅学习" if m.book_slot<0 else "学会并装入第 %d 格"%(m.book_slot+1)
+		fit(db.description(skill),90,84,176,9,INK)
+		fit(g.Inventory.study_hint(db,u,a.value),268,84,122,9,TEAL)
+		fit(db.effect_text(skill),90,98,301,9,SLATE)
+		for i in 5:
+			var p=Layout.fit_slot(i).position
+			var current=m.book_slot==i-1
+			r(p.x,p.y,302,16,GOLD if current else SOFT if i%2 else MIST)
+			keycap(str(i),p.x+4,p.y+12)
+			if not i:
+				fit("已经学过，可以免费配招。" if learned else "只学习，保留目前四招。以后按 K 可免费配招",p.x+25,p.y+12,267,9,TEAL)
+				continue
+			var old=db.d.skills[u.moves[i-1]]
+			fit(old.name,p.x+25,p.y+12,62,9)
+			fit(db.description(old),p.x+91,p.y+12,150,8,SLATE)
+			var change="换为 "+skill.name if current else "替换"
+			if learned:change="已携带" if old.id==a.value else ""
+			fit(change,p.x+245,p.y+12,55,8,TEAL)
+	else:
+		var old=db.d.items[u.gear].name if u.gear>=0 else "未佩戴"
+		fit("当前  "+old+"    →    "+a.name+"    ·    换下的装备退回背包",90,85,301,9,TEAL)
+		fit("能力",97,100,45,9,SLATE)
+		right("原值",176,100,9,SLATE)
+		right("试穿",226,100,9,SLATE)
+		right("变化",272,100,9,SLATE)
+		right("同条件估算",381,100,9,SLATE)
+		var sample=g.Inventory.try_gear(u,a.id)
+		for stat in range(1,GEAR_STATS.size()):
+			var y=103+(stat-1)*17
+			var before=db.stat(u,stat)
+			var after=db.stat(sample,stat)
+			var delta=after-before
+			var tint=TEAL if delta>0 else RUST if delta<0 else SLATE
+			r(89,y,302,16,SOFT if stat%2 else MIST)
+			fit(GEAR_STATS[stat],97,y+12,45,9)
+			right(str(before),176,y+12,9,SLATE)
+			right(str(after),226,y+12,9,INK)
+			right("%+d"%delta if delta else "—",272,y+12,9,tint)
+			var detail="—"
+			if stat==5:
+				detail="同优先级胜过速度 < %d"%after
+			elif delta:
+				var factor=float(after+db.math.ratio_offset)/(before+db.math.ratio_offset)
+				var attack=stat in [1,3]
+				detail=("伤害 " if attack else "承伤 ")+"%+.1f%%"%(((factor if attack else 1.0/factor)-1.0)*100.0)
+			right(detail,381,y+12,8,tint)
+	var tip="A D 换人    ↑ ↓ 选替换位   ·   确认后消耗 1 本" if book else "A D 换人   ·   估算按常规招式，不含取整与临时状态"
+	if learned:
+		action="免费配招"
+		issue=""
+		tip="A D 换人   ·   已掌握，不会再次消耗技能书"
+	fit(g.note if g.note else issue if issue else tip,240,202,301,9,RUST if issue or g.note else TEAL,true)
+	btn(Layout.MODAL_OK,"E","暂不可用" if issue else action,SOFT if issue else GOLD)
+	btn(Layout.MODAL_NO,"Esc","返回")
 
 func workshop():
 	var recipe=db.d.recipes[g.choice]
@@ -304,7 +414,11 @@ func workshop():
 	mini_icon(product,203,59)
 	fit("%s ×%d"%[product.name,amount],218,64,150,12)
 	chip("持有 %d"%g.bag[product.id],378,51,71,INK,PAPER,9)
-	fit(g.Inventory.details(g,product),192,82,257,9,SLATE)
+	var preview=product.category in ["装备","技能书"]
+	if preview:btn(Layout.FIT_RECIPE,"V","试配" if product.effect=="技能书" else "试穿",GOLD)
+	var text=g.Inventory.details(g,product)
+	if product.category=="装备":text=gear_changes(g.units[g.member],product.id)
+	fit(text,192,82,179 if preview else 257,9,SLATE)
 	var origin="河岸" if db.d.items[recipe.first].value>db.d.isles.size() else "%d/%d 灯"%[g.post.stamps,db.d.isles.size()]
 	fit("工费 %d 金币  ·  "%(recipe.fee*m.quantity)+origin,192,104,147,10,TEAL)
 	chip("−",345,93,21,INK,PAPER,10)
@@ -336,7 +450,7 @@ func workshop():
 func skills():
 	var u=g.units[g.member]
 	var a=db.d.skills[db.known(u)[g.choice]]
-	fit(db.title(u)+"  Lv."+str(u.lv),192,63,129,12)
+	fit(db.title(u)+"  "+m.level_text(db,u),192,63,129,12)
 	fit("保留至少一招零消耗攻击",448-view.width("保留至少一招零消耗攻击",9),62,122,9,TEAL)
 	for i in 4:
 		var rect=Layout.slot(i)
@@ -391,7 +505,7 @@ func quest():
 	r(190,143,260,43,SOFT)
 	mini_icon(db.d.items[q.item],207,164)
 	fit("%s ×%d    金币 +%d"%[db.d.items[q.item].name,q.amount,q.coins],225,161,220,10)
-	fit("每位同行伙伴获得 %d 经验"%q.xp,225,177,218,9,TEAL)
+	fit("未到上限的同行伙伴各得 %d 经验"%q.xp,225,177,218,9,TEAL)
 	actions([["E","已领取" if collected else "领取报酬",SOFT if collected or not complete else GOLD],["V","旅行任务"]])
 
 var book_view
@@ -404,6 +518,9 @@ func overlay():
 	banner(76,20,328,228,PAPER,"80b29e")
 	r(79,23,322,23,INK)
 	match m.pending:
+		"fitting":
+			fitting()
+			return
 		"swap":
 			fit(g.note if g.note else "将 "+db.title(g.units[g.choice])+" 调到哪一位？",91,39,300,10,GOLD if g.note else PAPER)
 			for i in g.party().size():
@@ -411,7 +528,7 @@ func overlay():
 				var y=50+i*26
 				r(96,y,288,25,GOLD if m.swap==i else MIST)
 				thumbnail(u.id,114,y+12,0.3,db.evolved(u))
-				fit("%d   %s   Lv.%d"%[i+1,db.title(u),u.lv],131,y+16,125,10)
+				fit("%d   %s   %s"%[i+1,db.title(u),m.level_text(db,u)],131,y+16,125,10)
 				fit("HP %d/%d"%[u.hp,db.stat(u,0)],258,y+16,77,9,TEAL if u.hp else RUST)
 				if i==g.active:chip("首发",343,y+6,32,INK,PAPER)
 		"recommend":
@@ -428,7 +545,7 @@ func overlay():
 			return
 		"learn":
 			var f=db.dex[g.choice]
-			var pool=db.pools[f.family]
+			var pool=db.pool_for({"id":f.family})
 			var start=clampi(m.learn-3,0,maxi(0,pool.size()-7))
 			fit(f.name+"    /    升级招式",92,39,198,11,PAPER)
 			right("%d / %d"%[m.learn+1,pool.size()],389,39,9,GOLD)

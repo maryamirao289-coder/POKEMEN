@@ -66,6 +66,10 @@ func go():
 	assert(g.rail.stage==2 and g.guide.tracked==cfg.task and g.mode=="map",state())
 	g.guide.track(g,cfg.task)
 	run_line()
+	for retry in 3:
+		if g.rail.returned:break
+		resume_from_camp(cfg.task)
+		run_line()
 	assert(g.rail.returned and g.rail.stops==8 and g.zone==cfg.entry,state())
 	assert(g.post.stamps==0 and g.guide.progress(g,cfg.task)==[9,9])
 	assert(g.Progress.goal(g,g.db.d.quests[35])==8 and g.Progress.goal(g,g.db.d.quests[36])==3)

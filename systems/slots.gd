@@ -5,7 +5,6 @@ var pending=""
 var old_files=false
 var sources=[]
 var page=0
-var show_legacy=false
 var original_choice=0
 
 func path(g,i=-1):
@@ -28,45 +27,24 @@ func open(g):
 	sources=[{"name":"航行记录","kind":"slot","files":page_files(g,g.path)}]
 	var pages=g.Saves.history_pages(g).map(func(a):return a.path)
 	if has_any(g,pages):sources.append({"name":"近期留档","kind":"checkpoint","files":pages})
-	var snapshots=[g.path+".bak"]
-	var labels=["上次备份"]
-	for old in g.Saves.previous_files(g.path):
-		if g.Saves.available(old):
-			snapshots.append(old)
-			labels.append(edition(old)+" 自动")
-	var count=g.db.d.navigation[0].slots
-	if has_any(g,snapshots):
-		for n in range(0,snapshots.size(),count):
-			var suffix="    %d"%(1+n/count) if snapshots.size()>count else ""
-			sources.append({"name":"自动档回看"+suffix,"kind":"auto","files":snapshots.slice(n,n+count),"labels":labels.slice(n,n+count)})
-	var legacy_page=0
-	for old in g.Saves.previous_files(g.path):
-		var files=page_files(g,old)
-		if has_any(g,files):
-			if not legacy_page:legacy_page=sources.size()
-			var version=edition(old)
-			sources.append({"name":version+" 旧版只读","kind":"legacy","files":files})
+	var backup=g.path+".bak"
+	if g.Saves.available(backup):
+		sources.append({"name":"自动档回看","kind":"auto","files":[backup]})
 	old_files=sources.size()>1
-	page=legacy_page if not g.Saves.available(g.path) else 0
+	page=0
 	refresh(g)
-
-func edition(file):
-	var v=file.get_file().get_basename().trim_prefix("windbell")
-	return v.left(1)+"."+v.substr(1)
 
 func source_title():return sources[page].name
 func source_kind():return sources[page].kind
 func help():
 	match source_kind():
 		"checkpoint":return "新游戏和读档前会保留原进度。这里只列最近 %d 次，最新在前。"%rows.size()
-		"auto":return "自动档副本和旧版自动档仅供读取。原文件会保留。"
-		"legacy":return "旧版槽位仅供读取。进入游戏后按 F6 可另存到新版槽位。"
+		"auto":return "上次自动档的备份仅供读取，读取前会保留当前进度。"
 	return "手动档独立保留。读档前会保留当前进度。"
 func can_delete():
 	return source_kind() in ["slot","checkpoint"]
 
 func refresh(g):
-	show_legacy=source_kind() in ["legacy","auto"]
 	rows=[]
 	for i in sources[page].files.size():
 		var file=path(g,i)
@@ -82,7 +60,7 @@ func refresh(g):
 			if timestamp>0 and timestamp<32503680000:
 				var local=timestamp+int(Time.get_time_zone_from_system().bias)*60
 				row.time=Time.get_datetime_string_from_unix_time(local,true).left(16)
-		if source_kind()=="auto":row.source=sources[page].labels[i]
+		if source_kind()=="auto":row.source="上次备份"
 		rows.append(row)
 
 func can_save(g):return origin=="map" and source_kind()=="slot" and g.units.size()>0
@@ -108,10 +86,10 @@ func manage(g,k,ok,y):
 		var row=rows[g.choice]
 		if k==KEY_F5:
 			if can_save(g):pending="覆盖" if row.exists else "保存"
-			else:g.note="请在地图中按 F6 保存到新版槽位"
+			else:g.note="请在地图中按 F6 保存到手动档"
 		elif k==KEY_DELETE:
 			if row.exists and can_delete():pending="删除"
-			else:g.note="该页存档仅供读取" if show_legacy else "该槽位为空"
+			else:g.note="该页存档仅供读取" if not can_delete() else "该槽位为空"
 		elif ok or k==KEY_F9:
 			if row.valid:pending="恢复备份" if row.backup else "读取"
 			else:g.note="存档和备份均不可用" if row.exists else "该槽位为空"

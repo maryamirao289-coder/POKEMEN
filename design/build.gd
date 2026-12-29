@@ -1,5 +1,10 @@
 extends SceneTree
 const SCHEMA={
+  "clockchapters":"id,name,badges,star,limit_lv,track,scene,intro,ending",
+  "clockmaps":"id,grid",
+  "clockrules":"id,hard_bonus,supplies,elite_supplies,charges,low_note,mid_note,high_note,restore,side_coins,side_item,side_amount,notes",
+  "clockwild":"id,floor_id,species,low,high,weight,lore",
+  "clockfloors":"id,chapter,name,npc,level,roster,weather,wild,wild_lv,coins,item,amount,script,clue,reply,xp,pattern",
   "tour":"id,origin,entry,entry_x,entry_y,task,bars,undo_limit,beat_ms,octave,coins,item,amount,xp,home_track,rank_track,fast_track",
   "venues":"id,zone,name,needs,duel,material,family,landmark,intro,ending,backdrop,letter,reunion",
   "credits":"id,zone,npc,landmark,condition,goal,subject,text,coins,item,amount,xp",
@@ -29,7 +34,7 @@ const SCHEMA={
   "river_crew":"id,zone,role,npc,look,hair,shirt",
   "railstops":"id,zone,name,npc,landmark,art,duel,subject,coins,item,amount,xp,text,report,flavor,backdrop",
   "railway":"id,origin,entry,task,coins,item,amount,xp",
-  "mixer":"id,theme,wild,trainer,guardian,trial,fade_ms,weather_ms,fade_to_menu,default_music,default_fx,default_air,levels,voices,action_ms,pitch_rate,tone_ms,tone_peak,attack_cue,preview_ms",
+  "mixer":"id,theme,wild,trainer,guardian,trial,fade_ms,weather_ms,fade_to_menu,default_music,default_fx,default_air,levels,voices,action_ms,pitch_rate,tone_ms,tone_peak,attack_cue,preview_ms,probe_ms,cache_size",
   "soundscape":"id,land_day,land_night,land_air,room_day,room_night,room_air",
   "sounds":"id,source,name,kind,duration_ms,trim",
   "scores":"id,source,name,bpm,root,scale,voice,meter,pattern,trim,text,cover",
@@ -46,7 +51,7 @@ const SCHEMA={
   "survey":"id,flag,share",
   "harbor":"id,name,climate,ground,trail,water,grass,shade,tip,bark,leaf,bloom,stone,cliff",
   "remedies":"id,item,per_battle",
-  "trials":"id,species,name,effect,period,value,hp,percent,energy,text,element,roster,hint",
+  "trials":"id,species,name,effect,period,value,hp,percent,energy,text,element,roster,hint,charge_hp,answer,final_period,supplies,dot_scale",
   "witnesses":"id,condition,npc,look,hair,shirt",
   "discoveries":"id,name,coins,item,amount,xp",
   "itinerary":"id,kind,name,ref,intro,text,ending",
@@ -67,7 +72,11 @@ const SCHEMA={
   "field":"id,minutes_per_second,dawn,dusk,rest_am,rest_pm,forecast_minutes,weather_shift,cave_grace,cave_limit,upper_rate,lower_rate,chest_coins,chest_item,chest_count,tone_low,tone_mid,tone_high,resonance,start_time,day_shift",
   "regions":"id,rank,climate,npc,tune,xp,coins,item,amount",
   "trainers":"id,zone,npc,level,roster,coins,item,amount,intro",
-  "training":"id,wild_base,per_level,curve,boss_bonus,trainer_rate,catchup,extra_cap,grace,field_heal,coin_scale,repeat_xp,repeat_coin,rematch_min,rematch_max,rematch_step,starter",
+  "command":"id,badges,star,bells,marks,reach,limit_lv,duels",
+  "discipline":"id,capture_rate,reserve_rate,catch_up,bonus_cap,boss_rate,legend_rate,above,first_rate,repeat_rate,rank_gap,rank_offset,sync_slot,regional_gap",
+  "mentorship":"id,species,move,level,basic",
+  "outfit":"id,item,percent,cap",
+  "training":"id,wild_base,per_level,curve,grace,field_heal,coin_scale,repeat_coin,rematch_min,rematch_max,rematch_step,starter",
   "presentation":"id,attack_ms,capture_ms,sparks,normal_speed,brisk_speed,fast_speed",
   "atlas":"id,zoom_step,zoom_max,pan_step,receipt_ms,coins,item,amount,xp",
   "trails":"id,name,first,second,third,coins,item,amount,intro,text,ending,xp",
@@ -91,7 +100,7 @@ const SCHEMA={
   "quests": "id,npc,condition,goal,coins,item,amount,text,intro,ending,xp",
   "rules": "id,energy_max,start,critical,crit_power,stab,max_party,wild_coins,boss_coins"
 }
-const TEXT=["lead_line","middle_line","low_line","venues","reunion","bell","letter","initial","ladder","landmark","subject","report","flavor","hint","land_air","room_air","scale","voice","pattern","category","attributes","shirt","hair","look","route","ground","trail","water","grass","shade","tip","bark","leaf","bloom","stone","cliff","climate","tune","roster","name","evolved","primary","secondary","shape","role","element","kind","effect","source","target","npc","condition","text","intro","ending"]
+const TEXT=["lore","grid","weather","script","clue","reply","answer","lead_line","middle_line","low_line","venues","reunion","bell","letter","initial","ladder","landmark","subject","report","flavor","hint","land_air","room_air","scale","voice","pattern","category","attributes","shirt","hair","look","route","ground","trail","water","grass","shade","tip","bark","leaf","bloom","stone","cliff","climate","tune","roster","name","evolved","primary","secondary","shape","role","element","kind","effect","source","target","npc","condition","text","intro","ending"]
 var db={}
 func build():
 	for key in SCHEMA:
@@ -112,7 +121,7 @@ func build():
 				var v=line[i].strip_edges()
 				if v.is_empty():return loc+" 空字段"
 				if head[i] in TEXT:row[head[i]]=v
-				elif v.is_valid_int() and int(v)>=0 and int(v)<=(96000 if head[i] in ["pitch_rate","duration_ms"] else 9999):row[head[i]]=int(v)
+				elif v.is_valid_int() and int(v)>=0 and int(v)<=(999999 if head[i]=="id" else 96000 if head[i] in ["pitch_rate","duration_ms"] else 9999):row[head[i]]=int(v)
 				else:return loc+" "+head[i]+" 数值不合法"
 			if row.has("name"):
 				if row.name in names:return loc+" 重名"
@@ -207,6 +216,8 @@ func build():
 		if o.species!=113+o.id or o.zone<2 or o.zone>13 or o.level>50:return "异闻"
 		seen[o.species]=1
 	for relic in db.relics:seen[relic.species]=1
+	var tower_error=validate_clock(seen)
+	if tower_error==null or tower_error!="":return "回声钟塔 "+str(tower_error)
 	if seen.size()!=db.spirits.size() or zones.size()!=db.zones.size():return "分布缺失"
 	if db.exploration.size()!=1 or not db.exploration[0].fade_ms or not db.exploration[0].step_ms or db.rarity.size()!=4:return "探索配置"
 	var last=0
@@ -300,6 +311,53 @@ func build():
 		db.league_kits.append({"id":family.id,"gear":default_row.gear,"moves":",".join(default_row.moves)})
 	return ""
 # Static topology test. Validate the released map, not the editor used to draw it.
+func validate_clock(seen):
+	if db.clockchapters.size()!=4 or db.clockfloors.size()!=20 or db.clockmaps.size()!=db.clockfloors.size() or db.clockrules.size()!=1:return "章节与楼层"
+	var rules=db.clockrules[0]
+	if not (rules.low_note>0 and rules.low_note<rules.mid_note and rules.mid_note<rules.high_note):return "钟音"
+	if not rules.hard_bonus or not rules.supplies or not rules.elite_supplies or rules.elite_supplies>rules.supplies or rules.notes!=3 or rules.restore not in range(1,101) or rules.side_item>=db.items.size() or not rules.side_amount or not rules.charges:return "规则"
+	for a in db.clockchapters:
+		if a.badges>2 or a.star>1 or a.limit_lv>db.growth.size() or a.scene>=db.zones.size() or a.track>=db.scores.size():return a.name
+	var assigned=[]
+	var sightings={}
+	for e in db.clockwild:
+		if e.lore in sightings or e.lore.length()>36:return "见闻 "+str(e.id)
+		sightings[e.lore]=true
+		if e.floor_id>=db.clockfloors.size() or e.species>=db.spirits.size() or e.species in assigned or e.low<1 or e.high>db.growth.size() or e.high<e.low or not e.weight:return "生态 "+str(e.id)
+		assigned.append(e.species)
+		seen[e.species]=1
+	for a in db.clockfloors:
+		if a.chapter!=a.id/5 or not a.level or a.level>db.growth.size() or not a.amount or a.item>=db.items.size() or not a.xp or not db.climates.any(func(w):return w.condition==a.weather):return a.name+" 参数"
+		if a.pattern.length()!=rules.notes or not a.pattern.is_valid_int() or a.pattern.count("1")+a.pattern.count("2")+a.pattern.count("3")!=rules.notes:return a.name+" 钟谱"
+		var ids=a.roster.split("|")
+		if not ids.size() or ids.size()>db.rules[0].max_party:return a.name+" 阵容"
+		for id in ids:
+			if not id.is_valid_int() or int(id) not in assigned or ids.count(id)!=1:return a.name+" 守卫"
+		var pool=db.clockwild.filter(func(e):return e.floor_id==a.id)
+		if pool.size()!=5 or not pool.any(func(e):return e.species==a.wild and a.wild_lv>=e.low and a.wild_lv<=e.high) or pool.reduce(func(acc,e):return acc+e.weight,0)!=100:return a.name+" 野遇"
+		var grid=db.clockmaps[a.id].grid
+		var rows=grid.split("|")
+		if rows.size()!=9:return a.name+" 地图尺寸"
+		var free={}
+		var start=Vector2i.ZERO
+		for sign in "SBXNWTA":
+			if grid.count(sign)!=1:return a.name+" 标志 "+sign
+		for y in rows.size():
+			if rows[y].length()!=19:return a.name+" 地图尺寸"
+			for x in rows[y].length():
+				var mark=rows[y][x]
+				if mark not in "SBXNWTA.#":return a.name+" 地形"
+				if mark!="#":free[Vector2i(x,y)]=true
+				if mark=="S":start=Vector2i(x,y)
+		var todo=[start]
+		while todo:
+			var point=todo.pop_back()
+			if not free.erase(point):continue
+			for direction in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+				if free.has(point+direction):todo.append(point+direction)
+		if free:return a.name+" 孤立区域"
+	return ""
+
 func check_grid(grid,stops,inside):
 	if not grid is Array or grid.size()!=17:return "地图高度"
 	var floor_tiles={}
@@ -852,6 +910,27 @@ func validate_campaign():
 	var level_cap=db.growth.size()
 	var cfg=db.training[0]
 	if not cfg.starter or db.starters.any(func(row):return cfg.starter>=db.spirits[row.species].evolve):return "初始等级应在进化前"
+	if db.command.size()<3 or db.command[0].badges or db.command[0].limit_lv<cfg.starter or db.command.back().limit_lv!=level_cap:return "徽章上限"
+	for row in db.command:
+		if row.badges>2 or row.star>1 or row.duels>db.trainers.size() or row.reach>8 or row.limit_lv not in range(1,level_cap+1) or row.bells>db.regions.size() or row.marks>db.zones.size():return "徽章条件 "+str(row.id)
+	if db.discipline.size()!=1:return "冒险经验表"
+	var pay=db.discipline[0]
+	if not pay.sync_slot or pay.sync_slot>db.rules[0].max_party or pay.regional_gap>=cfg.starter or not pay.first_rate or not pay.rank_gap or not pay.capture_rate or pay.capture_rate>100 or pay.repeat_rate>100 or pay.reserve_rate>100 or pay.bonus_cap>100 or pay.above>level_cap:return "冒险计奖参数"
+	var gear={}
+	for row in db.outfit:
+		if row.item in gear or row.item>=db.items.size() or db.items[row.item].category!="装备" or row.cap<db.items[row.item].value or row.percent not in range(1,31):return "装备成长 "+str(row.item)
+		gear[row.item]=true
+	if gear.size()!=db.items.filter(func(item):return item.category=="装备").size():return "装备缺成长参数"
+	var delays={}
+	for row in db.mentorship:
+		if row.species>=db.spirits.size() or row.basic>=db.skills.size() or row.move>=db.skills.size() or row.level not in range(2,level_cap+1):return "冒险招式范围"
+		var s=db.spirits[row.species]
+		if s.role not in ["神兽","珍稀"] or db.skills[row.basic].element not in [s.primary,s.secondary] or db.skills[row.basic].power>53:return "冒险招式属性 "+s.name
+		if not delays.has(s.id):delays[s.id]=[]
+		if row.move in delays[s.id] or row.basic in delays[s.id] or not db.learn.any(func(a):return a.species==s.id and a.move==row.move and a.level==1) or db.learn.any(func(a):return a.species==s.id and a.move==row.basic):return "冒险招式重复 "+s.name
+		delays[s.id].append_array([row.move,row.basic])
+	for o in db.omens:
+		if delays.get(o.species,[]).size()!=4:return "招式成长缺失 "+str(o.species)
 	if not cfg.curve or cfg.field_heal>100 or not cfg.rematch_step or cfg.rematch_max>level_cap or cfg.rematch_min>cfg.rematch_max:return "经验与复战参数"
 	var field=db.field[0]
 	if field.dusk>=1440 or field.dawn>=field.dusk or field.rest_am<field.dawn or field.rest_am>=field.dusk or field.rest_pm<field.dusk or field.rest_pm>=1440:return "昼夜分段"
@@ -967,6 +1046,7 @@ func validate_campaign():
 	var effects=["回春","灼","落潮","速","盾","离","缓","毒","破","净","弱","满能","分流","麻","重生","月茧"]
 	for t in db.trials:
 		if t.species>=db.spirits.size() or db.spirits[t.species].role!="神兽" or trials.has(t.species):return "神兽试炼索引 "+t.name
+		if t.charge_hp<=db.campaign[0].rage or t.charge_hp>=100 or t.answer not in ["异常","破甲","减速","护盾","卸能","抗性","接力"] or t.final_period not in range(2,5) or t.supplies not in range(2,4) or t.dot_scale not in range(1,101):return "试炼阶段 "+t.name
 		if t.effect not in effects or (not t.period)!=(t.effect=="重生") or not t.value or t.percent<100 or t.percent>200 or t.energy>db.rules[0].energy_max:return "神兽试炼参数 "+t.name
 		if t.element!="-" and t.element not in [db.spirits[t.species].primary,db.spirits[t.species].secondary]:return t.name+" 抗性配置"
 		var trial_moves=t.roster.split("|")
@@ -999,6 +1079,7 @@ func validate_campaign():
 func audio_tables():
 	if db.mixer.size()!=1:return "混音表行数"
 	var mix=db.mixer[0]
+	if mix.probe_ms<250 or mix.cache_size not in range(2,17):return "音频探测与缓存"
 	if mix.voices not in range(1,17) or mix.levels not in range(1,21) or mix.attack_cue>100:return "音量档位"
 	if not mix.tone_peak or mix.tone_peak>127 or mix.pitch_rate<8000 or not mix.tone_ms or not mix.action_ms:return "提示音参数"
 	if not mix.weather_ms or not mix.fade_ms or not mix.fade_to_menu or not mix.preview_ms:return "淡入淡出时间"

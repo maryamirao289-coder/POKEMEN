@@ -42,8 +42,9 @@ func go():
 			var args=OS.get_cmdline_user_args()
 			if args:result.save_png(args[0]+"/portrait-"+str(images-index+1)+".png")
 			index=0
-	assert(images==882 and right==634)
-	print("PASS PORTRAITS ",images," distinct sprites and binary north-coast alpha")
+	var added_right=g.db.dex.filter(func(f):return f.family>=457 and g.db.d.spirits[f.family].faces_right).size()
+	assert(images==1082 and right==634+added_right)
+	print("PASS PORTRAITS ",images," distinct sprites and binary north-coast and tower alpha")
 	g.free()
 	await create_timer(0.2).timeout
 	quit()

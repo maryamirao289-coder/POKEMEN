@@ -119,7 +119,21 @@ func interact(g):
 				var a=FOLK[i-4]
 				var s=a[2 if g.realm.night() else 1]
 				if has(16) and i in [4,6]:s="今早回来的船给我们带了满筐银鱼。杏子终于能把锅还给厨房啦。"
-				talk(g,a[0],[s])
+				var lines=[s]
+				var tower=g.tower
+				if tower.ending:
+					var epilogue=[
+						["我把新航线刻在灯罩内侧了。灯一亮，整面墙都是海图。","每到幼鲸洄游那周，我都给西堤那盏灯套上一层蓝布。"],
+						["最后一班船现在会压低汽笛，听领航鲸报平安。","船长们约好了，见到第一头幼鲸，就抛锚等潮。"],
+						["阿澄教我用空拍数船，一声长钟、一声短钟，然后听海。","那声短哨我也学会了。昨天吹给海听，竟有两声回答！"],
+						["今年我在码头种了一排风向草。远航的人隔海就能看见风向。","鲸群回来的那天，屋顶的月光花全开了。"]]
+					lines.append(epilogue[i-4][tower.ending-1])
+				elif i==6 and g.badges:
+					if tower.best>=15:lines.append("阿澄把瓷铃带到天台了。风正大，去陪她走最后几层吧。")
+					elif tower.best>=10:lines.append("从海底到塔顶都是根须。那些鲸鸣，真是花园里传出来的吗？")
+					elif tower.best>=5:lines.append("原来值班簿还在。去工坊找明炉问一问那根钟舌吧。")
+					else:lines.append("昨晚旧雾钟响了三长两短。按 F 去回声钟塔，阿弥在泵房等你。")
+				talk(g,a[0],lines)
 				return
 	match c:
 		"s":

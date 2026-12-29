@@ -30,6 +30,21 @@ func battle():
 	for turn in 160:
 		if g.mode!="battle":break
 		if g.picker=="替补":
+			# Use the manual picker and the visible matchup, not party order.
+			var best_score=-1.0
+			for i in g.party().size():
+				var ally=g.units[i]
+				if not ally.hp or i==g.active:continue
+				var incoming=0.0
+				for move in g.enemy.moves:
+					var skill=g.db.d.skills[move]
+					if skill.power:incoming=maxf(incoming,g.db.factor(skill.element,ally))
+				for move in ally.moves:
+					var m=g.db.d.skills[move]
+					var score=g.Combat.damage(g.db,ally,g.enemy,m)*m.accuracy/maxf(incoming,0.5)
+					if score>best_score:
+						best_score=score
+						g.cursor=i
 			press(KEY_ENTER)
 			continue
 		var u=g.lead()
@@ -104,6 +119,7 @@ func training_pair():
 	return best
 
 func train(z,level,size_required=1):
+	level=mini(level,g.db.command_limit)
 	travel(z)
 	var pair=training_pair()
 	assert(not pair.is_empty(),"no grass at %d"%z)

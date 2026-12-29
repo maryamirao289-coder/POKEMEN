@@ -41,7 +41,7 @@ func open(g):
 		site=g.db.d.omens[g.choice if origin=="omens" else g.summon]
 		group=[site.species]
 		kind="试炼" if g.db.legendary(site.species) else "收服"
-		level=site.level
+		level=g.Progress.trial_level(g,site)
 	elif trainer>=0:
 		group=g.realm.TRAINERS[trainer].roster.duplicate()
 		level=g.realm.match_level
@@ -73,7 +73,7 @@ func load_opponent(g):
 	shown=[]
 	if kind=="试炼":
 		challenge=db.trials[id]
-		tip=challenge.hint
+		tip="蓄势 %d%% · %s · 补给 %d 次"%[challenge.charge_hp,g.Combat.Trial.response(challenge),challenge.supplies]
 		ability=g.Combat.Trial.description(challenge)
 		target.moves=challenge.roster.duplicate()
 		target.energy=challenge.energy

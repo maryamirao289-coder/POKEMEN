@@ -27,7 +27,7 @@ func open():
 		s.dispatch(games[i],"local_guest" if i else "local_test")
 		var prefix="user://windbell_local2_" if i else "user://windbell_"
 		assert(s.net.identity.path==prefix+"online.json")
-		assert(s.book.path==prefix+"league20.json" and not s.book.locked and not s.net.identity.locked)
+		assert(s.book.path==prefix+"league21.json" and not s.book.locked and not s.net.identity.locked)
 		if not profiles:s.net.identity.avatar=1+i*2
 		s.net.address=url
 		s.net.login(s)
@@ -71,7 +71,7 @@ func run():
 		printerr("FAIL not isolated")
 		quit(1)
 		return
-	assert(not FileAccess.file_exists("user://windbell_online.json") and not FileAccess.file_exists("user://windbell20.json"))
+	assert(not FileAccess.file_exists("user://windbell_online.json") and not FileAccess.file_exists("user://windbell21.json"))
 	host=load("res://systems/online/server.gd").new()
 	var db=load("res://systems/catalog.gd").new()
 	var ledger=work.path_join("season-test.jsonl")
@@ -114,6 +114,6 @@ func run():
 		assert(FileAccess.file_exists(s.net.identity.path+".bak"))
 	release()
 	host.stop()
-	assert(not FileAccess.file_exists("user://windbell20.json"))
+	assert(not FileAccess.file_exists("user://windbell21.json"))
 	print("PASS two persistent production accounts sharing one isolated app-data folder, custom rosters, distinct ratings, new host and clients, no adventure saves")
 	quit()

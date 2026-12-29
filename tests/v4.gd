@@ -17,8 +17,8 @@ func go():
 		assert(g.units.size()==i+2)
 		var u=g.units[-1]
 		assert(u.id==i and u.uid==i+2)
-		for link in db.pools[i]:
-			if link.level<=7:
+		for link in db.pool_for(u):
+			if link.level<=db.battle_level(u):
 				assert(db.equip(u,1,link.move))
 				assert(u.moves.size()==4)
 		g.events.clear()
@@ -76,8 +76,8 @@ func go():
 	g.free()
 	for ext in ["",".bak"]:DirAccess.remove_absolute(ProjectSettings.globalize_path(file+ext))
 	boot()
-	g.Saves.migrate(g,[2,[0,1,2],[40,40,40],[3,3,2],[0,0,0],1,true,false,0,10,9,0])
-	assert(g.lead().id==9 and g.badges==1)
+	assert(g.Saves.validate(g,[2,[0,1,2],[40,40,40],[3,3,2],[0,0,0],1,true,false,0,10,9,0])==null)
+	assert(g.units.is_empty() and not g.badges)
 	g.free()
 	for ext in ["",".bak"]:
 		if FileAccess.file_exists(file+ext):DirAccess.remove_absolute(ProjectSettings.globalize_path(file+ext))

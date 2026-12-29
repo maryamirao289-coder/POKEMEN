@@ -1,6 +1,7 @@
 extends RefCounted
 # Separate from adventure saves and title checkpoints. Failed writes never
 # replace the last valid profile, and practice can still be played read-only.
+const FILENAME="league21.json"
 const SCHEMA=2
 const MAX_BYTES=65536
 const TYPES=["练习","同机","局域","杯赛","公网","排位"]

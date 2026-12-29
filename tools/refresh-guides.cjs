@@ -7,6 +7,10 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const data = JSON.parse(read('data/balance.json'))
 const check = process.argv.includes('--check')
 const version = read('project.godot').match(/^config\/version="([^"]+)"/m)[1]
+// Offline guides provide route and battle information. Keep story beats in game.
+data.clockfloors = data.clockfloors.map(({script, clue, reply, pattern, ...floor}) => floor)
+data.clockchapters = data.clockchapters.map(({intro, ending, ...chapter}) => chapter)
+const towerFamilies = new Set(data.clockwild.map(w => w.species))
 const rows = data.spirits.map(s => {
   const n = String(s.id + 1).padStart(3, '0')
   const forms = data.forms.filter(f => f.family === s.id)
@@ -20,8 +24,8 @@ const rows = data.spirits.map(s => {
   const fossil = data.relics.find(r=>r.species===s.id)
   const kind = fossil ? '成长 · 复原' : data.trials.some(t => t.species === s.id) ? '神兽' : s.evolve ? '成长' : '珍稀'
   const zone = data.encounters.find(r=>r.species===s.id)?.zone
-  const region = zone>=data.tour[0].origin?'tour':fossil||zone>=data.caravan[0].origin?'sand':zone>=data.waterway[0].origin?'river':zone>=data.railway[0].origin?'rail':zone>=data.mailrun[0].origin?'new':'old'
-  return {id:s.id, images, lv:s.evolve, kind,region, type:[s.primary, s.secondary].filter(t => t !== '-').join(' / ')}
+  const region = zone==null&&towerFamilies.has(s.id)?'clock':zone>=data.tour[0].origin?'tour':fossil||zone>=data.caravan[0].origin?'sand':zone>=data.waterway[0].origin?'river':zone>=data.railway[0].origin?'rail':zone>=data.mailrun[0].origin?'new':'old'
+  return {id:s.id, images, lv:s.evolve, kind,region,tower:towerFamilies.has(s.id),type:[s.primary, s.secondary].filter(t => t !== '-').join(' / ')}
 })
 function write(file, source, values) {
   const html = read(source).replaceAll('\r\n','\n')
@@ -42,7 +46,7 @@ const artwork = {
     return encode('scenery/tile-'+(desert?73:53)+'-'+String(icon).padStart(2,'0')+'.png')
   }),
   spirits: Object.fromEntries(rows.flatMap(r=>r.images).map(f=>[f.id,f.src])),
-  covers: Object.fromEntries([...new Set(data.scores.map(r=>r.cover).concat(Array.from({length:28},(_,i)=>i),data.fishways.map(x=>x.backdrop),data.railstops.map(x=>x.backdrop),data.ruins.map(x=>x.backdrop),data.venues.map(x=>x.backdrop),data.grounds.map(x=>x.backdrop)))].map(k=>[k,encode('panoramas/scene-'+String(k).padStart(2,'0')+'.png')])),
+  covers: Object.fromEntries([...new Set(data.scores.map(r=>r.cover).concat(Array.from({length:28},(_,i)=>i),data.fishways.map(x=>x.backdrop),data.railstops.map(x=>x.backdrop),data.ruins.map(x=>x.backdrop),data.venues.map(x=>x.backdrop),data.grounds.map(x=>x.backdrop),data.clockchapters.map(c=>c.scene)))].map(k=>[k,encode('panoramas/scene-'+String(k).padStart(2,'0')+'.png')])),
   icons: Object.fromEntries([...new Set(data.items.map(i=>i.sheet+'-'+String(i.icon).padStart(2,'0')))].map(k=>[k,encode('scenery/tile-'+k+'.png')]))
 }
 write('docs/野外手册.html', 'tools/guide-field.html', {...data,artwork})

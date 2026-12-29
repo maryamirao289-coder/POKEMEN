@@ -140,6 +140,7 @@ func seek_item(g,item):
 	if item.category!="素材":
 		g.panels.subpage(g,"shop",item.id,g.member)
 		return
+	if g.tower.menu_return:g.note="请先离开钟塔再寻路";return
 	var index=item.value-1
 	var zone=g.db.sources[index].zone
 	var why=g.post.gate(g,zone)

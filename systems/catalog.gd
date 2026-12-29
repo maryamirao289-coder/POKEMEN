@@ -1,6 +1,11 @@
 extends RefCounted
 var d
 var pools={}
+var adventure_pools={}
+var outfit={}
+var command_limit=50
+var command_hint=""
+var unlocked_moves=[]
 var chart={}
 var survey_pools={}
 var areas={}
@@ -37,6 +42,8 @@ var balls=[]
 var books={}
 var gear={}
 var habitats={}
+var clock_pool={}
+var clock_families={}
 var remedies={}
 var economy
 var omens={}
@@ -101,6 +108,17 @@ func _init(compiled=null):
 		if not pools.has(a.species):pools[a.species]=[]
 		pools[a.species].append(a)
 	for pool in pools.values():pool.sort_custom(func(a,b):return a.level<b.level or (a.level==b.level and a.id<b.id))
+	# Enemy and competitive pools stay independent of partner progression.
+	for row in d.outfit:outfit[row.item]=row
+	for row in d.mentorship:
+		if row.species not in adventure_pools:adventure_pools[row.species]=pools[row.species].duplicate(true)
+		var pool=adventure_pools[row.species]
+		for link in pool:
+			if link.move==row.move:link.level=row.level
+		pool.append({"id":d.learn.size()+row.id,"move":row.basic,"level":1,"species":row.species})
+	for pool in adventure_pools.values():
+		pool.sort_custom(func(a,b):return a.level<b.level or (a.level==b.level and a.id<b.id))
+	command_limit=d.command[0].limit_lv
 	for e in d.encounters:
 		if e.zone>=tour.origin:tour_families[e.species]=e.zone
 		elif e.zone>=sand.origin:sand_families[e.species]=e.zone
@@ -110,6 +128,12 @@ func _init(compiled=null):
 		if not areas.has(e.zone):areas[e.zone]=[]
 		areas[e.zone].append(e)
 		habitats[e.species].append({"node":e.zone,"weight":e.weight,"low":e.low,"high":e.high})
+	for site in d.clockfloors:clock_pool[site.id]=[]
+	for wild in d.clockwild:
+		clock_pool[wild.floor_id].append(wild)
+		clock_families[wild.species]=wild.floor_id
+		var section=d.clockfloors[wild.floor_id].chapter
+		habitats[wild.species].append({"node":d.clockchapters[section].scene,"tower":wild.floor_id,"weight":wild.weight,"low":wild.low,"high":wild.high})
 	for relic in d.relics:
 		fossils[relic.species]=relic.id
 		habitats[relic.species].append({"node":sand.origin+relic.id,"fossil":relic.id,"weight":0,"low":relic.level,"high":relic.level})
@@ -196,15 +220,34 @@ func reset(u):
 	u.duration=0
 	u.sky=""
 	u.erase("awakened")
+	u.erase("windup")
+	u.erase("charged")
+	u.erase("participated")
 	u.barrier=false
 	u.boss=false
 	u.fresh=true
 	u.mark=""
 	u.pass_guard=false
+func battle_level(u):
+	if not u.get("enrolled",false):return u.lv
+	return mini(u.lv,u.get("limit_override",command_limit))
+
+func pool_for(u):
+	return adventure_pools.get(u.id,pools[u.id])
+
+func recruit(u):
+	reset(u)
+	u.enrolled=true
+	u.moves=suggested(u)
+	u.hp=stat(u,0)
+	return u
+
 func known(u):
 	var list=[]
-	for row in pools[u.id]:
-		if row.level<=u.lv:list.append(row.move)
+	var level=battle_level(u)
+	var pool=pool_for(u) if u.get("enrolled",false) else pools[u.id]
+	for row in pool:
+		if row.level<=level:list.append(row.move)
 	for mid in u.get("books",[]):
 		if mid not in list:list.append(mid)
 	return list
@@ -235,17 +278,23 @@ func needed(u):
 func stat(u,i):
 	if u.has("league_stats"):return u.league_stats[i]
 	var s=d.spirits[u.id]
-	var lv=d.growth[u.lv-1]
+	var level=battle_level(u)
+	var lv=d.growth[level-1]
+	var advanced=int(evolved(u) and (not u.get("enrolled",false) or level>=s.evolve))
 	var field_name=["hp","atk","defense","magic","resist","speed"][i]
 	var n=s[field_name]
 	var talent=potential[s.role]
-	var extra_stat=talent[field_name] if u.lv>=talent.level else 0
+	var extra_stat=talent[field_name] if level>=talent.level else 0
 	var bonus=0
 	if u.gear in gear and field_name in gear[u.gear]:bonus=d.items[u.gear].value
 	if not i:
 		var extra=d.campaign[0].guard+trials[u.id].hp if u.id in trials else stats.boss_hp
-		return extra_stat+stats.hp_base+roundi(n*stats.hp_pct/100.0)+lv.hp+u.iv[i]+int(evolved(u))*stats.evo_hp+int(u.boss)*extra
-	return extra_stat+stats.stat_base+roundi(n*stats.stat_pct/100.0)+lv.stat+u.iv[i]+int(evolved(u))*stats.evo_stat+bonus
+		return extra_stat+stats.hp_base+roundi(n*stats.hp_pct/100.0)+lv.hp+u.iv[i]+advanced*stats.evo_hp+int(u.boss)*extra
+	var raw=extra_stat+stats.stat_base+roundi(n*stats.stat_pct/100.0)+lv.stat+u.iv[i]+advanced*stats.evo_stat
+	if bonus and u.get("enrolled",false):
+		var curve=outfit[u.gear]
+		bonus=clampi(roundi(raw*curve.percent/100.0),bonus,curve.cap)
+	return raw+bonus
 func factor(element,v):
 	var s=d.spirits[v.id]
 	return affinity(element,s.primary,s.secondary)

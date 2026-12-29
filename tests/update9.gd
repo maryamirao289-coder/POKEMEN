@@ -118,6 +118,6 @@ func go():
 	techniques()
 	gear()
 	capture()
+	print("PASS UPDATE9 24 moves / ",g.db.dex.size()*4," form-ball pairs / ",g.db.d.spirits.size()*12," book checks / 20 recipe costs / 4 gear sets in 3 leagues / page 4")
 	g.free()
-	print("PASS UPDATE9 24 moves / 3528 form-ball pairs / 5484 book checks / 20 recipe costs / 4 gear sets in 3 leagues / page 4")
 	quit()

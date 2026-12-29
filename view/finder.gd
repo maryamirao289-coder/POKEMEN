@@ -65,9 +65,7 @@ func info(a):
 	fit(source,307,113,152,9,RUST if warn else TEAL)
 	var cost="持有 %d 金币"%g.coins
 	if f.books():
-		var skill=db.d.skills[a.value]
-		cost="当前伙伴可学习" if not g.Inventory.reason(g,a.id,g.member,false) else "在背包按 T 可找适用伙伴"
-		if not db.book_ok(g.units[g.member],skill.id):cost=skill.element+"属性伙伴可学   ·   入包后按 T"
+		cost=db.title(g.units[g.member])+" · "+g.Inventory.study_hint(db,g.units[g.member],a.value)
 	fit(cost,307,127,152,9,MUTED)
 	var related=f.related.size()
 	if related:
@@ -110,6 +108,6 @@ func draw():
 	if f.books() and f.entries.size() and f.entries.size()<=f.COLUMNS*2:
 		fit("带星标的技能书已在背包中。",18,146,266,10,TEAL)
 		fit("按 H 核对学习条件。按 T 可以切换到适用的伙伴。",18,165,267,9,MUTED)
-		fit("学会的招式保留在配招页，按 K 选入四个携带位。",18,181,267,9,MUTED)
+		fit("商店或工坊按 V 试配，可先看自学等级和替换效果。",18,181,267,9,MUTED)
 	var hint="Tab 分类    T 筛选    方向键选择    R 换关联配方    再点选中项查看"
 	fit(g.note if g.note else hint,240,265,456,9,GOLD if g.note else PAPER,true)

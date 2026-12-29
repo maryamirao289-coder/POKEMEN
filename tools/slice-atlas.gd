@@ -39,7 +39,7 @@ const SIZES={
 	74:[[48,36],[45,39],[43,33],[41,31],[25,20],[16,30],[29,15],[27,25],[24,19],[16,20],[16,30],[31,24],[28,30],[30,24],[20,26],[22,20]]
 }
 
-func find_shapes():
+func find_shapes(count):
 	var queue=PackedInt32Array()
 	queue.resize(width*height)
 	owner.resize(width*height)
@@ -88,7 +88,7 @@ func find_shapes():
 			main.parts.append(b.id)
 			main.bounds=main.bounds.merge(b.bounds)
 			main.area+=b.area
-	for i in 16:
+	for i in count:
 		if not slots.has(i) or slots[i].area<threshold:
 			printerr("Sheet ",sheet," cannot identify cell ",i)
 			return {}
@@ -198,18 +198,19 @@ func sprite(blob,i):
 					if raw[j].x<0:outline=true;break
 			if outline and color.length()>145:color=ink
 			img.set_pixelv(Vector2i(x,y)+origin,Color(color.x/255,color.y/255,color.z/255))
-	# The game mirrors opponents, so the exported default faces right.
-	if not scenery:img.flip_x()
+	# Atlas 101 onwards is drawn facing right already.
+	if not scenery and sheet<101:img.flip_x()
 	return img
 
 func _initialize():
 	var args=OS.get_cmdline_user_args()
 	if not args.size() or not args[0].is_valid_int():quit(1);return
 	sheet=int(args[0])
-	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54) and sheet not in range(61,76) and sheet not in range(81,92):quit(1);return
-	scenery=sheet in range(9,17) or sheet in range(49,54) or sheet in range(70,76) or sheet>=87
+	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54) and sheet not in range(61,76) and sheet not in range(81,92) and sheet not in range(101,114):quit(1);return
+	scenery=sheet in range(9,17) or sheet in range(49,54) or sheet in range(70,76) or sheet in range(87,92)
 	var path_name=SHEET%sheet
-	if sheet>=81:path_name="res://art-source/aurora/aurora-%02d.png"%(sheet-80)
+	if sheet>=101:path_name="res://art-source/tower/tower-%02d.png"%(sheet-100)
+	elif sheet>=81:path_name="res://art-source/aurora/aurora-%02d.png"%(sheet-80)
 	elif sheet>=61:path_name="res://art-source/sand/sand-%02d.png"%(sheet-60)
 	elif sheet>=41:path_name="res://art-source/river/river-%02d.png"%(sheet-40)
 	elif sheet>=31:path_name="res://art-source/rail/rail-%02d.png"%(sheet-30)
@@ -221,7 +222,9 @@ func _initialize():
 	pixels=source.get_data()
 	cell_size=Vector2(width,height)/4.0
 	threshold=width*height/500
-	var cells=find_shapes()
+	# The bottom half of the final atlas contains objects, not creatures.
+	var count=8 if sheet==113 else 16
+	var cells=find_shapes(count)
 	if cells.is_empty():quit(1);return
 	var list=FileAccess.open("res://design/spirits.csv",FileAccess.READ)
 	list.get_csv_line()
@@ -230,10 +233,11 @@ func _initialize():
 		var row=list.get_csv_line()
 		if row.size()>=3:names[int(row[0])]=[row[1],row[2]]
 	var start=209+(sheet-31)*8 if sheet>=31 else FIRST+(sheet-1)*8
-	if sheet>=81:start=409+(sheet-81)*8
+	if sheet>=101:start=457+(sheet-101)*8
+	elif sheet>=81:start=409+(sheet-81)*8
 	elif sheet>=61:start=337+(sheet-61)*8
 	elif sheet>=41:start=273+(sheet-41)*8
-	if "--write" in args and not scenery and not names.has(start+7):
+	if "--write" in args and not scenery and not names.has(start+count/2-1):
 		printerr("Missing species definitions")
 		quit(1)
 		return
@@ -241,7 +245,7 @@ func _initialize():
 	var extent=98 if sheet in [9,71,89] else 54 if scenery else SIZE
 	var preview=Image.create_empty(4*extent,4*extent,false,Image.FORMAT_RGBA8)
 	preview.fill(Color("abcbbf"))
-	for i in 16:
+	for i in count:
 		var slot=cells[i]
 		var img=sprite(slot,i)
 		var dest=Vector2i(i%4,i/4)*extent

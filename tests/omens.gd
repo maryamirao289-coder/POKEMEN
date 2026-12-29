@@ -4,7 +4,7 @@ func go():
 	boot()
 	key(KEY_SPACE)
 	clear_text()
-	assert(g.db.dex.size()==882 and g.db.number(g.lead())==1)
+	assert(g.db.dex.size()==1082 and g.db.number(g.lead())==1)
 	key(KEY_I)
 	key(KEY_ENTER)
 	assert(g.choice==1 and g.db.dex[1].advanced)
@@ -87,6 +87,10 @@ func go():
 			key(KEY_ENTER)
 			assert(g.mode=="map")
 	var starter=g.units[0]
+	var stamps=g.realm.defeated
+	g.realm.defeated=g.realm.TRAINERS.keys()
+	g.Progress.sync_command(g)
+	assert(g.db.command_limit==50)
 	var threshold=g.db.d.spirits[starter.id].evolve
 	for level in [threshold-1,49]:
 		starter.lv=level
@@ -96,6 +100,7 @@ func go():
 		clear_text()
 		assert(starter.lv==level+1 and starter.species==2 and g.db.evolved(starter))
 	assert(starter.xp==0 and g.db.needed(starter)==0)
+	g.realm.defeated=stamps
 	g.save_game()
 	g.free()
 	boot()

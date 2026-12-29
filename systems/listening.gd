@@ -1,5 +1,6 @@
 extends RefCounted
 const Layout=preload("res://view/layout.gd")
+const RECONNECT=Rect2(298,13,84,22)
 var showing=false
 var focus=0 # 0 track list, 1-3 mixers
 var disc=0
@@ -9,6 +10,7 @@ var dragging=-1
 func open(g):
 	showing=true
 	dragging=-1
+	g.audio.probe_output(true)
 	focus=0
 	disc=g.audio.choose(g)
 	first=disc/Layout.LISTEN_PAGE*Layout.LISTEN_PAGE
@@ -91,6 +93,7 @@ func input(g,e):
 				step(g,-n)
 			MOUSE_BUTTON_LEFT:
 				if Layout.LISTEN_CLOSE.has_point(p):close(g)
+				elif RECONNECT.has_point(p):g.audio.reconnect()
 				elif Layout.LISTEN_PREV.has_point(p):page(g,-1)
 				elif Layout.LISTEN_NEXT.has_point(p):page(g,1)
 				elif Layout.LISTEN_RESET.has_point(p):reset(g)
@@ -117,6 +120,7 @@ func input(g,e):
 	var k=e.keycode
 	if e.echo and k not in [KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:return
 	if k in [KEY_ESCAPE,KEY_R]:close(g);return
+	if k==KEY_F5:g.audio.reconnect();return
 	if k==KEY_TAB:
 		focus=wrapi(focus+(-1 if e.shift_pressed else 1),0,4)
 		return

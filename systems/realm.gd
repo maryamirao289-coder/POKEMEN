@@ -188,6 +188,7 @@ func interact(g,action):
 		if won and not g.story.finished:
 			g.story.talk(g,a.npc,["这枚胜印是你的了。等星台恢复平静，我们再来一次进阶切磋！"])
 		else:
+			g.Progress.sync_command(g)
 			pending=g.zone
 			match_level=level_for(g,g.zone)
 			var intro="又见面了。我按你队伍的水平做了准备。带好主力吧！" if won else a.intro
@@ -198,17 +199,25 @@ func interact(g,action):
 func scaled_level(g,z):
 	var cfg=g.db.training
 	var best=1
-	for u in g.party():best=maxi(best,u.lv)
+	for u in g.party():best=maxi(best,g.db.battle_level(u))
+	var rank=g.db.d.discipline[0]
+	if z not in defeated:
+		return maxi(TRAINERS[z].level,best-rank.rank_offset)
 	return maxi(TRAINERS[z].level,clampi(best+cfg.rematch_step,cfg.rematch_min,cfg.rematch_max))
 
 func level_for(g,z):
-	return scaled_level(g,z) if z in defeated else TRAINERS[z].level
+	var auto_rank=g.story.finished and g.Progress.best_level(g)-TRAINERS[z].level>=g.db.d.discipline[0].rank_gap
+	if z in defeated or auto_rank:return scaled_level(g,z)
+	# Early side-route access stays playable even before the Star Dragon.
+	if z>=g.db.mail.origin:
+		return mini(TRAINERS[z].level,g.db.command_limit-g.db.d.discipline[0].regional_gap)
+	return TRAINERS[z].level
 
 func can_scale(g):
 	return pending>=0 and g.story.finished and TRAINERS[pending].level<scaled_level(g,pending)
 
 func challenge_heading():
-	return TRAINERS[pending].npc+"  ·  Lv."+str(match_level)+("  ·  进阶" if match_level>TRAINERS[pending].level else "")
+	return TRAINERS[pending].npc+"  ·  Lv."+str(match_level)+("  ·  进阶" if match_level>TRAINERS[pending].level else "  ·  徽章同步" if match_level<TRAINERS[pending].level else "")
 
 func toggle_scale(g):
 	if not can_scale(g):return

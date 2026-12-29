@@ -101,7 +101,7 @@ func tracking():
 			if db.d.fishways[z-db.river.origin].duel:required=true
 		elif z>=db.rail.origin and db.d.railstops[z-db.rail.origin].duel:required=true
 		if z in g.realm.TRAINERS and z not in g.realm.defeated and required:
-			info+="   对手 Lv.%d   首发 Lv.%d"%[g.realm.TRAINERS[z].level,g.lead().lv]
+			info+="   对手 Lv.%d   首发 Lv.%d"%[g.realm.TRAINERS[z].level,g.db.battle_level(g.lead())]
 		fit(info,215,173,236,9,TEAL)
 	elif target:fit("区域   "+nav.place(g,target[0]),215,173,235,9,TEAL)
 	r(212,187,240,27,SOFT if complete else GOLD)

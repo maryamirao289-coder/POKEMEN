@@ -1,31 +1,101 @@
 extends RefCounted
 
-# Grant each travelling partner its share. High-level partners earn less in
-# the early fields. Optional exploration pays a fixed amount to everyone.
+# Derive authority only from permanent story progress. Holding or releasing a
+# high-level partner cannot move this limit. Regional stamps count only once.
+static func sync_command(g,loading=false):
+	var db=g.db
+	var before=db.command_limit
+	var stops=[g.post.stamps,g.rail.stops,g.river.count(g.river.opened),g.sand.count(g.sand.opened),g.tour.count(g.tour.played)]
+	# The northern route has fewer stops. Compare completion fractions.
+	var reach=stops.max()
+	reach=maxi(reach,roundi(float(stops[-1])*g.db.d.isles.size()/g.db.d.venues.size()))
+	var marks=g.realm.defeated.size()+g.story.bells.size()+stops.reduce(func(total,n):return total+n,0)
+	var cap=db.d.command[0].limit_lv
+	for row in db.d.command:
+		if row.duels>g.realm.defeated.size() or row.badges>g.badges or row.star>int(g.story.finished) or row.bells>g.story.bells.size() or row.marks>marks or row.reach>reach:continue
+		cap=maxi(cap,row.limit_lv)
+	var hint="已达最高驾驭等级"
+	var next_level=db.d.growth.size()+1
+	for row in db.d.command:
+		if row.limit_lv<=cap or row.limit_lv>=next_level:continue
+		if row.reach and reach<row.reach:continue
+		var goal="取得风铃徽章" if g.badges==0 else "取得月影徽章"
+		if row.badges>g.badges:pass
+		elif row.star and not g.story.finished:goal="击败星龙"
+		elif row.bells>g.story.bells.size():goal="古铃共鸣 %d/%d"%[g.story.bells.size(),row.bells]
+		elif row.duels>g.realm.defeated.size():goal="训练师首胜 %d/%d"%[g.realm.defeated.size(),row.duels]
+		elif row.marks>marks:goal="胜印·古铃·站点 %d/%d"%[marks,row.marks]
+		else:continue
+		next_level=row.limit_lv
+		hint=goal+" → Lv.%d"%next_level
+	db.command_hint=hint
+	if cap==before and not loading:return false
+	db.command_limit=cap
+	db.unlocked_moves.clear()
+	for u in g.units:
+		if not u.get("enrolled",false):continue
+		if not loading and u.lv<=mini(before,cap):continue
+		var full=db.stat(u,0)
+		if not loading and cap>before and u in g.party():
+			var unlocked=[]
+			for row in db.pool_for(u):
+				if before<row.level and row.level<=db.battle_level(u) and row.move not in u.get("books",[]):
+					unlocked.append(db.d.skills[row.move].name)
+			if unlocked:db.unlocked_moves.append(db.title(u)+" · "+"、".join(unlocked))
+		if not loading:
+			u.limit_override=before
+			var old=db.stat(u,0)
+			u.erase("limit_override")
+			if u.hp>0:u.hp=maxi(1,roundi(float(u.hp)*full/old))
+		u.hp=mini(u.hp,full)
+		var available=db.known(u)
+		if u.moves.any(func(m):return m not in available):u.moves=db.suggested(u)
+	return not loading and cap>before
+
+static func best_level(g):
+	var level=1
+	for u in g.party():level=maxi(level,g.db.battle_level(u))
+	return level
+
+# A lone over-level recruit must not inflate the encounter. Synchronise
+# only when a core of trained partners has outgrown a legendary trial.
+static func trial_level(g,o):
+	if not g.db.legendary(o.species):return o.level
+	var cfg=g.db.d.discipline[0]
+	var team=g.party().map(func(u):return g.db.battle_level(u))
+	if team.size()<cfg.sync_slot:return o.level
+	team.sort()
+	return maxi(o.level,team[-cfg.sync_slot]-cfg.rank_offset)
+
 static func grant_xp(g,amount,source_level=0):
 	var events=[]
 	var db=g.db
 	var cfg=db.training
+	var pay=db.d.discipline[0]
 	var cap=db.d.growth.size()
+	var best=best_level(g)
 	for u in g.party():
 		if u.lv>=cap or amount<=0:continue
+		if u.get("enrolled",false) and u.lv>=db.command_limit:continue
 		var rate=1.0
 		if source_level>0:
-			var extra=clampi((source_level-u.lv)*cfg.catchup,0,cfg.extra_cap)
+			var extra=clampi((best-u.lv-cfg.grace)*pay.catch_up,0,pay.bonus_cap)
 			rate=minf(1.0,(source_level+float(cfg.grace))/u.lv)*(1.0+extra/100.0)
+			if not u.get("participated",false):rate*=pay.reserve_rate/100.0
 		var gain=maxi(1,roundi(amount*rate))
 		g.records.observe(g,u,true)
 		var old=u.lv
 		var learned=[]
 		var was=db.evolved(u)
+		var stop=db.command_limit if u.get("enrolled",false) else cap
 		u.xp+=gain
-		while u.lv<cap and u.xp>=db.needed(u):
+		while u.lv<stop and u.xp>=db.needed(u):
 			u.xp-=db.needed(u)
 			u.lv+=1
 			u.species=db.number(u)
-			if u.lv==cap:u.xp=0
+			if u.lv==stop:u.xp=0
 			if u.hp>0:u.hp=db.stat(u,0)
-			for link in db.pools[u.id]:
+			for link in db.pool_for(u):
 				if link.level==u.lv and link.move not in u.get("books",[]):learned.append(db.d.skills[link.move].name)
 		if old==u.lv:continue
 		g.records.observe(g,u,true)
@@ -39,9 +109,13 @@ static func deliver(g,a):
 	g.coins+=a.coins
 	var held=g.Inventory.receive(g,a.item,a.amount)
 	g.audio.cue(g,"chime")
+	var raised=sync_command(g)
 	var changes=grant_xp(g,a.xp)
 	var summary=("%d 金币、"%a.coins if a.coins else "")+"%s ×%d"%[g.db.d.items[a.item].name,a.amount]+held
-	if a.xp:summary+="、同行经验 +%d"%a.xp
+	if raised:
+		summary+="、徽章上限 Lv.%d"%g.db.command_limit
+		if g.db.unlocked_moves:summary+="（K 可配新招）"
+	if a.xp:summary+="、同行经验 +%d（未达上限）"%a.xp
 	if changes.size():
 		var new_forms=[]
 		for row in changes:
@@ -53,31 +127,46 @@ static func deliver(g,a):
 static func reward(g,caught):
 	var v=g.enemy
 	var cfg=g.db.training
-	var gain=cfg.wild_base+cfg.per_level*v.lv+floori(float(v.lv*v.lv)/cfg.curve)
+	var pay=g.db.d.discipline[0]
+	var legendary=v.boss and g.db.legendary(v.id)
+	var already=legendary and g.db.form_start[v.id] in g.records.bonded
+	if already:
+		for partner in g.party():g.db.reset(partner)
+		g.records.wins+=1
+		g.leave("试炼切磋成功   ·   不重复结缘或发奖")
+		return
+	var original=g.db.omens[v.id].level if legendary else v.lv
+	var level=mini(original,best_level(g)+pay.above)
+	var gain=cfg.wild_base+cfg.per_level*level+floori(float(level*level)/cfg.curve)
 	var money=g.db.rules.wild_coins+v.lv*cfg.coin_scale
+	var was_boss=v.boss
 	var trainer=g.realm.trainer
 	var repeat=trainer in g.realm.defeated
 	if trainer>=0:
 		if g.realm.win(g):return
-		gain=roundi(gain*g.realm.round_index*cfg.trainer_rate/100.0)
+		gain=roundi(gain*g.realm.round_index*pay.first_rate/100.0)
 		money=g.realm.TRAINERS[trainer].coins
 		if repeat:
-			gain=roundi(gain*cfg.repeat_xp/100.0)
+			gain=roundi(gain*pay.repeat_rate/100.0)
 			money=roundi(money*cfg.repeat_coin/100.0)
 	elif v.boss:
-		gain+=cfg.boss_bonus
+		gain=roundi(gain*(pay.legend_rate if g.db.legendary(v.id) else pay.boss_rate)/100.0)
 		money=g.db.rules.boss_coins
+	elif caught:
+		gain=roundi(gain*pay.capture_rate/100.0)
 	g.records.wins+=1
 	g.coins+=money
-	var events=grant_xp(g,gain,v.lv)
+	if was_boss and not legendary:g.story.victory(g)
+	var raised=sync_command(g)
+	var events=grant_xp(g,gain,level)
 	if v.boss and g.db.legendary(v.id):
+		v.lv=original
 		v.erase("awakened")
 		caught=true
 	if caught:
 		v.uid=g.next_uid
 		g.next_uid+=1
-		g.db.reset(v)
-		v.hp=g.db.stat(v,0)
+		g.db.recruit(v)
 		g.units.append(v)
 		g.records.catches+=1
 		g.records.observe(g,v,true)
@@ -85,14 +174,18 @@ static func reward(g,caught):
 			var o=g.db.omens[v.id]
 			if g.omen==o.id:g.omen=-1
 			g.story.after=[o.name+"   /   "+o.ending]
-	elif v.boss:g.story.victory(g)
 	for u in g.party():
 		g.db.reset(u)
-		if not v.boss and trainer<0 and u.hp>0:
+		if not was_boss and trainer<0 and u.hp>0:
 			var limit=g.db.stat(u,0)
 			u.hp=mini(limit,u.hp+ceili(limit*cfg.field_heal/100.0))
 	var kind="收服 "+g.db.title(v) if caught else "守护者挑战成功" if v.boss else "训练师挑战成功" if trainer>=0 else "战斗胜利"
-	g.leave("%s    基础经验 +%d    金币 +%d"%[kind,gain,money])
+	if raised:
+		g.story.after.append("徽章可驾驭至 Lv.%d。%s。"%[g.db.command_limit,g.db.command_hint])
+		for text in g.db.unlocked_moves:g.story.after.append(text+" 已解锁。按 K 配招。")
+	if caught and g.db.battle_level(v)<v.lv:
+		kind+="  原%d→出战%d"%[v.lv,g.db.battle_level(v)]
+	g.leave("%s   基础经验 +%d   金币 +%d"%[kind,gain,money])
 	g.events=events
 	if events.size():
 		g.mode="result"

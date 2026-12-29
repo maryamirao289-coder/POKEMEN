@@ -44,7 +44,9 @@ func draw(panel):
 	paragraph(db.notes[a.id],25,151,203,13,9)
 	r(23,184,206,35,"dbe9d9")
 	var subtitle=""
-	if link.has("omen"):
+	if link.has("tower"):
+		subtitle="钟塔 %d 层    Lv.%d–%d   ·   %d%%"%[link.tower+1,link.low,link.high,link.weight]
+	elif link.has("omen"):
 		var o=db.d.omens[link.omen]
 		subtitle="%s    %s    Lv.%d"%[o.name,o.condition,o.level]
 	elif link.has("fossil"):
@@ -56,7 +58,7 @@ func draw(panel):
 		var where="海钓" if link.node<=-11 else "洞穴" if link.node<0 else "草丛"
 		var weight=link.weight if link.node<0 else db.share(g,link.node,a.id)
 		subtitle="%s    Lv.%d–%d    遭遇占比 %d%%"%[where,link.low,link.high,weight]
-	label(g.guide.place(g,link.node),29,198,10,TEAL)
+	label(db.d.clockfloors[link.tower].name if link.has("tower") else g.guide.place(g,link.node),29,198,10,TEAL)
 	var spots=db.habitats[a.id]
 	if a.evolve and not f.advanced and link.low>=a.evolve:
 		right("幼态可育幼",223,197,8,RUST)
@@ -81,9 +83,11 @@ func draw(panel):
 	if books:
 		var item=books[current]
 		var skill=db.d.skills[db.d.items[item].value]
+		var level=g.Inventory.natural_level(db,{"id":f.family},skill.id)
 		if books.size()<=7:
 			fit("技能书可教给同属性的伙伴",243,153,206,9,SLATE)
-			fit("学习后按 K 配置，最多携带四招",243,168,206,9,SLATE)
+			fit("进入来源按 V 试配，最多携带四招",243,168,206,9,SLATE)
+		fit("Lv.%d 自学"%level if level else "书本限定",301,79,57,8,RUST)
 		fit("%s攻  %d威  %d%%命中  %d能"%[skill.kind,skill.power,skill.accuracy,skill.cost],243,201,134,9,TEAL)
 		fit(db.effect_text(skill),243,215,136,8)
 		panel.btn(Layout.FOLIO_OPEN,"E","背包" if g.bag[item] else "工坊" if item in db.restricted else "商店",GOLD)

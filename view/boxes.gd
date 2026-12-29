@@ -48,7 +48,7 @@ func draw():
 		thumbnail(u.id,24,y+13,0.36,db.evolved(u))
 		fit(db.title(u),39,y+11,60,9)
 		if i==g.active:chip("首发",101,y+1,26,TEAL,PAPER)
-		fit("Lv.%d"%u.lv,39,y+22,35,8,SLATE)
+		fit(g.panels.level_text(db,u),39,y+22,35,8,RUST if db.battle_level(u)<u.lv else SLATE)
 		meter(74,y+17,49,5,float(u.hp)/db.stat(u,0),"c1c4b6","3ba583" if u.hp else RUST)
 		if not u.hp:fit("倒下",100,y+11,25,8,RUST)
 	for i in L.CAPACITY:
@@ -66,7 +66,7 @@ func draw():
 		oval(p.x+19,p.y+16,15,13,Color(accent).lerp(Color(PAPER),0.63))
 		thumbnail(u.id,p.x+19,p.y+15,0.43,db.evolved(u))
 		r(p.x+2,p.y+32,5,7,accent)
-		fit("Lv.%d"%u.lv if u.hp else "倒下",p.x+22,p.y+39,30,8,INK if u.hp else RUST,true)
+		fit(g.panels.level_text(db,u) if u.hp else "倒下",p.x+22,p.y+39,30,8,INK if u.hp and db.battle_level(u)==u.lv else RUST,true)
 		if u.get("favorite",false):star(p.x+5,p.y+5,"e57926")
 		if u.gear>=0:r(p.x+31,p.y+2,5,5,TEAL);r(p.x+32,p.y+3,3,3,MINT)
 	if not b.staging:
@@ -90,7 +90,7 @@ func card(u):
 	fit(db.title(u),388,64,82,11)
 	chip(db.types(u.id),388,70,45,color,INK)
 	if u.get("favorite",false):star(455,76,"ef842c")
-	fit("个体 %04d   ·   Lv.%d"%[u.uid,u.lv],350,98,115,9,TEAL)
+	fit("个体 %04d   ·   %s"%[u.uid,g.panels.level_text(db,u)],350,98,115,9,RUST if db.battle_level(u)<u.lv else TEAL)
 	if b.trait_summary:
 		r(347,103,120,15,INK)
 		fit("能力",352,114,40,8,PAPER)
@@ -142,7 +142,7 @@ func comparison():
 		if not u:continue
 		thumbnail(u.id,p.x+36,p.y+16,0.42,db.evolved(u))
 		fit(db.title(u),p.x+36,p.y+40,69,9,INK,true)
-		fit(("首发  " if i==g.active else "")+("Lv.%d"%u.lv if u.hp else "倒下"),p.x+36,p.y+51,68,8,TEAL if u.hp else RUST,true)
+		fit(("首发  " if i==g.active else "")+(g.panels.level_text(db,u) if u.hp else "倒下"),p.x+36,p.y+51,68,8,TEAL if u.hp else RUST,true)
 	for i in 2:
 		var u=a if not i else c
 		var x=14 if not i else 336
@@ -152,7 +152,7 @@ func comparison():
 		fit("ID %04d"%u.uid,x+72,129,52,8,SLATE)
 		thumbnail(u.id,x+32,159,0.62,db.evolved(u))
 		fit(db.title(u),x+60,148,67,10)
-		fit("Lv.%d"%u.lv,x+60,160,63,9,SLATE)
+		fit(g.panels.level_text(db,u),x+60,160,63,9,SLATE)
 		fit(db.types(u.id),x+60,173,66,9,TEAL)
 		fit("HP %d / %d"%[u.hp,db.stat(u,0)],x+9,196,111,10,TEAL if u.hp else RUST)
 	for i in 6:
@@ -202,7 +202,7 @@ func plans():
 		if i%2==0:r(226,y,227,25,GRASS)
 		thumbnail(u.id,242,y+12,0.33,db.evolved(u))
 		fit(db.title(u),257,y+11,74,9)
-		fit("Lv.%d    %s"%[u.lv,db.types(u.id)],257,y+22,81,8,SLATE)
+		fit("%s    %s"%[g.panels.level_text(db,u),db.types(u.id)],257,y+22,81,8,SLATE)
 		if b.lead==i:chip("首发",335,y+6,28,TEAL,PAPER)
 		elif u.uid not in record.team:chip("补位",335,y+6,28,SLATE,PAPER)
 		right("%d / %d"%[u.hp,db.stat(u,0)] if u.hp else "倒下",447,y+16,9,INK if u.hp else RUST)

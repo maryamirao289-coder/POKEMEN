@@ -12,9 +12,8 @@ func go():
 	legacy.erase("work")
 	legacy.bag.resize(8)
 	legacy.realm.erase("sea")
-	var tmp=FileAccess.open(file,FileAccess.WRITE)
-	tmp.store_string(JSON.stringify(legacy))
-	tmp.close()
+	assert(g.Saves.validate(g,legacy)==null)
+	assert(g.Saves.read(g,file).version==11)
 	g.free()
 	boot()
 	g.db.d.campaign[0].base=100

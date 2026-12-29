@@ -18,7 +18,8 @@ func stats(u,x,y,prior=-1):
 	var color="48bb8a" if ratio>0.5 else "f2a547" if ratio>0.22 else "e65760"
 	banner(x,y,202,48,"fff6db","f5c073" if u.boss else "98caba")
 	r(x+4,y+4,3,11,type_color(db.d.spirits[u.id].primary))
-	fit("%s   Lv.%d"%[db.title(u),u.lv],x+10,y+14,94,10)
+	var lv=db.battle_level(u)
+	fit(db.title(u)+(" Lv.%d"%lv if lv==u.lv else " %d→%d"%[u.lv,lv]),x+10,y+14,94,10,INK if lv==u.lv else "9e3748")
 	chip(db.types(u.id),x+105,y+3,36,INK,PAPER)
 	right("%d/%d"%[u.hp,cap],x+193,y+14,9)
 	label("HP",x+9,y+26,8)
@@ -27,6 +28,9 @@ func stats(u,x,y,prior=-1):
 		var from_px=roundi(168.0*mini(prior,u.hp)/cap)
 		var to_px=roundi(168.0*maxi(prior,u.hp)/cap)
 		if to_px>from_px:r(x+25+from_px,y+20,to_px-from_px,6,"ffb867" if prior>u.hp else "b3ffe7")
+	if u.boss and u.id in db.trials and not u.get("awakened",false):
+		for mark in [db.d.campaign[0].rage] if u.has("charged") or u.get("windup",false) else [db.trials[u.id].charge_hp,db.d.campaign[0].rage]:
+			r(x+25+roundi(168*mark/100.0),y+19,1,8,"7c3947")
 	label("能",x+10,y+40,8)
 	for i in db.rules.energy_max:
 		var px=x+25+i*13
@@ -42,21 +46,30 @@ func context(u,v):
 		var tip=("洞穴" if v.sky=="洞" else v.sky+"天")+"   "+sky.element+" +"+str(sky.percent-100)+"%"
 		banner(364,6,108,19)
 		label(tip,418,19,9,PAPER,true)
-	if g.realm.trainer>=0:
+	if g.tower.fight=="guard":
+		banner(9,57,155,18)
+		fit("钟塔 %d 层   %d / %d   补给余 %d"%[g.tower.floor_id+1,g.tower.wave+1,g.tower.order.size(),g.tower.supplies_left(g)],86,70,142,9,PAPER,true)
+	elif g.realm.trainer>=0:
 		var a=g.realm.TRAINERS[g.realm.trainer]
 		banner(9,57,155,18)
 		fit(a.npc+"   %d / %d"%[g.realm.round_index+1,a.roster.size()],86,70,142,9,PAPER,true)
 	elif v.boss:
 		var trial=g.db.legendary(v.id)
-		var message=("守誓觉醒" if v.get("awakened",false) else "守誓试炼") if trial else "守护者"
+		var awake=v.get("awakened",false)
+		var windup=v.get("windup",false)
+		var message=("守誓觉醒" if awake else "蓄势待发" if windup else "守誓试炼") if trial else "守护者"
 		chip(message,11,58,61,"ad4660",PAPER)
 		if trial:
-			if not v.get("awakened",false):chip("体力 %d%% 觉醒"%g.db.d.campaign[0].rage,74,58,81,INK,PAPER)
 			var row=g.db.trials[v.id]
-			var left=g.Combat.Trial.upcoming(row,g.turn)
-			var next="本回合末" if left==1 else "第 %d 回合末"%(g.turn+left-1) if left else "已发动" if v.get("awakened",false) else "觉醒时"
-			banner(11,75,146,19,"8e4651" if left==1 else "273c55")
-			fit(row.name+"   "+next,84,88,136,9,GOLD,true)
+			var phase="体力 %d%% 蓄势"%row.charge_hp
+			if awake:phase="每 %d 回合触发"%row.final_period
+			elif windup:phase="本回合打断"
+			elif v.has("charged"):phase="体力 %d%% 觉醒"%g.db.d.campaign[0].rage
+			chip(phase,74,58,81,INK,PAPER)
+			var left=g.Combat.Trial.upcoming(row,g.turn,v)
+			var next="本回合末" if left==1 else "第 %d 回合末"%(g.turn+left-1) if left else "觉醒时"
+			banner(11,75,146,19,"8e4651" if left==1 or windup else "273c55")
+			fit("打断 · "+g.Combat.Trial.response(row) if windup else row.name+"   "+next,84,88,136,9,GOLD,true)
 	elif g.Combat.can_catch(g) and not g.playing():
 		banner(9,56,79,20,"235b60" if g.restraint else "803c35")
 		keycap("R",14,70)
@@ -64,8 +77,8 @@ func context(u,v):
 		if g.db.rare(v.id):chip("珍稀异闻",94,59,55,"865990",PAPER)
 		elif g.db.number(v) in g.records.bonded:chip("已收录",94,59,45,"2c6658",PAPER)
 		else:chip("未收录",94,59,45,"415b80",PAPER)
-	if g.zone in g.story.bells:
-		chip("共鸣 +%d 能"%g.db.field.resonance,168,58,59,GOLD,INK)
+	if not g.tower.fight and g.zone in g.story.bells:
+		chip("首发 +%d 能"%g.db.field.resonance,168,58,59,GOLD,INK)
 	for i in g.party().size():
 		var member=g.units[i]
 		r(399+i*12,116,10,5,INK)
@@ -77,7 +90,9 @@ func context(u,v):
 		if u.state:
 			banner(165,126,93,22,"663f50")
 			keycap("C",171,140)
-			label("净露 ×%d"%g.bag[1],216,140,9,PAPER,true)
+			var empty=v.boss and v.id in g.db.trials and not g.Combat.Trial.supplies_left(g)
+			if g.tower.fight=="guard" and not g.tower.supplies_left(g):empty=true
+			label("补给已尽" if empty else "净露 ×%d"%g.bag[1],216,140,9,FADED if empty else PAPER,true)
 
 func preview(u,v,m):
 	var db=g.db
@@ -115,20 +130,29 @@ func commands(u,v):
 	var db=g.db
 	var labels=["换人","战斗补给","收服","离开"]
 	var tips=["主动换人后，对方会行动一次。倒下后替补免费。","H 打开补给，可选择同行伙伴    C 快速使用净露    用药消耗一次行动","收服球已用完，可在商店补充","立即脱离，不消耗道具"]
-	if g.realm.trainer>=0:
+	if g.realm.trainer>=0 or g.tower.fight=="guard":
 		labels[2]="禁止收服"
 		labels[3]="认输"
 		tips[2]="训练师的伙伴不能收服"
 		tips[3]="下次挑战从第一名对手重新开始"
+		if g.tower.fight=="guard":
+			var remaining=g.tower.supplies_left(g)
+			labels[1]="补给 %d/%d"%[remaining,g.tower.supplies(g)]
+			tips[1]="本层守卫战共用补给次数，净露也计入    H 选择道具" if remaining else "本层补给已用完"
 	elif v.boss:
 		labels[2]="试炼" if db.legendary(v.id) else "守护者"
 		tips[2]="击败后自动结缘，低体力时会觉醒" if db.legendary(v.id) else "守护者不能收服"
 		tips[3]="回到地图，可再次发起挑战"
+		if v.id in db.trials:
+			var remaining=g.Combat.Trial.supplies_left(g)
+			labels[1]="补给 %d/%d"%[remaining,db.trials[v.id].supplies]
+			tips[1]="试炼共用补给次数，净露也计入    H 选择道具" if remaining else "本场试炼的补给已用完"
+			tips[2]="F 查看阶段与反制方法    击败后自动结缘"
 	elif g.Combat.bell(g)>=0:
 		var item=g.Combat.best_ball(g)
 		var best=g.Combat.chance(g,item)
 		labels[2]="收服 %d%%"%best
-		tips[2]="当前最高 %d%%  ·  %s    B 选球    R 定位推荐    失败会遭到反击"%[best,db.d.items[item].name]
+		tips[2]="%s %d%%   原 Lv.%d   入队出战 Lv.%d   B 选球   R 定位推荐"%[db.d.items[item].name,best,v.lv,mini(v.lv,db.command_limit)]
 		if g.choice<4:
 			var skill=db.d.skills[u.moves[g.choice]]
 			var after=v.hp-g.Combat.damage(db,u,v,skill)
@@ -156,7 +180,9 @@ func commands(u,v):
 		var m=db.d.skills[u.moves[i]] if i<4 else {}
 		var selected=g.choice==i
 		var shade=type_color(m.element) if i<4 else "82b8c4"
-		var dim=u.energy<m.cost if i<4 else (i==6 and (v.boss or g.realm.trainer>=0 or g.Combat.bell(g)<0)) or (i==5 and not db.d.remedies.any(func(a):return g.bag[a.item]>0))
+		var dim=u.energy<m.cost if i<4 else (i==6 and (not g.Combat.can_catch(g) or g.Combat.bell(g)<0)) or (i==5 and not db.d.remedies.any(func(a):return g.bag[a.item]>0))
+		if i==5 and v.boss and v.id in db.trials and not g.Combat.Trial.supplies_left(g):dim=true
+		if i==5 and g.tower.fight=="guard" and not g.tower.supplies_left(g):dim=true
 		var ink=INK if selected else "93a9b7" if dim else PAPER
 		r(x+1,y,112,25,GOLD if selected else "3f657a")
 		r(x,y+1,114,23,GOLD if selected else "3f657a")
@@ -179,7 +205,9 @@ func inspect(u,v):
 		var unit=u if not i else v
 		var x=34+210*i
 		var color=MINT if not i else "ffc4a3"
-		fit(("我方  " if not i else "对方  ")+db.title(unit)+"   "+db.types(unit.id),x+4,54,196,10,color)
+		var level="  Lv.%d"%unit.lv
+		if db.battle_level(unit)<unit.lv:level="  徽章 %d→%d"%[unit.lv,db.battle_level(unit)]
+		fit(("我方  " if not i else "对方  ")+db.title(unit)+"  "+db.types(unit.id)+level,x+4,54,196,10,color)
 		var status=states(unit)
 		label(status if status else "状态良好",x+4,70,9,PAPER)
 		for j in 3:
@@ -199,13 +227,17 @@ func inspect(u,v):
 		fit(db.effect_text(m),252,y,186,9,GOLD)
 	r(38,211,404,1,"466079")
 	var sky=db.skies.get(v.sky)
-	fit("场地  "+v.sky+"   "+sky.element+"系伤害 +%d%%"%[sky.percent-100]+"    先制优先，其次看速度。同速随机先手。",38,227,403,9,PAPER)
 	if v.boss and v.id in db.trials:
 		var row=db.trials[v.id]
-		var tip=g.Combat.Trial.description(row)
-		if row.period and not v.get("awakened",false):tip+="同回合优先觉醒。"
-		fit(row.name+"   "+tip,38,243,403,9,GOLD)
-	else:fit("预览按当前状态与普通命中计算。双方先后手、暴击和状态变化会影响结果。",38,243,403,9,FADED)
+		var tip="%d%% 蓄势，下一回合用%s打断。%d%% 觉醒后每 %d 回合触发。"%[row.charge_hp,g.Combat.Trial.response(row),db.d.campaign[0].rage,row.final_period]
+		if v.get("awakened",false):tip=row.hint
+		elif v.get("windup",false):tip="本回合用"+g.Combat.Trial.response(row)+"打断，清空敌方能量与强化。失败则敌方满能、结盾、强攻。"
+		elif v.has("charged"):tip="%d%% 觉醒时结盾、满能、强攻。此后每 %d 回合触发。"%[db.d.campaign[0].rage,row.final_period]
+		fit(row.name+"   "+g.Combat.Trial.description(row,v.get("awakened",false))+"   阶段转换优先。",38,227,403,9,PAPER)
+		fit(tip,38,243,403,9,GOLD)
+	else:
+		fit("场地  "+v.sky+"   "+sky.element+"系伤害 +%d%%"%[sky.percent-100]+"    先制优先，其次看速度。同速随机先手。",38,227,403,9,PAPER)
+		fit("预览按当前状态与普通命中计算。双方先后手、暴击和状态变化会影响结果。",38,243,403,9,FADED)
 
 func selector():
 	var balls=g.picker=="收服"
@@ -216,7 +248,13 @@ func selector():
 	var title="选择收服球" if balls else "请选择接替伙伴" if g.picker=="替补" else "更换出战伙伴"
 	if bag:title="战斗补给"
 	if treat:title=g.db.d.items[g.remedy].name+" · 选择伙伴"
-	label(title,85,38,12,GOLD)
+	if balls:title="入队出战 Lv.%d"%mini(g.enemy.lv,g.db.command_limit)
+	var shared=bag and (g.tower.fight=="guard" or (g.enemy.boss and g.enemy.id in g.db.trials))
+	var available=0
+	if shared:
+		available=g.tower.supplies_left(g) if g.tower.fight=="guard" else g.Combat.Trial.supplies_left(g)
+		title="补给剩 %d 次"%available
+	fit(title,85,38,93 if bag or balls else 173,12,GOLD)
 	var best=-1
 	if balls:
 		best=g.Combat.best_ball(g)
@@ -271,7 +309,12 @@ func selector():
 			fit(item.name,x+57,y+17,72,10,ink)
 			fit(value,x+135,y+17,65,9,ink)
 			right("×%d"%g.bag[id],x+234,y+17,9,ink)
-			right("%d / %d"%[cap-g.used_items.get(id,0),cap] if cap else "不限",x+305,y+17,9,ink)
+			var uses="%d / %d"%[cap-g.used_items.get(id,0),cap] if cap else "不限"
+			if shared:
+				var left=mini(g.bag[id],available)
+				if cap:left=mini(left,cap-g.used_items.get(id,0))
+				uses="余 %d 次"%left
+			right(uses,x+305,y+17,9,ink)
 		elif balls:
 			var a=g.db.d.items[id]
 			var pct=g.Combat.chance(g,id)
@@ -288,7 +331,8 @@ func selector():
 			var u=g.units[i]
 			var cap=g.db.stat(u,0)
 			thumbnail(u.id,x+36,y+13,0.36,g.db.evolved(u))
-			fit(g.db.title(u)+" L%d"%u.lv,x+55,y+17,83,10,ink)
+			var lv=g.db.battle_level(u)
+			fit(g.db.title(u)+(" L%d"%lv if lv==u.lv else " %d→%d"%[u.lv,lv]),x+55,y+17,83,10,ink)
 			label(g.db.types(u.id),x+141,y+17,9,ink)
 			var state="出战中" if i==g.active else "已倒下" if not u.hp else states(u)
 			fit(state,x+183,y+17,60,8,ink)

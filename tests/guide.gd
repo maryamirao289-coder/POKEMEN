@@ -106,7 +106,9 @@ func go():
 	var out=FileAccess.open(file,FileAccess.WRITE)
 	out.store_string(JSON.stringify(old))
 	out.close()
-	assert(g.Saves.read(g,file).realm.trails==[3,3,3,3,0,0])
+	# Truncated progress must never silently reset two completed missions.
+	assert(g.Saves.read(g,file)==null)
+	assert(g.Saves.recover(g,file)[0].realm.trails==[3,3,3,3,3,3])
 	g.free()
 	for ext in ["",".bak"]:DirAccess.remove_absolute(ProjectSettings.globalize_path(file+ext))
 	await create_timer(0.4).timeout

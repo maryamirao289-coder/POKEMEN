@@ -83,11 +83,14 @@ func visit(g,o):
 	g.omen=o.id
 	g.summon=o.id
 	var kind="赢下试炼即可结缘，无法使用收服球。" if g.db.legendary(o.species) else "降低体力后用收服球结缘。"
-	var info="%s  Lv.%d  ·  %s。%s"%[g.db.d.spirits[o.species].name,o.level,g.db.types(o.species),kind]
+	var info="%s  Lv.%d  ·  %s。%s"%[g.db.d.spirits[o.species].name,g.Progress.trial_level(g,o),g.db.types(o.species),kind]
 	var story=[o.intro]
 	if o.species in g.db.trials:
 		var row=g.db.trials[o.species]
 		story.append("试炼 · "+row.name+"。"+g.Combat.Trial.description(row)+"体力降至 %d%% 或以下时会觉醒。"%g.db.d.campaign[0].rage)
+		story.append("体力至 %d%% 蓄势，%s。全队共用 %d 次补给。"%[row.charge_hp,g.Combat.Trial.response(row),row.supplies])
+	if g.Progress.trial_level(g,o)>o.level:story.append("试炼与主力同步至 Lv.%d，结缘后回到 Lv.%d。"%[g.Progress.trial_level(g,o),o.level])
+	if o.level>g.db.command_limit:story.append("对手原级 %d。结缘后按徽章上限 Lv.%d 出战，%s。"%[o.level,g.db.command_limit,g.db.command_hint])
 	story.append(info)
 	g.story.talk(g,g.witness(o)+"   /   "+o.name,story)
 
@@ -129,7 +132,11 @@ func input(g,e):
 	if order.is_empty():return
 	var o=g.db.d.omens[g.choice]
 	if k==KEY_R:
-		if g.gate(o)=="已结缘":return
+		if g.gate(o)=="已结缘":
+			if g.db.legendary(o.species):
+				g.summon=o.id
+				g.story.talk(g,"试炼切磋 · "+g.db.d.spirits[o.species].name,["六只同行者参加。战斗中消耗的道具不会返还，不重复获得经验、金币或伙伴。","对手 Lv.%d · F 备战　E 开始　Esc 取消"%g.Progress.trial_level(g,o)])
+			return
 		g.omen=-1 if g.omen==o.id else o.id
 		g.note="已标记异闻，可点击地图左上目标" if g.omen>=0 else "已取消标记，恢复旅行任务"
 		g.save_game()

@@ -1,41 +1,8 @@
 extends SceneTree
-# Optional cross-build compatibility test. Run against the old EXE, then
+# Optional continuity and isolation tests. Run against the old EXE, then
 # against current sources (or a current EXE), within one build workspace.
 func _initialize():
 	run.call_deferred()
-
-# Old saves refer to database rows by ID. Merely loading a valid number
-# will not detect an ID that now points at a different item or creature.
-func compatible(previous,db):
-	var columns={
-		"spirits":["name","evolved"], "forms":["family","advanced","name"],
-		"skills":["name"], "items":["name"], "zones":["name"], "scores":["name"],
-		"omens":["species"], "trainers":["zone","npc"], "recipes":["item"],
-		"itinerary":["name","kind","ref"], "quests":["npc","condition"],
-		"isles":["name","zone"], "railstops":["name","zone"]
-	}
-	if previous.has("river_jobs"):
-		columns.merge({"fishways":["name","zone","initial","ladder"],"river_jobs":["npc","condition","ref"],"fisheries":["zone","sun","moon"],"exhibits":["name","zone","species"]})
-		if previous.has("ruins"):
-			columns.merge({"ruins":["name","zone","needs"],"strata":["name","zone","pattern"],"relics":["npc","species","condition"],"echoes":["name","zone"]})
-			assert(previous.forms.size()==786 and previous.learn.size()==8420)
-		else:assert(previous.forms.size()==642 and previous.learn.size()==6387)
-	else:assert(previous.forms.size()==514 and previous.learn.size()==4561)
-	for key in columns:
-		assert(db.d[key].size()>=previous[key].size(),key)
-		for i in previous[key].size():
-			var old=previous[key][i]
-			var now=db.d[key][i]
-			assert(old.id==now.id,"%s row %d"%[key,i])
-			for column in columns[key]:
-				assert(old[column]==now[column],"%s row %d changed %s"%[key,i,column])
-	# Different ordering is harmless for learnsets, a removed move can
-	# invalidate an otherwise legitimate loadout in a player's old save.
-	var moves={}
-	for m in db.d.learn:moves[Vector3i(m.species,m.level,m.move)]=true
-	for m in previous.learn:
-		assert(moves.has(Vector3i(m.species,m.level,m.move)),str(m))
-	return true
 
 func run():
 	var args=OS.get_cmdline_user_args()
@@ -49,23 +16,28 @@ func run():
 		printerr("Missing test marker")
 		quit(1)
 		return
-	var index=dir.path_join("upgrade-index.json")
-	dir=dir.path_join("saves/transfer-19-20")
+	dir=dir.path_join("saves/transfer-21-22")
 	var version=ProjectSettings.get_setting("application/config/version")
-	var creating=version in ["1.7.0","1.8.0","1.9.0"]
-	var sand=version=="1.9.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell19.json")))
+	var creating=version in ["1.7.0","1.8.0","1.9.0","2.0.0","2.1.0"]
+	var carry=version=="2.1.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell21.json")))
+	var tour=carry or version=="2.0.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell20.json")))
+	var sand=tour or version=="1.9.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell19.json")))
 	var water=sand or version=="1.8.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell18.json")))
-	var old=dir.path_join("windbell19.json" if sand else "windbell18.json" if water else "windbell17.json")
-	var current=dir.path_join("windbell20.json")
-	var families=409 if sand else 337 if water else 273
-	if not creating and version!="2.0.0":
-		printerr("The upgrade sources must be from V1.7, V1.8 or V1.9")
+	var old=dir.path_join("windbell21.json" if carry else "windbell20.json" if tour else "windbell19.json" if sand else "windbell18.json" if water else "windbell17.json")
+	var current=dir.path_join("windbell21.json")
+	var families=457 if tour else 409 if sand else 337 if water else 273
+	if not creating and version!="2.2.0":
+		printerr("Use a trusted release from V1.7 through V2.1")
 		quit(1)
 		return
 	if creating:
 		assert(DirAccess.make_dir_absolute(dir)==OK)
 		assert(not FileAccess.file_exists(old))
-	else:assert(FileAccess.file_exists(old) and not FileAccess.file_exists(current))
+	else:assert(FileAccess.file_exists(old) and FileAccess.file_exists(current)==carry)
+	var originals={}
+	if not creating:
+		for ext in ["",".slot2",".bak",".league"]:
+			if FileAccess.file_exists(old+ext):originals[old+ext]=FileAccess.get_sha256(old+ext)
 	var g=load("res://Main.tscn").instantiate()
 	g.path=old if creating else current
 	root.add_child(g)
@@ -73,11 +45,6 @@ func run():
 	g.set_process(false)
 	g.ui.effects=false
 	if creating:
-		assert(not FileAccess.file_exists(index))
-		var f=FileAccess.open(index,FileAccess.WRITE)
-		assert(f!=null)
-		f.store_string(FileAccess.get_file_as_string("res://data/balance.json"))
-		f.close()
 		var input=InputEventKey.new()
 		input.pressed=true
 		input.keycode=KEY_ENTER
@@ -123,6 +90,9 @@ func run():
 			g.realm.room=37
 			g.pos=g.post.arrive(g,-g.zone,"X")
 			g.museum.stages.fill(g.museum.SEALED)
+			if tour:
+				for row in g.db.d.exhibits:
+					if row.zone>=g.db.tour.origin:g.museum.stages[row.id]=0
 			g.bag[127]=9
 			g.records.pin=641
 			g.work.ready[47]=g.records.steps+22
@@ -152,57 +122,37 @@ func run():
 			g.league.book.medals[2]=1
 			assert(g.league.book.edit(2,g.league.rosters[0]))
 			assert(FileAccess.file_exists(old+".league"))
+	elif carry:
+		# An actual v11 slot has no tower data. Loading cannot grant a clear,
+		# write over another slot, or drop existing party and league records.
+		assert(g.mode=="map" and not g.recovery and g.units.size()==families)
+		assert(g.zone==45 and g.realm.room==45 and g.sand.ending==2)
+		assert(g.rail.returned and g.river.returned and g.guide.tracked==53)
+		assert(g.bag[155]==3 and g.records.pin==785 and g.work.plan==79)
+		assert(g.units.back().id==families-1 and g.units.back().lv==50)
+		assert(not g.tower.best and not g.Saves.parse(current).has("tower"))
+		assert(g.Saves.read(g,current+".slot2").units.size()==families)
+		g.league.open(g)
+		assert(not g.league.book.locked and g.league.book.medals[2]==1 and g.league.book.rows[2])
+		for path in originals:assert(originals[path] and FileAccess.get_sha256(path)==originals[path])
+		assert(g.save_game())
+		var after=g.Saves.read(g,current)
+		assert(after.version==11 and after.units.size()==families and after.tower==g.tower.serialize())
+		assert(FileAccess.get_sha256(current+".slot2")==originals[current+".slot2"])
 	else:
-		if not compatible(JSON.parse_string(FileAccess.get_file_as_string(index)),g.db):
-			g.free()
-			quit(1)
-			return
-		print("PASS UPGRADE-INDEX ", "786 forms, 8420 learn entries and 21 identity tables" if sand else "642 forms, 6387 learn entries and 17 identity tables" if water else "514 forms, 4561 learn entries and 13 identity tables")
-		var source=g.Saves.parse(old)
-		var slot_text=FileAccess.get_file_as_string(old+".slot2")
-		var manual=g.Saves.read(g,old+".slot2")
-		assert(g.mode=="map" and g.rail.returned and manual and "旧版" in g.recovery)
+		# V2.0 and earlier must stay isolated from the active profile.
+		assert(g.mode=="pick" and g.units.is_empty() and not g.recovery)
 		assert(not FileAccess.file_exists(current) and not g.tour.played and not g.tour.met)
-		assert(g.work.ready.size()==90 and g.work.ready[23]==g.records.steps+12)
-		assert(g.bag.size()==184 and g.bag[99]==7 and g.bag.slice(156).count(0)==28)
-		assert(g.units.size()==families and source.version==(9 if sand else 8 if water else 7))
-		if not sand:assert(not g.sand.opened and not g.sand.met)
-		if water:
-			assert(g.river.returned and g.river.fishing_count()==16 and g.river.opened==255)
-			assert(g.work.batches==2 and g.work.ready[47]==g.records.steps+22)
-			assert(g.bag[127]==9 and manual.exhibits.size()==30)
-			if sand:
-				assert(g.zone==45 and g.realm.room==45 and g.guide.tracked==53 and g.records.pin==785)
-				assert(g.sand.opened==255 and g.sand.ending==2)
-				assert(g.museum.count()==24 and manual.exhibits.slice(24).count(0)==6)
-				assert(g.work.plan==79 and g.bag[155]==3 and g.work.ready[71]==g.records.steps+23)
-				assert(manual.work.ready.slice(72).count(0)==18 and manual.tour.songs.size()==6)
-				var book_file=old+".league"
-				var original=FileAccess.get_sha256(book_file)
-				var rules=load("res://systems/league_rules.gd").new(g.db)
-				var storage=load("res://systems/league_book.gd")
-				var book=storage.new(rules,current+".league",book_file)
-				assert(not book.locked and book.medals==[0,0,1,0] and rules.valid_team(book.rows[2],false))
-				for entry in book.rows[2]:assert(entry.style==0)
-				assert(book.edit(3,book.rows[2]) and original and original==FileAccess.get_sha256(book_file))
-				var again=storage.new(rules,current+".league",book_file)
-				assert(again.rows[2]==again.rows[3] and again.rows[2]==book.rows[2])
-			else:
-				assert(g.zone==37 and g.realm.room==37 and g.guide.tracked==44 and g.records.pin==641)
-				assert(g.work.plan==59 and g.museum.count()==16 and g.bag.slice(128).count(0)==56)
-				assert(manual.exhibits.slice(16).count(0)==14 and manual.work.ready.slice(48).count(0)==42)
-		else:
-			assert(g.zone==29 and g.guide.tracked==35 and not g.river.opened and g.records.pin==513)
-			assert(g.work.plan==-1 and not g.work.batches and not g.museum.count())
-			assert(g.bag.slice(100).count(0)==84)
-		for i in g.units.size():
-			var u=g.units[i]
-			var before=source.units[i]
-			assert(before.uid==u.uid and u.id==i and u.favorite==before.favorite)
-			assert(before.moves==u.moves and before.iv==u.iv and before.gear==u.gear)
-		assert(g.save_game() and g.Saves.read(g,current).version==10 and g.Saves.read(g,current).tour.jobs.count(0)==6)
-		assert(g.Saves.parse(old)==source and FileAccess.get_file_as_string(old+".slot2")==slot_text)
+		assert(g.Saves.read(g,old)==null and g.Saves.read(g,old+".slot2")==null)
+		g.ui.title(g)
+		g.slots.open(g)
+		assert(g.slots.sources.size()==1 and g.slots.rows.all(func(row):return not row.exists))
+		assert(g.Saves.start_new(g,g.starters[0]))
+		assert(g.units.size()==1 and not g.badges and not g.rail.returned)
+		assert(g.Saves.read(g,current).version==11 and g.Saves.read(g,current).tour.jobs.count(0)==6)
+		assert(g.Saves.write(g,current+".slot2",g.Saves.snapshot(g)))
+		for path in originals:assert(originals[path] and FileAccess.get_sha256(path)==originals[path])
 	g.free()
 	await create_timer(0.12).timeout
-	print("PASS UPGRADE ",version," ",families," families, all loadouts, manual slot, harvest timers, ", "sand museum #786 and arena roster" if sand else "river museum #642" if water else "rail terminus #514")
+	print("PASS UPGRADE ",version," ",families," old families, ","generated" if creating else "v11 continued, tower empty, party and roster intact" if carry else "isolated + v11 fresh start")
 	quit()

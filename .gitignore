@@ -41,3 +41,6 @@ Desktop.ini
 /tests/.runs/
 # Independent project kept outside this game's version history
 /Arena/
+# Private player exports (saves, diagnostics, screenshots)
+/反馈/
+/docs/风铃湾V2.1冒险平衡重构讨论稿.html

@@ -9,6 +9,45 @@ func check_mix(a):
 				assert(state.node.stream and state.node.playing)
 				assert(state.node.volume_linear<=state.base+0.00001)
 
+func stream_checks(a):
+	assert(a.diagnose("Dummy",false,false)=="无声驱动")
+	assert(a.diagnose("WASAPI",true,false)=="未连接输出")
+	assert(a.diagnose("WASAPI",false,true)=="混音中断")
+	assert(not a.diagnose("WASAPI",false,false))
+	assert(a.loops.size()==a.cache_size)
+	assert(a.fetch("click",false)==a.effects.click)
+	# Run the real stream transition even in CI. Dummy still mixes, but the
+	# simulated driver must never be mistaken for a working output device.
+	var original=a.enabled
+	a.enabled=true
+	a.probe_output(true)
+	if AudioServer.get_driver_name()=="Dummy":
+		assert(a.output_issue=="无声驱动" and a.output_hint().contains("重启"))
+	a.fetch("bay",true)
+	a.mix_pair(0,"bay",1.0,1.0)
+	a.loops.erase("dawn")
+	a.mix_pair(0,"dawn",1.0,0.1)
+	assert(a.pending[0]=="dawn" and a.stream_pairs[0][0].node.playing)
+	# The requested music changes again before that load finishes.
+	for i in 120:
+		a.mix_pair(0,"aurora",1.0,1.0)
+		if a.pending[0]=="-":break
+		await process_frame
+	assert(a.pending[0]=="-" and a.loops.size()<=a.cache_size)
+	var playing=a.stream_pairs[0].filter(func(s):return s.node.playing)
+	assert(playing.size()==1 and playing[0].key=="aurora")
+	a.restart_loops()
+	assert(playing[0].node.playing)
+	a.mix_pair(0,"-",0.0,1.0)
+	for i in a.voices.size():a.cue(g,"swirl")
+	var before=a.dropped_cues
+	a.cue(g,"hit")
+	assert(a.dropped_cues==before+1)
+	a.cue(g,"success")
+	assert(a.voices.any(func(v):return v.stream==a.effects.success))
+	for player in a.voices:player.stop()
+	a.enabled=original
+
 func go():
 	boot()
 	g.set_process(false)
@@ -21,6 +60,7 @@ func go():
 			assert(wav.loop_mode==AudioStreamWAV.LOOP_FORWARD)
 			assert(absf(float(wav.loop_end)/wav.mix_rate-wav.get_length())<0.0001)
 		else:assert(wav.loop_mode==AudioStreamWAV.LOOP_DISABLED)
+	await stream_checks(a)
 	var cfg=ConfigFile.new()
 	a.preferences(cfg,false)
 	cfg.set_value("audio","air_level","bad")
@@ -58,6 +98,12 @@ func go():
 	click(65,244)
 	var m=g.ui.listening
 	assert(m.showing)
+	var volumes=a.volumes.duplicate()
+	key(KEY_F5)
+	assert(m.showing and a.retry_until>a.clock)
+	a.retry_until=-1
+	click(337,24)
+	assert(m.showing and a.retry_until>a.clock and a.volumes==volumes)
 	key(KEY_TAB)
 	key(KEY_LEFT)
 	assert(a.volumes[0]==a.defaults[0]-1)
@@ -161,9 +207,12 @@ func go():
 	assert(a.last_cue=="success" and not g.playing() and not a.finale)
 	a.shutdown()
 	assert(not a.ready)
+	assert(not a.loops and not a.effects and a.pending==["-","-"])
 	for pair in a.stream_pairs:
 		for slot in pair:assert(not slot.node.playing and not slot.node.stream)
 	for player in a.voices:assert(not player.playing and not player.stream)
+	# stream_checks explicitly starts the Dummy mixer even in headless CI.
+	if DisplayServer.get_name()=="headless":await create_timer(0.32).timeout
 	g.free()
 	await drain_audio()
 	print("PASS AUDIO 92 resources, ",checked," selections, 49 previews, 3 speeds, controls, fades and cues")

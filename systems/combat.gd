@@ -63,7 +63,7 @@ static func damage(db,a,b,m):
 	if resonates(b,m):mod*=db.tech.mark_power/100.0
 	mod*=db.climate_factor(a,m.element)
 	if a.boss and a.id in db.trials:mod*=db.trials[a.id].percent/100.0
-	var base=(cfg.attack_flat+a.lv*cfg.attack_growth)/100.0
+	var base=(cfg.attack_flat+db.battle_level(a)*cfg.attack_growth)/100.0
 	return maxi(1,roundi(base*ratio*m.power/cfg.power_basis*mod*db.factor(m.element,b)))
 
 static func can_inflict(b,effect):
@@ -188,6 +188,7 @@ static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 static func action(db,a,b,mid,safe=false,rng=null):
 	if a.state in ["毒","灼"]:
 		var dot=db.math.poison if a.state=="毒" else db.math.burn
+		if a.boss and a.id in db.trials:dot=dot*db.trials[a.id].dot_scale/100.0
 		a.hp=maxi(1,a.hp-ceili(db.stat(a,0)*dot/100.0))
 	var before=a.state
 	var applied={}
@@ -225,7 +226,7 @@ static func ai(db,u,v,rng=null):
 	var top=-INF
 	var id=u.moves[0]
 	var cfg=db.tactics
-	var scale=(db.math.attack_flat+u.lv*db.math.attack_growth)/100.0
+	var scale=(db.math.attack_flat+db.battle_level(u)*db.math.attack_growth)/100.0
 	var speed_delta=speed(db,u)-speed(db,v)
 	for k in u.moves:
 		var m=db.d.skills[k]
@@ -274,6 +275,16 @@ static func ai(db,u,v,rng=null):
 				if can_inflict(v,m.effect):value=cfg.control+(cfg.combo if m.effect in ["眠","毒"] else 0)
 			"缓":
 				if can_inflict(v,m.effect) and speed_delta<=0:value=cfg.control
+		# A guardian can plan around visible shields, buffs and energy.
+		# These decisions never use the player's pending action or loadout.
+		if u.boss and u.id in db.trials and hit<v.hp:
+			if m.effect=="离" and (v.barrier or v.buff):value+=cfg.shield_value
+			if m.effect=="弱" and not v.state and v.buff=="强":value+=cfg.control
+			if m.effect=="汲" and speed_delta>0 and v.energy:value+=cfg.initiative
+			if m.effect in ["充","汲"] and (m.effect=="充" or v.energy):
+				var after=u.energy-m.cost
+				if u.moves.any(func(mid):return db.d.skills[mid].cost>after and db.d.skills[mid].cost<=after+db.d.campaign[0].drain):
+					value+=cfg.planning
 		var score=(mini(hit,v.hp)+scale*(bonus_score+value*m.chance/100.0)/100.0)*m.accuracy/100.0
 		score+=(rng.randf() if rng else randf())*scale*cfg.jitter/100.0
 		if score>top:
@@ -287,7 +298,7 @@ static func record(frames,player,kind,hp,line,u,v):
 	var effect="停" if line in ["熟睡中","麻痹","能量被夺，招式中断"] else kind
 	frames.append([player,effect,hp-(v.hp if player else u.hp),line,u.duplicate(true),v.duplicate(true)])
 
-static func duel(db,u,v,i,j,safe=false,frames=null,rng=null):
+static func duel(db,u,v,i,j,safe=false,frames=null,rng=null,trial_flags=null):
 	var a=db.d.skills[i]
 	var b=db.d.skills[j]
 	var first=a.priority>b.priority if a.priority!=b.priority else speed(db,u)>speed(db,v) or (speed(db,u)==speed(db,v) and (rng.randi() if rng else randi())%2==0)
@@ -296,6 +307,9 @@ static func duel(db,u,v,i,j,safe=false,frames=null,rng=null):
 		if u.hp<=0 or v.hp<=0:break
 		var hp=v.hp if player else u.hp
 		var line=action(db,u,v,i,safe,rng) if player else action(db,v,u,j,false,rng)
+		if trial_flags!=null:
+			if player and a.effect in ["裂","离"] and v.hp<hp:trial_flags.cracked=true
+			if u.barrier:trial_flags.guarded=true
 		logs.append(("我方 " if player else "敌方 ")+line)
 		record(frames,player,db.d.skills[i if player else j].element,hp,line,u,v)
 	return "    /    ".join(logs)
@@ -311,7 +325,7 @@ static func begin(g,id,lv,boss=false):
 	v.boss=boss
 	g.remedy=0
 	g.subject=g.active
-	if g.realm.trainer<0 or g.realm.round_index==0:
+	if (g.realm.trainer<0 or g.realm.round_index==0) and not g.tower.wave:
 		g.used_items.clear()
 		g.records.battles+=1
 	g.records.observe(g,v)
@@ -328,19 +342,20 @@ static func begin(g,id,lv,boss=false):
 	g.stage=g.realm.scene_key(g)
 	v.sky=climate
 	for u in g.party():
-		if g.realm.trainer>=0 and g.realm.round_index>0:break
+		if g.tower.wave or (g.realm.trainer>=0 and g.realm.round_index>0):break
 		db.reset(u)
 		u.sky=climate
-		if g.zone in g.story.bells:u.energy=mini(db.rules.energy_max,u.energy+db.field.resonance)
+		if u.uid==g.lead().uid and not g.tower.fight and g.zone in g.story.bells:u.energy=mini(db.rules.energy_max,u.energy+db.field.resonance)
 	g.mode="battle"
 	g.choice=0
 	g.turn=1
 	g.moving=false
 	g.note=db.title(v)+" 出现了！"
+	if g.tower.fight:g.tower.start_wave(g)
 	g.audio.cue(g,"swirl")
 
 static func can_catch(g):
-	return g.realm.trainer<0 and not g.enemy.boss
+	return g.realm.trainer<0 and not g.enemy.boss and g.tower.fight!="guard"
 
 static func safe_action(g,m):
 	return can_catch(g) and (g.restraint or m.effect=="留")
@@ -380,7 +395,7 @@ static func ball_active(g,id,hp=-1,turn=-1):
 static func chance(g,id,hp=-1,turn=-1):
 	var cfg=g.db.d.campaign[0]
 	var v=g.enemy
-	if v.boss or g.realm.trainer>=0 or not g.db.ball_by_id.has(id):return 0
+	if not can_catch(g) or not g.db.ball_by_id.has(id):return 0
 	if hp<0:hp=v.hp
 	if hp<=0:return 0
 	var rate=cfg.base+roundi(cfg.weak*(1.0-float(hp)/g.db.stat(v,0)))
@@ -420,11 +435,15 @@ static func act(g,frames=[],cleanse=false):
 	var v=g.enemy
 	var db=g.db
 	var c=g.choice
+	var flags=null
+	if v.boss and v.id in db.trials:
+		flags={"guarded":u.barrier,"swapped":false,"cracked":false,"marked":v.mark!=""}
 	if cleanse or c==5:
 		var id=1 if cleanse else g.remedy
 		var index=g.active if cleanse else g.subject
 		var issue=g.Inventory.remedy(g,id,index)
 		if issue:g.note=issue;return
+		if flags!=null:flags.guarded=u.barrier
 		var item=db.d.items[id]
 		var target="全队" if item.effect=="全队回复" else db.title(g.units[index])
 		var line=target+" · "+item.name
@@ -432,10 +451,11 @@ static func act(g,frames=[],cleanse=false):
 		g.note=line+"   /   敌方 "+counter(g,u,frames)
 	elif c==7:
 		for partner in g.party():db.reset(partner)
+		if g.tower.fight:g.tower.finish(g,false);return
 		g.leave("已离开战斗")
 		return
 	elif c==6:
-		if g.realm.trainer>=0:
+		if g.realm.trainer>=0 or g.tower.fight=="guard":
 			g.note="不能收服训练师的伙伴"
 			return
 		if v.boss:
@@ -446,6 +466,7 @@ static func act(g,frames=[],cleanse=false):
 			g.note="库存不足"
 			return
 		g.Inventory.spend(g,item,1)
+		u.participated=true
 		if randi_range(1,100)<=chance(g,item):
 			frames.append([true,"捕",item,db.d.items[item].name+" · 收服 "+db.title(v)])
 			g.reward(true)
@@ -457,22 +478,27 @@ static func act(g,frames=[],cleanse=false):
 		if db.d.skills[mid].cost>u.energy:
 			g.note="能量不足，使用零消耗招式回能。"
 			return
-		g.note=duel(db,u,v,mid,ai(db,v,u),safe_action(g,db.d.skills[mid]),frames)
+		g.note=duel(db,u,v,mid,ai(db,v,u),safe_action(g,db.d.skills[mid]),frames,null,flags)
 	elif c==4:
 		if g.replacement<0 or g.replacement>=g.party().size() or g.replacement==g.active or not g.units[g.replacement].hp:
 			g.note="暂无可替换伙伴"
 			return
 		var pass_guard=u.pass_guard
+		if pass_guard:u.participated=true
 		u.pass_guard=false
 		g.active=g.replacement
 		u=g.lead()
 		u.fresh=true
 		if pass_guard:u.barrier=true
+		if flags!=null:
+			flags.swapped=true
+			flags.guarded=u.barrier
 		if g.cast_pair.size():g.cast_pair[0]=u.duplicate(true)
 		g.note=db.title(u)+("接盾出战" if pass_guard else "出战")+"   /   敌方 "+counter(g,u,frames)
 	else:return
-	if v.boss and v.id in db.trials and v.hp>0:
-		var trigger=Trial.resolve(g,u,v)
+	u.participated=true
+	if flags!=null and v.hp>0:
+		var trigger=Trial.resolve(g,u,v,flags)
 		if trigger:
 			g.note=trigger
 			if frames!=null:frames.append([false,"誓",0,trigger,u.duplicate(true),v.duplicate(true)])
@@ -484,6 +510,7 @@ static func act(g,frames=[],cleanse=false):
 		else:rescue(g)
 
 static func rescue(g):
+	if g.tower.fight:g.tower.finish(g,false);return
 	var remote=g.zone>=g.db.mail.origin
 	var cell=g.post.arrive(g,g.zone,"H") if remote else Vector2i(-1,-1)
 	g.realm.room=0

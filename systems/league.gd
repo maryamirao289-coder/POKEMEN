@@ -105,7 +105,7 @@ func open(g):
 	db=g.db
 	rules=Rules.new(db)
 	lessons=Advice.lessons(db)
-	book=Book.new(rules,"user://windbell_league20.json" if g.ui.production else g.path+".league","user://windbell_league.json" if g.ui.production else "")
+	book=Book.new(rules,"user://windbell_"+Book.FILENAME if g.ui.production else g.path+".league")
 	net=Play.new(db,"user://windbell_online.json" if g.ui.production else g.path+".online")
 	g.mode="league"
 	g.ui.confirm=false

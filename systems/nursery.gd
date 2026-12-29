@@ -35,7 +35,7 @@ static func confirm(g,family):
 		g.save_game()
 		return "开始照护，步行 %d 步后在图鉴按 C 迎接幼灵"%cfg.steps
 	if remaining(g)>0:return "育幼中，还需同行 %d 步"%remaining(g)
-	var baby=g.db.create(r.nest,cfg.level,g.next_uid)
+	var baby=g.db.recruit(g.db.create(r.nest,cfg.level,g.next_uid))
 	g.units.append(baby)
 	g.next_uid+=1
 	r.observe(g,baby,true)

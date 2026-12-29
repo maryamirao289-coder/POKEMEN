@@ -97,7 +97,7 @@ class Cleanup(Sandbox):
         self.assertEqual(path.read_bytes(), original)
 
     def test_upgrade_rejects_missing_old_game(self):
-        for name in ("Windbell-v20.exe", "nested/Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
+        for name in ("Windbell-v22.exe", "nested/Windbell-v21.exe", "nested/Windbell-v20.exe", "nested/Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
             path = self.root / "v17.zip"
             with ZipFile(path, "w") as archive:
                 archive.writestr(name, b"wrong build")
@@ -363,6 +363,23 @@ class Publishing(Sandbox):
         self.build(b"v20b", "2.0.1")
         self.assertTrue((self.versions / active.name).exists())
         self.assertFalse(active.exists())
+        self.assert_clean()
+
+    def test_clocktower_archives_v21_kit_without_touching_v20(self):
+        for edition in ("2.0", "2.1", "2.2"):
+            self.path(f"docs/风铃湾V{edition}试玩指南.md", edition.encode())
+        for relative in [*publish.SERVER20, "server/local.cmd", "server/README.md"]:
+            self.path(relative, relative.encode())
+        for version in ("2.0.0", "2.1.0", "2.2.0"):
+            self.build(version.encode(), version)
+        for version in ("2.0.0", "2.1.0"):
+            exe, archive = publish.names(version)
+            with work.workspace(self.root) as folder:
+                old = release.previous_pack(self.versions / archive, folder)
+                self.assertEqual(old.read_bytes(), version.encode())
+            self.assertFalse((self.root / "Play" / archive).exists())
+            self.assertFalse((self.root / "Play" / exe).exists())
+        self.assertEqual({p.name for p in (self.root / "Play").iterdir()}, {".gdignore", *publish.names("2.2.0")})
         self.assert_clean()
 
     def test_concurrent_publisher_cannot_start_an_export(self):

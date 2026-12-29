@@ -34,6 +34,61 @@ static func spend(g,id,count):
 		if not g.reserve[id]:g.reserve.erase(id)
 	return true
 
+static func natural_level(db,u,mid):
+	for row in db.pool_for(u):
+		if row.move==mid:return row.level
+	return 0
+
+static func study_hint(db,u,mid):
+	if mid in db.known(u):return "已掌握 · K 免费配招"
+	if not db.book_ok(u,mid):return "需"+db.d.skills[mid].element+"属性伙伴"
+	var level=natural_level(db,u,mid)
+	return "Lv.%d 自学 · 可提前学"%level if level else "可学 · 升级不会习得"
+
+# No changes to the original unit, even if a slot fails validation.
+static func try_book(db,u,mid,slot):
+	var sample=u.duplicate()
+	sample.books=u.get("books",[]).duplicate()
+	sample.books.append(mid)
+	sample.moves=u.moves.duplicate()
+	if slot!=-1 and not db.equip(sample,slot,mid):return null
+	return sample
+
+static func try_gear(u,id):
+	var sample=u.duplicate()
+	sample.gear=id
+	return sample
+
+static func fitting_issue(g,id,index,slot):
+	var issue=reason(g,id,index,false)
+	if issue:return issue
+	var a=g.db.d.items[id]
+	if a.effect=="技能书":
+		if try_book(g.db,g.units[index],a.value,slot)==null:return "至少保留一招零消耗攻击，请换一格"
+	elif id not in g.db.gear:return "无法试配"
+	if not g.bag[id]:return "仅预览 · 需先获得此道具"
+	return ""
+
+# Equip or study as a single transaction, including the selected move slot.
+static func commit_fitting(g,id,index,slot):
+	var issue=fitting_issue(g,id,index,slot)
+	if issue:return issue
+	var u=g.units[index]
+	var gear=u.gear
+	var moves=u.moves
+	var books=u.get("books")
+	var counts=totals(g)
+	if not apply(g,id,index,slot,false):return "无法使用，已保留原配置及道具"
+	if not g.save_game():
+		u.gear=gear
+		u.moves=moves
+		if books==null:u.erase("books")
+		else:u.books=books
+		restore(g,counts)
+		return "保存失败，已保留原配置及道具"
+	g.audio.cue(g,"chime")
+	return ""
+
 static func reason(g,id,index,stock=true):
 	if id<0 or id>=g.bag.size() or index<0 or index>=g.units.size():return "请选择有效伙伴和道具"
 	if stock and g.bag[id]<=0:return "没有库存"
@@ -81,7 +136,7 @@ static func reason(g,id,index,stock=true):
 		_:return "暂时无法使用"
 	return ""
 
-static func apply(g,id,index):
+static func apply(g,id,index,slot=-1,play_cue=true):
 	if not reason(g,id,index).is_empty():return false
 	var u=g.units[index]
 	var db=g.db
@@ -92,8 +147,10 @@ static func apply(g,id,index):
 	else:
 		match a.effect:
 			"技能书":
-				if not u.has("books"):u.books=[]
-				u.books.append(a.value)
+				var sample=try_book(db,u,a.value,slot)
+				if sample==null:return false
+				u.books=sample.books
+				u.moves=sample.moves
 			"回复":u.hp=mini(db.stat(u,0),u.hp+a.value)
 			"复苏":
 				var sky=u.sky
@@ -121,7 +178,7 @@ static func apply(g,id,index):
 					if p.hp>0:p.hp=mini(db.stat(p,0),p.hp+a.value)
 			_:return false
 	spend(g,id,1)
-	if g.mode!="battle":
+	if play_cue and g.mode!="battle":
 		var sound="chime" if id in db.gear or a.effect=="技能书" else "heal"
 		g.audio.cue(g,sound)
 	return true
@@ -132,13 +189,17 @@ static func remove(g,index):
 	var a=g.db.d.items[u.gear]
 	var held=receive(g,u.gear,1)
 	u.gear=-1
-	g.save_game()
+	if not g.save_game():
+		spend(g,a.id,1)
+		u.gear=a.id
+		return "保存失败，已保留原装备"
 	return "已卸下 "+a.name+held
 
 static func trade(g,sell,qty=1):
 	var cfg=g.db.economy
 	if g.choice<0 or g.choice>=g.bag.size() or qty<1 or qty>cfg.purchase_limit or not qty is int:return "交易数量无效"
 	var a=g.db.d.items[g.choice]
+	var coins=g.coins
 	if sell:
 		if g.bag[a.id]<qty:return "库存不足，可出售 %d 件"%g.bag[a.id]
 		g.coins+=a.sell*qty
@@ -150,12 +211,18 @@ static func trade(g,sell,qty=1):
 		if g.bag[a.id]+qty>cfg.inventory_limit:return "这件道具的库存已满"
 		g.coins-=a.price*qty
 		g.bag[a.id]+=qty
+	if not g.save_game():
+		if sell:receive(g,a.id,qty)
+		else:spend(g,a.id,qty)
+		g.coins=coins
+		return "保存失败，已撤销交易"
 	g.audio.cue(g,"coin")
-	g.save_game()
 	return ("已出售 " if sell else "已购买 ")+a.name+" ×%d   金币 %s%d"%[qty,"+" if sell else "-",qty*(a.sell if sell else a.price)]
 
 static func details(g,a):
-	if a.category=="装备":return "%s +%d     换装时旧装备自动放回背包"%[a.effect,a.value]
+	if a.category=="装备":
+		var curve=g.db.outfit[a.id]
+		return "%s +%d%%   最少 +%d   最高 +%d"%[a.effect,curve.percent,a.value,curve.cap]
 	if a.category=="收服":
 		var ball=g.db.ball_by_id[a.id]
 		var info=ball.text
@@ -181,7 +248,9 @@ static func details(g,a):
 # In battle an invalid item or target must never spend either an action or
 # stock. Charge the limit after application and share it across trainer waves.
 static func combat_reason(g,id,index):
+	if g.tower.fight=="guard" and not g.tower.supplies_left(g):return "本层补给已用完"
 	if not g.db.remedies.has(id):return "这件道具只能在战斗外使用"
+	if g.enemy and g.enemy.get("boss",false) and g.enemy.id in g.db.trials and g.Combat.Trial.supplies_left(g)<=0:return "试炼补给已用完"
 	var cap=g.db.remedies[id]
 	if cap and g.used_items.get(id,0)>=cap:return "本场已达使用次数上限"
 	if index<0 or index>=g.party().size():return "请选择同行伙伴"

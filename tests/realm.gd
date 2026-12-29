@@ -19,7 +19,7 @@ func go():
 	var temp=FileAccess.open(file+".legacy",FileAccess.WRITE)
 	temp.store_string(JSON.stringify(legacy))
 	temp.close()
-	assert(g.Saves.read(g,file+".legacy").pos==[10,9])
+	assert(g.Saves.read(g,file+".legacy")==null)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(file+".legacy"))
 	await shot("bay6")
 	key(KEY_G)

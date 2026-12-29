@@ -94,6 +94,8 @@ func student():
 	press(g.Layout.SUITABLE)
 	assert(g.member==1 and g.bag[15]==1)
 	key(KEY_U)
+	assert(g.panels.pending=="fitting" and g.bag[15]==1)
+	press(g.Layout.MODAL_OK)
 	assert(g.db.d.items[15].value in g.db.known(g.units[1]) and g.bag[15]==0)
 	key(KEY_T)
 	assert("暂无适用" in g.note)

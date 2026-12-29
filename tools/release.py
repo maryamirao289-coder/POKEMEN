@@ -90,11 +90,11 @@ def previous_pack(previous, folder):
     if previous.suffix.lower() == ".exe":
         return previous
     if previous.suffix.lower() != ".zip":
-        raise ValueError("Expected a trusted Windbell 1.7, 1.8 or 1.9 EXE or release ZIP")
+        raise ValueError("Expected a trusted Windbell 1.7 through 2.1 EXE or release ZIP")
     with zipfile.ZipFile(previous) as archive:
-        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe", "Windbell-v19.exe")]
+        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe", "Windbell-v19.exe", "Windbell-v20.exe", "Windbell-v21.exe")]
         if len(members) != 1 or not members[0].file_size:
-            raise ValueError("Expected one Windbell-v17.exe, Windbell-v18.exe or Windbell-v19.exe at the root of the ZIP")
+            raise ValueError("Expected one Windbell-v17.exe, Windbell-v18.exe, Windbell-v19.exe, Windbell-v20.exe or Windbell-v21.exe at the root of the ZIP")
         target = folder / "upgrade.exe"
         with archive.open(members[0]) as source, target.open("xb") as output:
             shutil.copyfileobj(source, output, 1024 * 1024)
@@ -307,6 +307,7 @@ class Runner:
             self.script("online_ui", graphics=True)
             self.script("sand_ui", graphics=True)
             self.script("tour_ui", graphics=True)
+            self.script("tower", graphics=True)
 
     def bundle(self):
         sources = source_fingerprints(self.root)
@@ -343,7 +344,7 @@ def arguments(argv):
             continue
         sub.add_argument("--package", type=lambda value: Path(os.path.abspath(value)))
         sub.add_argument("--upgrade-from", type=lambda value: Path(os.path.abspath(value)),
-                         help="test migration from a trusted Windbell 1.7, 1.8 or 1.9 EXE or ZIP in isolation")
+                         help="test 2.1 continuity or old save isolation against a trusted Windbell 1.7 through 2.1 EXE or ZIP in isolation")
         sub.add_argument("--long", action="store_true")
         sub.add_argument("--jobs", type=int, choices=range(1, 5), default=2 if (os.cpu_count() or 1) >= 4 else 1,
                          help="parallel headless game tests, use 1 for serial execution")

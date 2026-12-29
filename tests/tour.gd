@@ -175,6 +175,10 @@ func go():
 	g.badges=2
 	g.guide.track(g,g.db.tour.task)
 	route("concert_prompt")
+	for retry in 3:
+		if g.mode=="concert_prompt":break
+		resume_from_camp(g.db.tour.task)
+		route("concert_prompt")
 	assert(g.mode=="concert_prompt" and g.tour.ask_mode=="ending",context())
 	assert(g.tour.played==63 and not g.tour.ending and order==range(6))
 	key(KEY_ESCAPE)

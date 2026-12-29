@@ -38,9 +38,9 @@ func draw():
 		fit(g.db.d.spirits[a.species].name,57,y+14,88,10)
 		right("已结缘" if seen else "现身" if gate=="可以赴约" else a.condition,191,y+14,9,TEAL if seen else RUST if gate=="可以赴约" else SLATE)
 	r(204,42,1,179,"c4cfb8")
-	card(g.db.d.omens[g.choice])
+	var hint=card(g.db.d.omens[g.choice])
 	r(15,227,450,29,INK)
-	fit(g.note if g.note else "↑ ↓ 选择    T 等候    R 标记    E 前往    神兽试炼 / 珍稀收服",189,245,329,9,GOLD if g.note else PAPER,true)
+	fit(g.note if g.note else hint,189,245,329,9,GOLD if g.note else PAPER,true)
 	chip("F   查看备战",363,234,90,MINT,INK,9)
 
 func card(o):
@@ -54,9 +54,11 @@ func card(o):
 	oval(253,125,27,4,Color(type_color(a.primary)).lerp(Color(INK),0.25))
 	thumbnail(o.species,253,95,1.0)
 	fit(a.name,302,57,78,11)
-	var tag="已结缘" if known else "R 取消" if g.omen==o.id else "R 标记"
+	var tag="R 切磋" if known and g.db.legendary(o.species) else "已结缘" if known else "R 取消" if g.omen==o.id else "R 标记"
 	chip(tag,383,44,67,TEAL if known else INK,PAPER)
-	fit("Lv.%d   %s"%[o.level,g.db.types(a.id)],302,75,148,10)
+	var level=g.Progress.trial_level(g,o)
+	var label="Lv.%d"%level+(" 同步" if level>o.level else "")
+	fit(label+"   "+g.db.types(a.id),302,75,148,10)
 	fit(g.db.d.zones[o.zone].name+"  ·  "+o.name,302,90,150,9,SLATE)
 	fit("第 %d 天  %s  %s"%[g.realm.day,g.realm.clock_text(),sky],302,105,150,9,SLATE)
 	fit(o.condition+"   /   "+time,302,120,150,9,TEAL)
@@ -71,6 +73,11 @@ func card(o):
 	r(309,190,145,30,GOLD)
 	var action="查看图鉴" if known else "继续主线" if g.myths.needs_story(g,o) else "前往当地遗迹" if o.zone not in g.story.bells else "寻找见证人" if ready else "前往会合点"
 	fit("E   "+action,381,209,137,10,INK,true)
+	var keys=["↑ ↓ 选择"]
+	if can_wait:keys.append("T 等候")
+	if not known or g.db.legendary(o.species):keys.append(tag)
+	keys.append("E "+action)
+	return "    ".join(keys)
 
 func prepare():
 	var book=g.prep
@@ -131,7 +138,7 @@ func prepare():
 		thumbnail(u.id,221,y+12,0.32,db.evolved(u))
 		fit(row.name,234,y+10,63,9)
 		if i==g.active:chip("首发",290,y+2,24,TEAL,PAPER,8)
-		fit("Lv.%d   "%u.lv+("%d / %d"%[u.hp,db.stat(u,0)] if u.hp else "倒下"),234,y+21,88,8,SLATE if u.hp else RUST)
+		fit("Lv.%d   "%db.battle_level(u)+("%d / %d"%[u.hp,db.stat(u,0)] if u.hp else "倒下"),234,y+21,88,8,SLATE if u.hp else RUST)
 		if row.best!=null:
 			fit(row.best.name,320,y+10,87,9)
 			fit("%s   ×%.2f"%[row.best.element,row.factor],320,y+21,88,8,TEAL if row.factor>1 else RUST if row.factor<1 else SLATE)

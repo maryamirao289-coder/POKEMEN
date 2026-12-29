@@ -143,7 +143,7 @@ func go():
 		g.sea.flags=0
 		g.travel(0)
 	for i in [9,18,63,113,117,132,143,7,3,45,102]:
-		g.units.append(g.db.create(i,35,g.next_uid))
+		g.units.append(g.db.recruit(g.db.create(i,35,g.next_uid)))
 		g.next_uid+=1
 	g.lead().lv=32
 	g.lead().species=g.db.number(g.lead())
@@ -259,6 +259,9 @@ func go():
 		g.rail.stage=0
 		for stop in g.db.d.railstops:
 			if stop.duel and stop.zone not in g.realm.defeated:g.realm.defeated.append(stop.zone)
+		open_river()
+		open_sand()
+		open_tour()
 		for z in g.db.d.zones.size():
 			g.records.visited[z]=true
 			g.travel(z)
@@ -386,6 +389,8 @@ func go():
 		await snap("workshop")
 		g.panels.move_to(g,36)
 		await snap("workshop-book")
+	# Test profiles bypass production window teardown. Drain requests before freeing the audio nodes.
+	g.stop_session()
 	g.free()
 	await create_timer(0.45).timeout
 	print("PASS VISUAL ",group)

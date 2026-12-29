@@ -1,9 +1,9 @@
 @echo off
 setlocal
-set "WINDBELL_EXE=%~dp0Windbell-v20.exe"
-if not exist "%WINDBELL_EXE%" set "WINDBELL_EXE=%~dp0..\Play\Windbell-v20.exe"
+set "WINDBELL_EXE=%~dp0Windbell-v22.exe"
+if not exist "%WINDBELL_EXE%" set "WINDBELL_EXE=%~dp0..\Play\Windbell-v22.exe"
 if not exist "%WINDBELL_EXE%" (
-  echo Missing Windbell-v20.exe. Extract the full ZIP first.
+  echo Missing Windbell-v22.exe. Extract the full ZIP first.
   pause
   exit /b 1
 )

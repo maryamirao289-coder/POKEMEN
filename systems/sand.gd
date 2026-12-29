@@ -173,8 +173,7 @@ func revive(g):
 		return
 	jobs[i]=3
 	var gift=g.guide.payout(g,id)
-	var u=g.db.create(side.species,side.level,g.next_uid)
-	u.moves=g.db.suggested(u)
+	var u=g.db.recruit(g.db.create(side.species,side.level,g.next_uid))
 	g.units.append(u)
 	g.next_uid+=1
 	g.records.observe(g,u,true)

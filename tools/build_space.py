@@ -13,7 +13,7 @@ MARKER = ".windbell-run"
 DAY = 24 * 60 * 60
 # Shared registry of parallel game suites and their permitted scratch names.
 CASES = """
-baseline v4 story realm harbor cave ocean interface guide journey omens storage
+baseline badges tower v4 story realm harbor cave ocean interface guide journey omens storage
 controls terrain combat paths campaign menus collection objectives postgame trials
 remedies calendar hud bake survey targets techniques workshop postal chart portraits
 folio history optics mailguard capture firststeps audio reserve prepare transfer boxes
@@ -23,9 +23,9 @@ UI_CASES = ["visual", "league_ui", "sand_ui", "online_ui", "tour_ui"]
 # Schedule the longest jobs first. Include arguments in the log names so
 # both voyage routes can run together without deleting one another's logs.
 LONG_CASES = (
-    ("upstream",), ("championship",), ("simulate",),
+    ("upstream",), ("championship",), ("simulate",), ("trials", "200", "--tactics"),
     ("voyage",), ("voyage", "alternate"), ("pool", "capacity"),
-    ("trials", "120"), ("large_save",),
+    ("trials", "120"), ("large_save",), ("trials", "200", "--chain"), ("postgame", "--scenic"),
 )
 LOG_NAMES = set(CASES + UI_CASES) | {"-".join(case) for case in LONG_CASES} | {
     "peer-host", "peer-guest", "network-host", "network-server", "network-guest",
@@ -45,7 +45,7 @@ SUBDIR = re.compile(
     r"|profile(?:/Godot(?:/app_userdata(?:/[^/]+(?:/(?:logs|shader_cache(?:/.*)?))?)?)?)?"
 )
 SAVE = re.compile(
-    r"saves/(?:(?:storage|transfer|history)-\d+-\d+/windbell(?:1[4-9]|20)|(?:" + SAVE_CASES + r")-\d+-\d+)"
+    r"saves/(?:(?:storage|transfer|history)-\d+-\d+/windbell(?:1[4-9]|2[01])|(?:" + SAVE_CASES + r")-\d+-\d+)"
     r"\.json(?:\.legacy|\.league|\.online)?(?:\.slot[1-3]|\.checkpoint[1-3])?(?:\.bak)?(?:\.tmp)?"
 )
 

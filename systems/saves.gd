@@ -1,7 +1,8 @@
 extends RefCounted
-const VERSION=10
-const PREVIOUS_FILES=["windbell19.json","windbell18.json","windbell17.json","windbell16.json","windbell15.json","windbell14.json"]
-const CURRENT_NAME="windbell20.json"
+# New adventure rules have a separate namespace. Never scan or modify
+# autosaves, checkpoints or manual slots from previous editions.
+const VERSION=11
+const CURRENT_NAME="windbell21.json"
 const UNIT_FIELDS=["id","uid","lv","xp","iv","gear","moves","books","hp","favorite"]
 
 static func pack_units(units):
@@ -18,7 +19,7 @@ static func snapshot(g):
 		"version":VERSION,"bells":g.story.bells,"scores":g.story.scores,"chests":g.story.chests,"finished":g.story.finished,
 		"units":pack_units(g.units),"coins":g.coins,"bag":g.Inventory.totals(g),"active":g.active,"next_uid":g.next_uid,
 		"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y],
-		"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),"tour":g.tour.serialize(),
+		"tower":g.tower.serialize(),"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),"tour":g.tour.serialize(),
 		"river":g.river.serialize(),"rail":g.rail.serialize(),"post":g.post.serialize(),"work":g.work.serialize(),
 		"records":g.records.serialize(g),"saved_at":int(Time.get_unix_time_from_system())
 	}
@@ -93,11 +94,14 @@ static func start_new(g,id):
 		g.note="无法保留原进度。检查磁盘后再重试。"
 		return false
 	g.ui.reset(g)
+	g.Progress.sync_command(g,true)
 	g.units.append(g.db.create(id,g.db.training.starter,g.next_uid))
+	g.db.recruit(g.units[0])
 	g.next_uid+=1
 	if not save_game(g):
 		if before:
 			for u in before.units:
+				u.enrolled=true
 				u.species=g.db.number(u)
 				g.db.reset(u)
 			restore(g,before)
@@ -128,8 +132,10 @@ static func write(g,path,data):
 	if original==encoded and g.trusted.get(file)==original:return true
 	if original and g.trusted.get(file)!=original:
 		var current=parse_text(original)
-		if current is Dictionary and current.get("version",VERSION) is int and current.get("version",VERSION)>VERSION:return false
+		if current is Dictionary and current.get("version",VERSION)!=VERSION:return false
 		if validate(g,current)!=null:g.trusted[file]=original
+	var verified=validate(g,parse_text(encoded))
+	if verified==null:return false
 	var tmp=file+".tmp"
 	var f=FileAccess.open(tmp,FileAccess.WRITE)
 	if not f:return false
@@ -138,8 +144,6 @@ static func write(g,path,data):
 	var ok=f.get_error()==OK
 	f.close()
 	if not ok or FileAccess.get_file_as_string(tmp)!=encoded:return false
-	var verified=validate(g,parse_text(encoded))
-	if verified==null:return false
 	if original and original==g.trusted.get(file):
 		if DirAccess.copy_absolute(file,file+".bak.tmp")!=OK:return false
 		if DirAccess.rename_absolute(file+".bak.tmp",file+".bak")!=OK:return false
@@ -246,16 +250,13 @@ static func read(g,file):
 	return validate(g,parse(file))
 
 static func validate(g,a):
-	if not a is Dictionary or a.get("version") not in [4,5,6,7,8,9,VERSION]:return null
+	if not a is Dictionary or a.get("version")!=VERSION:return null
 	if not a.get("saved_at",0) is int or a.get("saved_at",0)<0:return null
 	if not a.get("checkpoint_time",0) is int or a.get("checkpoint_time",0)<0 or a.get("checkpoint_time",0)>32503680000000:return null
 	if not a.get("units") is Array or a.units.is_empty():return null
 	for k in ["active","zone","coins","next_uid","badges"]:
 		if not a.get(k) is int or a[k]<0:return null
 	if a.zone>=g.db.d.zones.size() or a.badges>2 or a.active>=mini(g.db.rules.max_party,a.units.size()):return null
-	var sizes=[8,10,26,34] if a.version<6 else [88] if a.version==6 else [100] if a.version==7 else [128] if a.version==8 else [156] if a.version==9 else []
-	if a.get("bag") is Array and a.bag.size() in sizes and ints(a.bag,a.bag.size(),99999999):
-		while a.bag.size()<g.db.d.items.size():a.bag.append(0)
 	if not ints(a.get("bag"),g.db.d.items.size(),99999999) or not ints(a.get("pos"),2,30) or not a.get("claimed") is Array:return null
 	var seen={}
 	for u in a.units:
@@ -265,13 +266,15 @@ static func validate(g,a):
 		if u.uid<1 or u.uid>=a.next_uid or seen.has(u.uid) or u.id<0 or u.id>=g.db.d.spirits.size() or u.lv<1 or u.lv>g.db.d.growth.size() or (u.gear!=-1 and u.gear not in g.db.gear) or u.hp<0 or u.xp<0:return null
 		seen[u.uid]=1
 		if not ints(u.get("iv"),6,g.db.stats.iv_cap) or not ints(u.get("moves"),4,g.db.d.skills.size()-1):return null
+		# Check at the file's natural level, not the badges of the currently
+		# active slot. No runtime, override or league fields are trusted.
+		for key in u.keys():
+			if key not in UNIT_FIELDS:u.erase(key)
+		u.enrolled=true
+		u.limit_override=g.db.d.growth.size()
 		if not u.get("books",[]) is Array:return null
 		for mid in u.get("books",[]):
 			if not mid is int or not g.db.book_ok(u,mid) or u.books.count(mid)>1:return null
-		# Competition-only values are never authoritative for an adventure unit.
-		u.erase("league_stats")
-		u.erase("league_form")
-		u.erase("style")
 		u.species=g.db.number(u)
 		g.db.reset(u)
 		var valid=true
@@ -281,88 +284,32 @@ static func validate(g,a):
 		if not valid or not g.db.equip(u,0,u.moves[0]):u.moves=g.db.known(u).slice(0,4)
 		u.hp=mini(u.hp,g.db.stat(u,0))
 		u.xp=mini(u.xp,maxi(0,g.db.needed(u)-1))
-	if not a.units[a.active].hp or not records_ok(g,a.get("records",{})):return null
+		u.erase("limit_override")
+	if not a.units[a.active].hp or not records_ok(g,a.get("records")):return null
 	if not preload("res://systems/formations.gd").valid(g,a.get("records",{}).get("formations",[]),seen):return null
-	var legacy=not a.has("realm")
-	var info=a.get("realm",{})
+	var info=a.get("realm")
 	if not info is Dictionary:return null
-	if typeof(info.get("minutes"))==TYPE_FLOAT and is_finite(info.minutes):info.minutes=floori(info.minutes)
 	for k in ["room","day","minutes","delivered"]:
-		if not info.get(k,0) is int:return null
+		if not info.get(k) is int:return null
 	if not info.get("harbor",0) is int or info.get("harbor",0)<0 or info.get("harbor",0)>511:return null
 	if not info.get("quiet",false) is bool:return null
-	var trail=info.get("trails",[])
-	if not trail is Array or trail.size()>g.db.d.trails.size():return null
-	while trail.size()<g.db.d.trails.size():trail.append(0)
-	info.trails=trail
+	var trail=info.get("trails")
 	if not ints(trail,g.db.d.trails.size(),3) or not info.get("track",0) is int or info.get("track",0) not in range(g.guide.count(g)):return null
 	if not info.get("sea",0) is int or info.get("sea",0)<0 or info.get("sea",0)>127:return null
 	if not info.get("survey",0) is int or info.get("survey",0)<0 or info.get("survey",0)>1023:return null
 	var room=info.get("room",0)
 	if room<0 or room>=g.db.d.harbor.size():return null
-	if room>=g.db.rail.origin and a.version<8:return null
 	if room and a.zone!=(room if room>=g.db.mail.origin else 0):return null
 	if info.get("minutes",480)<0 or info.get("minutes",480)>=1440 or info.get("day",1)<1 or info.get("day",1)>2147483647:return null
 	if info.get("delivered",0) not in [0,1,2,3] or not info.get("muted",false) is bool:return null
 	if not a.get("finished",false) is bool:return null
 	for id in a.claimed:
 		if not id is int or id<0 or id>=g.db.d.quests.size() or a.claimed.count(id)>1:return null
-	var stamps=info.get("defeated",[])
+	var stamps=info.get("defeated")
 	if not stamps is Array or stamps.size()>g.realm.TRAINERS.size():return null
 	for id in stamps:
 		if not id is int or id not in g.realm.TRAINERS or stamps.count(id)>1:return null
-	var defaults={"room":0,"day":1,"minutes":g.db.field.start_time,"delivered":0,"defeated":[]}
-	for key in defaults:
-		if not info.has(key):info[key]=defaults[key]
-	a.realm=info
-	if a.version<6:
-		if a.zone>=g.db.mail.origin:return null
-		var fresh_post=preload("res://systems/post.gd").new()
-		fresh_post.setup(g.db)
-		a.post=fresh_post.serialize()
-		var fresh_work=preload("res://systems/workshop.gd").new()
-		fresh_work.setup(g.db)
-		a.work=fresh_work.serialize()
-	if a.version<8:
-		if a.zone>=g.db.river.origin:return null
-		var fresh_river=preload("res://systems/river_state.gd").new()
-		fresh_river.setup(g.db)
-		a.river=fresh_river.serialize()
-		# V4–7 predate recipe tracking and stamps. Only these formats need
-		# empty defaults. Missing state in an existing V8 save indicates damage.
-		if not a.get("work") is Dictionary:return null
-		a.work.plan=-1
-		a.work.batches=0
-		a.exhibits=[]
-		a.exhibits.resize(g.db.d.exhibits.size())
-		a.exhibits.fill(0)
-		if a.get("work") is Dictionary and a.work.get("ready") is Array and a.work.ready.size()==g.db.d.isles.size()*g.work.BEDS.length():
-			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
-	if a.version<9:
-		if a.zone>=g.db.sand.origin or room>=g.db.sand.origin or info.get("track",0)>=g.db.sand.task:return null
-		var fresh_sand=preload("res://systems/sand_state.gd").new()
-		fresh_sand.setup(g.db)
-		a.sand=fresh_sand.serialize()
-		if a.version==8:
-			if not a.get("work") is Dictionary or not a.work.get("ready") is Array or not a.get("exhibits") is Array:return null
-			if a.exhibits.size()!=g.db.sand.origin-g.db.rail.origin:return null
-			var beds=(g.db.d.isles.size()+g.db.d.fishways.size())*g.work.BEDS.length()
-			if a.work.ready.size()!=beds:return null
-			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
-			while a.exhibits.size()<g.db.d.exhibits.size():a.exhibits.append(0)
-	if a.version<10:
-		if a.zone>=g.db.tour.origin or room>=g.db.tour.origin or info.get("track",0)>=g.db.tour.task:return null
-		var fresh=preload("res://systems/tour_state.gd").new()
-		fresh.setup(g.db)
-		a.tour=fresh.serialize()
-		if a.version==9:
-			if not a.get("work") is Dictionary or not a.work.get("ready") is Array or not a.get("exhibits") is Array:return null
-			if a.exhibits.size()!=g.db.tour.origin-g.db.rail.origin:return null
-			var beds=(g.db.sources.size()-g.db.d.venues.size())*g.work.BEDS.length()
-			if a.work.ready.size()!=beds:return null
-			while a.work.ready.size()<g.db.sources.size()*g.work.BEDS.length():a.work.ready.append(0)
-			while a.exhibits.size()<g.db.d.exhibits.size():a.exhibits.append(0)
-	a.version=VERSION
+	if not g.tower.valid(g.db,a):return null
 	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.sand.valid(g.db,a) or not g.tour.valid(g.db,a) or not g.museum.valid(g.db,a):return null
 	var old_room=g.realm.room
 	g.realm.room=info.get("room",0)
@@ -372,15 +319,11 @@ static func validate(g,a):
 	var bad=g.port.wall(g.realm.room,loc) if g.realm.room>=3 else g.blocked(loc)
 	if not room and a.zone>=g.db.river.origin and a.zone<g.db.sand.origin and g.story.tile(a.zone,loc)==":":
 		bad=not bool(a.river.opened&(1<<(a.zone-g.db.river.origin)))
-	if g.realm.room==0 and a.zone==0 and not legacy:
+	if g.realm.room==0 and a.zone==0:
 		for i in 4:
 			if g.port.at(i)==loc:bad=false
 	g.zone=z
 	g.realm.room=old_room
-	
-	if bad and legacy and a.zone==0:
-		a.pos=[10,9]
-		bad=false
 	if bad and a.zone>=2 and a.zone<g.db.mail.origin:a.pos=[14,13]
 	elif bad:return null
 	for key in ["bells","chests","scores"]:
@@ -400,24 +343,13 @@ static func available(path):
 		if FileAccess.file_exists(path+suffix):return true
 	return false
 
-static func previous_files(path):
-	if path.get_file()!=CURRENT_NAME:return []
-	var base=path.trim_suffix(CURRENT_NAME)
-	return PREVIOUS_FILES.map(func(name):return base+name)
-
 static func resume_game(g):
 	var found=recover(g,g.path)
-	if found[0]==null and not available(g.path):
-		for legacy in previous_files(g.path):
-			found=recover(g,legacy)
-			if found[0]!=null:
-				g.recovery="已接续旧版进度，原文件保留"
-				break
 	if found[1]!="":g.recovery="已从备份恢复上次进度"
 	if available(g.path) and found[0]==null:g.recovery="自动档不可用，请检查手动档"
 	restore(g,found[0])
 static func restore(g,a):
-	if a!=null:
+	if a is Dictionary and a.get("version")==VERSION:
 		g.picker=""
 		g.inspect_turn=false
 		g.flee_confirm=false
@@ -464,6 +396,7 @@ static func restore(g,a):
 		g.port.settle(g)
 		g.records=preload("res://systems/records.gd").new()
 		g.records.restore(g,a.get("records",{}))
+		g.tower.restore(a.get("tower",{}))
 		g.rail.restore(a.get("rail",{}))
 		g.sand.restore(g.db,a.get("sand",{}))
 		g.tour.restore(g.db,a.get("tour",{}))
@@ -473,17 +406,6 @@ static func restore(g,a):
 		g.work.setup(g.db)
 		if a.has("post"):g.post.restore(a.post)
 		if a.has("work"):g.work.restore(a.work)
+		g.Progress.sync_command(g,true)
 		g.mode="map"
 		g.msg("进度已恢复   ·   "+g.guide.place(g,g.guide.node(g))+"    V 任务    G 世界地图")
-
-static func migrate(g,a):
-	if not a is Array or a.size()!=12 or a[0]!=2:return
-	if not a[1] is Array or a[1].is_empty() or not ints(a[1],a[1].size(),2) or not ints(a[3],3,10) or not ints(a[4],3,999) or a[5] not in a[1]:return
-	for i in a[1]:
-		var u=g.db.create(i*9,maxi(1,a[3][i]),g.next_uid)
-		g.next_uid+=1
-		u.xp=mini(a[4][i],g.db.needed(u)-1)
-		g.units.append(u)
-	g.active=a[1].find(a[5])
-	g.badges=2 if a[7] else int(bool(a[6]))
-	g.leave("已继承旧队伍、等级、经验和徽章。新档从风铃湾出发。")

@@ -50,6 +50,9 @@ func tilt():
 
 func sail(max_steps=4500):
 	for i in max_steps:
+		# The postal fixture traverses eight islands continuously without
+		# resting. Use the original-level option on this routing pass.
+		if g.mode=="dialog" and g.realm.can_scale(g) and g.realm.match_level>g.realm.TRAINERS[g.realm.pending].level:key(KEY_R)
 		if g.mode=="dialog" or g.mode=="result":clear_text()
 		if g.mode=="battle":turn();continue
 		if g.mode=="lamps":tilt();continue

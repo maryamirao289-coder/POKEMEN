@@ -24,6 +24,7 @@ assert.equal(grid.innerHTML.match(/<img /g).length, data.forms.length)
 for (const f of data.forms) {
   dex.el('query').value = String(f.id).padStart(3, '0')
   dex.exec('draw()')
+  assert.equal(grid.innerHTML.match(/<article>/g)?.length,1,'exact dex number '+f.id)
   assert.ok(grid.innerHTML.includes('alt="'+f.name+'"'))
   assert.ok(grid.innerHTML.includes('#p'+f.family+'"'))
 }
@@ -37,6 +38,10 @@ for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.le
   dex.exec('draw()')
   assert.equal(grid.innerHTML.match(/<img /g).length,count*16)
 }
+const towerFamilies=new Set(data.clockwild.map(w=>w.species))
+dex.el('region').value='clock'
+dex.exec('draw()')
+assert.equal(grid.innerHTML.match(/<img /g).length,data.forms.filter(f=>towerFamilies.has(f.family)).length)
 dex.el('region').value='sand'
 dex.exec('draw()')
 assert.equal(grid.innerHTML.match(/<img /g).length,data.ruins.length*16+data.relics.length*2)
@@ -65,6 +70,34 @@ for(const [type,total] of Object.entries(lengths)){
     pages++
   }
 }
+assert.equal(lengths.x,data.clockfloors.length)
+const markup={lore:`<&>'"`}
+assert.equal(field.exec('towerLore('+JSON.stringify(markup)+')'),'<small class="towerLore">&lt;&amp;&gt;&#39;&quot;</small>')
+for(const f of data.clockfloors){
+  field.exec("go('x"+f.id+"')")
+  const floor=detail.innerHTML
+  assert.ok(floor.includes(f.name)&&floor.includes(data.clockchapters[f.chapter].name))
+  for (const hidden of ['script','clue','reply','pattern'])
+    assert.ok(!field.exec('Object.hasOwn(D.clockfloors['+f.id+'],"'+hidden+'")'))
+  for (const hidden of ['intro','ending'])
+    assert.ok(!field.exec('Object.hasOwn(D.clockchapters['+f.chapter+'],"'+hidden+'")'))
+  const grid=data.clockmaps[f.id].grid.split('|'),width=grid[0].length,cells=grid.join('')
+  for(const point of 'NWTBXA'){
+    const walk=Array.from(field.exec("towerRoute("+JSON.stringify(grid)+",'"+point+"')"))
+    assert.equal(walk[0],cells.indexOf('S'))
+    assert.equal(walk.at(-1),cells.indexOf(point))
+    assert.ok(walk.every((k,i)=>cells[k]!=='#'&&(!i||Math.abs(k%width-walk[i-1]%width)+Math.abs(Math.floor(k/width)-Math.floor(walk[i-1]/width))===1)))
+  }
+  for(const w of data.clockwild.filter(w=>w.floor_id===f.id)){
+    assert.ok(w.lore?.trim(),'Missing tower field note '+w.species)
+    const note=field.exec('towerLore(D.clockwild['+w.id+'])')
+    assert.ok(note&&floor.includes(note),'Missing field note on floor '+f.id)
+    assert.ok(floor.includes('data-entry="p'+w.species+'"')&&floor.includes('>'+w.weight+'%</td>'))
+    field.exec("go('p"+w.species+"')")
+    assert.ok(detail.innerHTML.includes('data-entry="x'+f.id+'"')&&detail.innerHTML.includes(note))
+  }
+}
+console.log('PASS TOWER',lengths.x,'floors and route maps,',towerFamilies.size,'families and habitat links')
 assert.equal(lengths.h,data.exhibits.length)
 for(const hall of data.exhibits){
   field.exec("go('h"+hall.id+"')")
@@ -105,6 +138,10 @@ console.log('PASS CRAFT COSTS',data.recipes.length,'recipes,',data.stations.leng
 
 const start=readGuide('出发之前')
 assert.ok(start.el('view').innerHTML.includes('野外第一战'))
+for(const chapter of data.clockchapters){
+  const f=data.clockfloors.find(row=>row.chapter===chapter.id)
+  assert.ok(start.el('view').innerHTML.includes('野外手册.html#x'+f.id+'"'))
+}
 for (const tag of ['squad','capture','weather','keys','fishway','arena','dig','music']){
   start.exec("location.hash='#"+tag+"';openTab()")
   assert.ok(!/undefined|NaN|null/.test(start.el('view').innerHTML.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'')),tag)
@@ -185,7 +222,7 @@ lessons.forEach((lesson,i)=>{
 })
 console.log('PASS LESSONS',lessons.length,'coached lineups with styles, equipment and moves')
 for(const n of [1,3,6])for(const s of data.lineups)assert.ok(start.exec('encodeSquad(exampleTeam('+s.id+','+n+'))'))
-for(const raw of ['SL19:1,2,3,4,5','SL19:1,-1,1,1,1,1','SL19:1,-1,0,1,2,888','SL19:999,-1,1,2,3,4','SL19:1,0,1,2,3,4','SL18:1,-1,1,2,3,4'])assert.equal(start.exec('decodeSquad('+JSON.stringify(raw)+').length'),0)
+for(const raw of ['SL19:1,2,3,4,5','SL19:1,-1,1,1,1,1','SL19:1,-1,0,1,2,888','SL19:'+(data.forms.length+1)+',-1,1,2,3,4','SL19:1,0,1,2,3,4','SL18:1,-1,1,2,3,4'])assert.equal(start.exec('decodeSquad('+JSON.stringify(raw)+').length'),0)
 console.log('PASS EXCAVATION',data.strata.length,'deductions,',data.relics.length,'ancient families,',data.forms.length,'legal roster templates')
 if (process.argv[2]) {
   const expected=JSON.parse(fs.readFileSync(path.resolve(process.argv[2]),'utf8'))

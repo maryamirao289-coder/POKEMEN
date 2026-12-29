@@ -210,6 +210,7 @@ func advice(db):
 						assert(key.cost+follow.cost<=rules.cfg.energy+db.d.cadence[0].energy)
 	assert(valid[0]==checked and valid[2]==checked and valid[1]>0 and valid[3]>0)
 	print("PASS ADVICE ",checked," legal entries, available plans ",valid)
+	return checked
 
 func go():
 	seed(771054)
@@ -219,9 +220,9 @@ func go():
 	g.ui.effects=false
 	moves()
 	teams()
-	advice(g.db)
+	var checked=advice(g.db)
 	signals()
 	supplies()
+	print("PASS UPDATE20 24 techniques, ",checked," training plans, 3 signals, 22 recipes, 4 gear sets, 4 supplies, ",g.db.d.spirits.size()*12," book checks and ",g.db.dex.size()*2," ball checks")
 	g.free()
-	print("PASS UPDATE20 24 techniques, 8820 training plans, 3 signals, 22 recipes, 4 gear sets, 4 supplies, 5484 book checks and 1764 ball checks")
 	quit()

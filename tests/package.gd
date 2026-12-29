@@ -22,7 +22,12 @@ func go():
 	game.ui.effects=false
 	var db=game.db
 	assert(not str(version).is_empty())
-	assert(db.dex.size()==882 and db.d.spirits.size()==457 and db.d.skills.size()==288)
+	assert(not DirAccess.dir_exists_absolute("res://反馈"))
+	assert(game.Saves.CURRENT_NAME=="windbell21.json" and game.Saves.VERSION==11)
+	assert(db.d.clockfloors.size()==20 and db.d.clockchapters.size()==4 and db.d.clockwild.size()==100 and not game.tower.best)
+	assert(db.command_limit==9 and db.d.command.back().limit_lv==50)
+	assert(db.adventure_pools.size()==32 and db.outfit.size()==29)
+	assert(db.dex.size()==1082 and db.d.spirits.size()==557 and db.d.skills.size()==288)
 	assert(db.d.items.size()==184 and db.d.recipes.size()==102 and db.balls.size()==22)
 	assert(game.audio.scores.size()==49 and db.d.sounds.size()==43)
 	for entry in game.audio.scores+db.d.sounds:
@@ -52,7 +57,7 @@ func go():
 	assert(db.d.exhibits.size()==30 and db.d.harbor.size()==52)
 	assert(FileAccess.file_exists("res://data/sand.json"))
 	assert(db.sand.origin==38 and db.d.ruins.size()==8 and db.d.strata.size()==16)
-	assert(db.d.echoes.size()==8 and db.d.relics.size()==8 and db.d.learn.size()==9660)
+	assert(db.d.echoes.size()==8 and db.d.relics.size()==8 and db.d.learn.size()==11860)
 	assert(db.d.lineups.size()==16 and db.d.cups.size()==4)
 	assert(db.tour.origin==46 and db.d.venues.size()==6 and db.d.charts.size()==12)
 	assert(FileAccess.file_exists("res://data/tour.json"))
@@ -205,5 +210,5 @@ func go():
 	for tail in ["",".tmp",".bak",".bak.tmp",".league",".league.tmp",".league.bak"]:
 		if FileAccess.file_exists(file+tail):DirAccess.remove_absolute(file+tail)
 	await create_timer(0.4).timeout
-	print("PASS PACKAGED: 882 sprites, 384 tiles, 64 scenes + 3 titles, 92 audio files, 288 skills, starter, save/reload, 30 museums, stamp, fishway, recipe pin, excavation, concert, composer, hotseat PvP turn, final family battle")
+	print("PASS PACKAGED: 1082 sprites, 384 tiles, 64 scenes + 3 titles, 92 audio files, 288 skills, starter, save/reload, 30 museums, stamp, fishway, recipe pin, excavation, concert, composer, hotseat PvP turn, final family battle")
 	quit()

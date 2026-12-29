@@ -8,9 +8,24 @@ func go():
 	clear_text()
 	g.story.quiet=true
 	var required=[]
+	var shared=0
+	var tower_only=0
 	for a in g.db.d.spirits:
 		var choices=g.db.habitats[a.id]
 		assert(choices.size()>0)
+		var sites=choices.filter(func(link):return link.has("tower"))
+		if a.id>=457:
+			assert(sites.size()==1)
+			var link=sites.front()
+			assert(g.db.clock_families[a.id]==link.tower)
+			assert(g.db.clock_pool[link.tower].any(func(wild):return wild.species==a.id and wild.low==link.low and wild.high==link.high and wild.weight==link.weight))
+			if a.id<=464:
+				assert(choices.any(func(site):return not site.has("tower") and site.node in range(14)))
+				shared+=1
+			else:
+				assert(choices.size()==1)
+				tower_only+=1
+		else:assert(sites.is_empty())
 		var low=choices.map(func(h):return h.low).min()
 		var adult=g.db.create(a.id,low,g.next_uid)
 		g.next_uid+=1
@@ -24,7 +39,10 @@ func go():
 	g.save_game()
 	var cfg=g.db.d.nursery[0]
 	assert(g.records.bonded.size()==g.db.dex.size()-required.size())
-	assert(g.records.family_count(g.db)==g.db.d.spirits.size() and required.filter(func(id):return id<145).size()==35 and required.filter(func(id):return id<209).size()==60 and required.filter(func(id):return id<273).size()==91 and required.filter(func(id):return id<337).size()==110 and required.filter(func(id):return id<409).size()==130 and required.size()==141)
+	assert(g.records.family_count(g.db)==g.db.d.spirits.size())
+	assert(shared==8 and tower_only==92)
+	for milestone in [[145,35],[209,60],[273,91],[337,110],[409,130],[457,141],[557,185]]:
+		assert(required.filter(func(id):return id<milestone[0]).size()==milestone[1])
 	var beginning=g.units.size()
 	g.coins=required.size()*cfg.coins
 	var first=required.front()
@@ -70,11 +88,11 @@ func go():
 		assert(not g.Nursery.eligible(g,id))
 		key(KEY_ESCAPE)
 	assert(g.coins==0 and g.units.size()==beginning+required.size())
-	assert(g.records.bonded.size()==882)
+	assert(g.records.bonded.size()==1082)
 	g.free()
 	boot()
-	assert(g.records.seen.size()==882 and g.records.bonded.size()==882)
-	assert(g.Progress.goal(g,g.db.d.quests[19])==882)
+	assert(g.records.seen.size()==1082 and g.records.bonded.size()==1082)
+	assert(g.Progress.goal(g,g.db.d.quests[19])==1082)
 	g.menu("quests")
 	for id in [19,30,31,37,38,44,46,48,55,62,64]:
 		g.panels.move_to(g,id)
@@ -82,5 +100,5 @@ func go():
 		assert(id in g.claimed and not g.save_error)
 	g.free()
 	await create_timer(0.43).timeout
-	print("PASS COLLECTION all 882 form routes, ",required.size()," nursery rescues, ",cfg.steps*required.size()," walked tiles and reload")
+	print("PASS COLLECTION all 1082 form routes, ",required.size()," nursery rescues, ",cfg.steps*required.size()," walked tiles and reload")
 	quit()

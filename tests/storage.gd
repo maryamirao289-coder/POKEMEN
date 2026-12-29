@@ -20,7 +20,7 @@ func go():
 	seed(2295)
 	root_path=file.get_basename()
 	assert(DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(root_path))==OK)
-	file=root_path+"/windbell20.json"
+	file=root_path+"/windbell21.json"
 	legacy=root_path+"/windbell14.json"
 	boot()
 	key(KEY_SPACE)
@@ -40,23 +40,25 @@ func go():
 	put(legacy,old)
 	put(legacy+".slot1",old)
 	boot()
-	assert(g.coins==311 and g.realm.minutes==888)
+	assert(g.mode=="pick" and not g.units and not g.recovery and not FileAccess.file_exists(file))
+	assert(g.Saves.CURRENT_NAME==file.get_file() and g.Saves.VERSION==11)
+	assert(g.Saves.read(g,legacy)==null)
+	key(KEY_ENTER)
+	clear_text()
+	g.coins=311
 	assert(g.records.bonded.has(1) and g.records.seen.has(1))
-	assert(g.recovery.contains("旧版") and not FileAccess.file_exists(file))
 	key(KEY_F6)
-	assert(g.slots.show_legacy and g.slots.rows[0].valid)
+	assert(g.slots.source_kind()=="slot" and not g.slots.rows[0].exists)
 	key(KEY_DELETE)
 	assert(g.slots.pending.is_empty())
-	key(KEY_F5)
-	assert(g.slots.pending.is_empty())
-	key(KEY_V)
-	assert(not g.slots.show_legacy)
 	key(KEY_F5)
 	key(KEY_ENTER)
 	var slot=file+".slot1"
 	assert(g.slots.rows[0].valid and FileAccess.file_exists(slot))
 	key(KEY_ESCAPE)
 	g.coins=498
+	g.badges=2
+	g.Progress.sync_command(g,true)
 	g.lead().lv=17
 	g.lead().xp=g.db.needed(g.lead())-1
 	g.Progress.grant_xp(g,1)
@@ -145,10 +147,12 @@ func go():
 	put(file,"")
 	boot()
 	assert(g.coins==557 and g.recovery.contains("备份"))
+	put(file,old)
+	assert(not g.save_game() and FileAccess.get_file_as_string(file)==old)
 	put(file,'{"version":99}')
 	assert(not g.save_game() and g.save_error)
 	assert(FileAccess.get_file_as_string(file)=='{"version":99}')
 	g.free()
 	await create_timer(0.35).timeout
-	print("PASS STORAGE migration, old slots, two generations, 19 malformed inputs, interrupted writes, recovery")
+	print("PASS STORAGE v11 isolation, untouched old slots, two generations, 19 malformed inputs, interrupted writes, recovery")
 	quit()

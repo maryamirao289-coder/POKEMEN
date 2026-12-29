@@ -91,7 +91,7 @@ func use_seat(s,second):
 	if not standby:
 		var persistent=identity.path.begins_with("user://")
 		standby=[Identity.new(db,"user://windbell_local2_online.json" if persistent else ""),
-				s.Book.new(s.rules,"user://windbell_local2_league20.json" if persistent else "")]
+				s.Book.new(s.rules,"user://windbell_local2_"+s.Book.FILENAME if persistent else "")]
 	var previous=[identity,s.book]
 	identity=standby[0]
 	s.book=standby[1]

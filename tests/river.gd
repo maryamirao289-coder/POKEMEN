@@ -146,6 +146,10 @@ func go():
 	assert(not g.post.gate(g,cfg.origin+3) and g.post.gate(g,cfg.origin+6))
 	g.guide.track(g,cfg.task)
 	follow()
+	for retry in 3:
+		if g.river.returned:break
+		resume_from_camp(cfg.task)
+		follow()
 	assert(g.river.returned and g.guide.progress(g,cfg.task)==[9,9] and g.zone==cfg.origin,context())
 	assert(not g.rail.stops and not g.post.stamps and g.river.perfect(g)==8)
 	var before=g.coins

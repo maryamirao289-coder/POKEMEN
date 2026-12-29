@@ -12,6 +12,7 @@ var arena_server
 var launcher:StreamPeerTCP
 var launcher_ready=false
 var league=preload("res://systems/league.gd").new()
+var tower=preload("res://systems/tower.gd").new()
 var rail=preload("res://systems/rail.gd").new()
 var museum=preload("res://systems/museum.gd").new()
 var tour=preload("res://systems/tour.gd").new()
@@ -135,15 +136,21 @@ func grass(p):return World.grass(self,p)
 func blocked(p):return World.blocked(self,p)
 func forest(p):return World.forest(self,p)
 func lakeside():return zone in [1,4,8,9,12,13]
-func encounter(id,lv,boss=false):Combat.begin(self,id,lv,boss)
+func encounter(id,lv,boss=false):
+	Progress.sync_command(self)
+	Combat.begin(self,id,lv,boss)
 func party():return units.slice(0,db.rules.max_party)
 func lead():return units[active]
 func heal():
 	for u in units:
 		db.reset(u)
 		u.hp=db.stat(u,0)
-func save_game():return Saves.save_game(self)
-func reward(caught):Progress.reward(self,caught)
+func save_game():
+	Progress.sync_command(self)
+	return Saves.save_game(self)
+func reward(caught):
+	if tower.fight:tower.finish(self,true,caught)
+	else:Progress.reward(self,caught)
 func msg(s):
 	note=s
 	timer=3.6
@@ -230,6 +237,7 @@ func _input(e):
 	if mode=="battle" and inspect_turn:
 		if e is InputEventKey and e.pressed and not e.echo or e is InputEventMouseButton and e.pressed:inspect_turn=false
 		return
+	if mode=="tower":tower.input(self,e);return
 	if mode in ["album","identify"]:museum.input(self,e);return
 	if mode in ["score_desk","concert_prompt"]:tour.input(self,e);return
 	if mode in ["dig","revive","sand_prompt"]:sand.input(self,e);return
@@ -313,7 +321,8 @@ func _input(e):
 		story.input(self,k,ok,x)
 		return
 	if mode=="map":
-		if k==KEY_O:museum.album(self)
+		if k==KEY_F:tower.open(self)
+		elif k==KEY_O:museum.album(self)
 		elif k==KEY_Y:menu("omens");choice=maxi(0,omen)
 		elif k==KEY_V:menu("tracking");choice=guide.tracked
 		elif k==KEY_U and records.pin>=0:
@@ -370,8 +379,8 @@ func _input(e):
 		if choice!=7 or x or y or k==KEY_C:flee_confirm=false
 		if ok and choice==4:select_battle("换人")
 		elif ok and choice==5:select_battle("补给")
-		elif ok and choice==6 and not enemy.boss and realm.trainer<0:select_battle("收服")
-		elif ok and choice==7 and (realm.trainer>=0 or enemy.boss or db.rare(enemy.id)) and not flee_confirm:
+		elif ok and choice==6 and Combat.can_catch(self):select_battle("收服")
+		elif ok and choice==7 and (not Combat.can_catch(self) or db.rare(enemy.id)) and not flee_confirm:
 			flee_confirm=true
 			note="确定退出本次挑战？再次确认离开，Esc 取消"
 		elif (ok or k==KEY_C) and delay<=0:play_turn(k)
@@ -382,6 +391,7 @@ func _input(e):
 		choice=wrapi(choice+x+y,0,3)
 		if ok:Saves.start_new(self,starters[choice])
 		return
+	if tower.menu_return:menus={KEY_Q:"team",KEY_H:"bag",KEY_K:"skills",KEY_B:"shop"}
 	panels.input(self,k,ok,x,y,menus)
 
 # The local launcher keeps this loopback stream open. A closed console and
@@ -437,6 +447,7 @@ func _process(dt):
 	if mode=="fish" and t>sea.until+sea.window/1000.0:sea.retry(self)
 	timer-=dt
 	delay-=dt
+	if mode=="tower":tower.tick(self)
 	if mode=="map" and guide.receipt.size():
 		guide.left-=dt
 		if guide.left<=0:
@@ -494,7 +505,8 @@ func close_window():
 	set_process(false)
 	set_process_input(false)
 	if mode not in ["league","title","pick","battle"] and not (mode=="options" and ui.origin!="map") and not (mode=="slots" and slots.origin!="map"):
-		save_game()
+		if (mode=="tower" or tower.menu_return) and tower.page!="select":tower.write(self)
+		else:save_game()
 	var live=audio.enabled
 	stop_session()
 	if not ui.production:return
