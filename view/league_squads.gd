@@ -55,6 +55,7 @@ func build():
 	elif s.focus=="gear" and row.gear>=0:
 		var gear=db.d.items[row.gear]
 		hint=gear.effect+" +"+str(gear.value)
+		if row.gear in db.bindings:hint+="   ·   每场一次   "+db.bindings[row.gear].text
 	elif rules.preview:hint="先锁定六人名单，再看对方队伍，挑选三位出战。"
 	elif s.draft():hint="双方共用 %d 个候选家族，独立挑选。"%rules.pool.size()
 	fit(hint,317,215,302,9,LIGHT,true)
@@ -311,7 +312,8 @@ func picker():
 				fit(gear_name(value)+("  ✓" if s.entry().gear==value else ""),x+40,y+17,105,10,ink)
 				if value>=0:
 					var item=db.d.items[value]
-					fit(item.effect+" +%d"%item.value,x+40,y+31,105,8,low)
+					fit(item.effect+" +%d"%item.value+("  ·  "+db.bindings[value].trigger if value in db.bindings else ""),x+40,y+31,105,8,low)
+					if on and value in db.bindings:detail="每场一次    "+db.bindings[value].text
 			"presets","slots","spar":
 				var team
 				var caption

@@ -108,10 +108,17 @@ func preview(u,v,m):
 			hint="留 1 点体力，可收服"
 		elif m.effect in ["眠","灼","毒","缓","麻","破","弱"] and not g.Combat.can_inflict(v,m.effect):
 			hint="当前免疫此异常"
+		elif m.effect in ["眠","灼","毒","缓","麻","破","弱"] and db.blocks_status(v):hint="净尘佩会化解本次异常"
 		elif g.Combat.resonates(v,m):
 			hint=v.mark+"印接力  +%d%%"%(db.tech.mark_power-100)
 			if m.effect=="引":hint+="  回复 %d%%"%db.tech.link_heal
 			if m.effect=="洄":hint+="  回能 +%d"%db.tech.echo_energy
+			if m.effect=="织":hint+="  回能 +%d"%db.threads.link_return
+			if m.effect=="篷" and u.fresh:hint+="  起盾"
+		elif m.effect=="织":hint="施加"+m.element+"印，异属可接力"
+		elif m.effect=="绊":hint="驱散并增伤 %d%%"%(db.threads.unravel-100) if v.buff else "对手暂无增益"
+		elif m.effect=="润":hint="顺天气回复 %d%%"%db.threads.drizzle if db.climate_factor(u,m.element)>1.0 else "当前天气不触发回复"
+		elif m.effect=="篷":hint="登场首招，命中起盾" if u.fresh else "登场首招已用"
 		elif m.effect=="引":hint="缺少异属性印，暂不回复"
 		elif m.effect=="拦" and not v.fresh:hint="目标已经出招，暂不增伤"
 		elif m.effect=="砺" and not u.barrier:hint="自身没有护盾，暂不增伤"
@@ -124,6 +131,12 @@ func preview(u,v,m):
 		elif m.effect=="倾":hint="反冲 -%d，至少留 1 点体力"%mini(u.hp-1,ceili(actual*db.tech.recoil/100.0))
 		elif m.effect=="无":hint="回能 +%d"%db.math.hit_energy if m.cost==0 else ""
 		info+="   预计 -%d   属性 ×%.2f"%( [actual,db.factor(m.element,v)] )
+	var passive=db.passive(u)
+	if passive!=null:
+		if passive.trigger=="起梭" and not m.cost and u.energy+db.math.hit_energy<db.rules.energy_max:
+			hint+="  引梭 +%d能"%mini(passive.power,db.rules.energy_max-u.energy-db.math.hit_energy)
+		if passive.trigger=="含露" and m.cost>=passive.threshold and u.hp<db.stat(u,0):
+			hint+="  凝露 +%d"%mini(db.stat(u,0)-u.hp,ceili(db.stat(u,0)*passive.power/100.0))
 	return info+("    "+hint if hint else "")
 
 func commands(u,v):
@@ -199,6 +212,11 @@ func inspect(u,v):
 	r(0,0,480,270,"0e213cb9")
 	banner(22,12,436,244,"1f3c52","6cabb5")
 	label("战况详情",38,35,14,PAPER)
+	if u.gear>=0:
+		var equipment=g.db.d.items[u.gear]
+		var caption=equipment.effect
+		if u.gear in g.db.bindings:caption="本场已触发" if u.get("spent",false) else g.db.bindings[u.gear].text
+		fit(equipment.name+"  ·  "+caption,110,34,217,9,MINT)
 	right("F  /  Esc  /  点击返回",441,34,9,FADED)
 	var db=g.db
 	for i in 2:
@@ -305,14 +323,18 @@ func selector():
 				"清愈":value="净化 +%d"%item.value
 				"回能":value="能量 +%d"%item.value
 				"护盾":value="抵挡一击"
+			var rule=g.db.supply_rules[id]
+			if rule.bonus_energy:value+=" +%d能"%rule.bonus_energy
 			view.notebooks.mini_icon(item,x+37,y+13)
 			fit(item.name,x+57,y+17,72,10,ink)
 			fit(value,x+135,y+17,65,9,ink)
 			right("×%d"%g.bag[id],x+234,y+17,9,ink)
-			var uses="%d / %d"%[cap-g.used_items.get(id,0),cap] if cap else "不限"
+			var remaining=cap-g.used_items.get(id,0)
+			if rule.per_effect:remaining=mini(remaining,g.Inventory.type_remaining(g,id))
+			var uses="%d / %d"%[remaining,cap] if cap else "不限"
 			if shared:
 				var left=mini(g.bag[id],available)
-				if cap:left=mini(left,cap-g.used_items.get(id,0))
+				if cap:left=mini(left,remaining)
 				uses="余 %d 次"%left
 			right(uses,x+305,y+17,9,ink)
 		elif balls:

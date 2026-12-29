@@ -18,16 +18,17 @@ func run():
 		return
 	dir=dir.path_join("saves/transfer-21-22")
 	var version=ProjectSettings.get_setting("application/config/version")
-	var creating=version in ["1.7.0","1.8.0","1.9.0","2.0.0","2.1.0"]
-	var carry=version=="2.1.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell21.json")))
+	var creating=version in ["1.7.0","1.8.0","1.9.0","2.0.0","2.1.0","2.2.0"]
+	var carry=version in ["2.1.0","2.2.0"] or (not creating and FileAccess.file_exists(dir.path_join("windbell21.json")))
 	var tour=carry or version=="2.0.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell20.json")))
 	var sand=tour or version=="1.9.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell19.json")))
 	var water=sand or version=="1.8.0" or (not creating and FileAccess.file_exists(dir.path_join("windbell18.json")))
 	var old=dir.path_join("windbell21.json" if carry else "windbell20.json" if tour else "windbell19.json" if sand else "windbell18.json" if water else "windbell17.json")
 	var current=dir.path_join("windbell21.json")
-	var families=457 if tour else 409 if sand else 337 if water else 273
-	if not creating and version!="2.2.0":
-		printerr("Use a trusted release from V1.7 through V2.1")
+	var with_tower=version=="2.2.0" or (carry and not creating and load("res://systems/saves.gd").parse(old).has("tower"))
+	var families=557 if with_tower else 457 if tour else 409 if sand else 337 if water else 273
+	if not creating and version!="2.3.0":
+		printerr("Use a trusted release from V1.7 through V2.2")
 		quit(1)
 		return
 	if creating:
@@ -113,6 +114,13 @@ func run():
 			g.records.pin=785
 			g.work.ready[71]=g.records.steps+23
 			g.work.plan=79
+		if with_tower:
+			g.tower.best=2
+			g.tower.visits=3
+			g.tower.memories=3
+			g.tower.choices=[1,3]
+			g.work.ready[89]=g.records.steps+7
+			g.bag[183]=4
 		assert(g.save_game() and g.Saves.read(g,old)!=null)
 		assert(g.Saves.write(g,old+".slot2",g.Saves.snapshot(g)))
 		if sand:
@@ -123,21 +131,27 @@ func run():
 			assert(g.league.book.edit(2,g.league.rosters[0]))
 			assert(FileAccess.file_exists(old+".league"))
 	elif carry:
-		# An actual v11 slot has no tower data. Loading cannot grant a clear,
-		# write over another slot, or drop existing party and league records.
+		# Both layouts share v11. Keep all prior progress, including a partial tower.
+		# Expansion is in memory until explicitly saving the active slot.
 		assert(g.mode=="map" and not g.recovery and g.units.size()==families)
 		assert(g.zone==45 and g.realm.room==45 and g.sand.ending==2)
 		assert(g.rail.returned and g.river.returned and g.guide.tracked==53)
 		assert(g.bag[155]==3 and g.records.pin==785 and g.work.plan==79)
 		assert(g.units.back().id==families-1 and g.units.back().lv==50)
-		assert(not g.tower.best and not g.Saves.parse(current).has("tower"))
+		assert(not g.Saves.parse(current).has("monsoon") and not g.monsoon.met)
+		assert(g.bag.size()==212 and g.museum.stages.size()==38 and g.work.ready.size()==114)
+		assert(not g.bag[184] and not g.museum.stages[30] and not g.work.ready[90])
+		if with_tower:
+			assert(g.tower.best==2 and g.tower.choices.slice(0,2)==[1,3])
+			assert(g.work.ready[89]==g.records.steps+7 and g.bag[183]==4)
+		else:assert(not g.tower.best)
 		assert(g.Saves.read(g,current+".slot2").units.size()==families)
 		g.league.open(g)
 		assert(not g.league.book.locked and g.league.book.medals[2]==1 and g.league.book.rows[2])
 		for path in originals:assert(originals[path] and FileAccess.get_sha256(path)==originals[path])
 		assert(g.save_game())
 		var after=g.Saves.read(g,current)
-		assert(after.version==11 and after.units.size()==families and after.tower==g.tower.serialize())
+		assert(after.monsoon==g.monsoon.serialize() and after.version==11 and after.units.size()==families and after.tower==g.tower.serialize())
 		assert(FileAccess.get_sha256(current+".slot2")==originals[current+".slot2"])
 	else:
 		# V2.0 and earlier must stay isolated from the active profile.
@@ -154,5 +168,5 @@ func run():
 		for path in originals:assert(originals[path] and FileAccess.get_sha256(path)==originals[path])
 	g.free()
 	await create_timer(0.12).timeout
-	print("PASS UPGRADE ",version," ",families," old families, ","generated" if creating else "v11 continued, tower empty, party and roster intact" if carry else "isolated + v11 fresh start")
+	print("PASS UPGRADE ",version," ",families," old families, ","generated" if creating else "v11 expanded, tower, party and roster intact" if carry else "isolated + v11 fresh start")
 	quit()

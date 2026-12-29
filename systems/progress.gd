@@ -5,10 +5,10 @@ extends RefCounted
 static func sync_command(g,loading=false):
 	var db=g.db
 	var before=db.command_limit
-	var stops=[g.post.stamps,g.rail.stops,g.river.count(g.river.opened),g.sand.count(g.sand.opened),g.tour.count(g.tour.played)]
+	var stops=[g.post.stamps,g.rail.stops,g.river.count(g.river.opened),g.sand.count(g.sand.opened),g.tour.count(g.tour.played),g.monsoon.count(g.monsoon.woven)]
 	# The northern route has fewer stops. Compare completion fractions.
 	var reach=stops.max()
-	reach=maxi(reach,roundi(float(stops[-1])*g.db.d.isles.size()/g.db.d.venues.size()))
+	reach=maxi(reach,roundi(float(g.tour.count(g.tour.played))*g.db.d.isles.size()/g.db.d.venues.size()))
 	var marks=g.realm.defeated.size()+g.story.bells.size()+stops.reduce(func(total,n):return total+n,0)
 	var cap=db.d.command[0].limit_lv
 	for row in db.d.command:
@@ -154,6 +154,10 @@ static func reward(g,caught):
 		money=g.db.rules.boss_coins
 	elif caught:
 		gain=roundi(gain*pay.capture_rate/100.0)
+	if v.id in g.db.watchers and trainer<0:
+		# Waiting by the scope costs no steps. Revisiting cannot be farmed.
+		gain=0
+		money=0
 	g.records.wins+=1
 	g.coins+=money
 	if was_boss and not legendary:g.story.victory(g)
@@ -176,7 +180,7 @@ static func reward(g,caught):
 			g.story.after=[o.name+"   /   "+o.ending]
 	for u in g.party():
 		g.db.reset(u)
-		if not was_boss and trainer<0 and u.hp>0:
+		if not was_boss and trainer<0 and v.id not in g.db.watchers and u.hp>0:
 			var limit=g.db.stat(u,0)
 			u.hp=mini(limit,u.hp+ceili(limit*cfg.field_heal/100.0))
 	var kind="收服 "+g.db.title(v) if caught else "守护者挑战成功" if v.boss else "训练师挑战成功" if trainer>=0 else "战斗胜利"
@@ -185,7 +189,9 @@ static func reward(g,caught):
 		for text in g.db.unlocked_moves:g.story.after.append(text+" 已解锁。按 K 配招。")
 	if caught and g.db.battle_level(v)<v.lv:
 		kind+="  原%d→出战%d"%[v.lv,g.db.battle_level(v)]
-	g.leave("%s   基础经验 +%d   金币 +%d"%[kind,gain,money])
+	if v.id in g.db.watchers and trainer<0:
+		g.leave(kind+("  ·  望镜结缘，不发经验" if caught else "  ·  可回到望镜再次寻找"))
+	else:g.leave("%s   基础经验 +%d   金币 +%d"%[kind,gain,money])
 	g.events=events
 	if events.size():
 		g.mode="result"
@@ -200,7 +206,15 @@ static func goal(g,q):
 		"岭印":return g.realm.defeated.filter(func(z):return z>=g.db.rail.origin and z<g.db.river.origin).size()
 		"溪印":return g.realm.defeated.filter(func(z):return z>=g.db.river.origin and z<g.db.sand.origin).size()
 		"沙印":return g.realm.defeated.filter(func(z):return z>=g.db.sand.origin and z<g.db.tour.origin).size()
-		"乐印":return g.realm.defeated.filter(func(z):return z>=g.db.tour.origin).size()
+		"登塔":return g.tower.best
+		"调律":return g.tower.choices.filter(func(p):return p>0).size()
+		"织路":return g.monsoon.count(g.monsoon.woven)
+		"精绣":return g.monsoon.count(g.monsoon.master)
+		"山友":return g.monsoon.jobs.count(3)
+		"候友":return g.db.watchers.keys().filter(func(id):return g.guide.known(g,id)).size()
+		"南麓":return g.db.south_families.keys().filter(func(id):return g.guide.known(g,id)).size()
+		"南印":return g.realm.defeated.filter(func(z):return z>=g.db.monsoon.origin).size()
+		"乐印":return g.realm.defeated.filter(func(z):return z>=g.db.tour.origin and z<g.db.monsoon.origin).size()
 		"首演":return g.tour.count(g.tour.played)
 		"返场":return g.tour.count(g.tour.encores)
 		"采音":return g.tour.count(g.tour.heard)
@@ -219,7 +233,8 @@ static func goal(g,q):
 		"岭馆":return g.museum.stages.slice(0,g.db.d.railstops.size()).count(g.museum.SEALED)
 		"河馆":return g.museum.stages.slice(g.db.d.railstops.size(),g.db.sand.origin-g.db.rail.origin).count(g.museum.SEALED)
 		"沙馆":return g.museum.stages.slice(g.db.sand.origin-g.db.rail.origin,g.db.tour.origin-g.db.rail.origin).count(g.museum.SEALED)
-		"雪馆":return g.museum.stages.slice(g.db.tour.origin-g.db.rail.origin).count(g.museum.SEALED)
+		"山馆":return g.museum.stages.slice(g.db.monsoon.origin-g.db.rail.origin).count(g.museum.SEALED)
+		"雪馆":return g.museum.stages.slice(g.db.tour.origin-g.db.rail.origin,g.db.monsoon.origin-g.db.rail.origin).count(g.museum.SEALED)
 		"河钓":return g.river.fishing.size()-g.river.fishing.count(0)
 		"水乡":
 			var families=0

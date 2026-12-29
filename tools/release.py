@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from build_space import CASES, LONG_CASES, LOG_NAMES, directory, plain, regular, sha256, sweep, workspace
+from build_space import CASES, LONG_CASES, SIM_CASES, LOG_NAMES, directory, plain, regular, sha256, sweep, workspace
 from publish import publish, release_lock
 from local_host import check_launcher
 
@@ -90,11 +90,11 @@ def previous_pack(previous, folder):
     if previous.suffix.lower() == ".exe":
         return previous
     if previous.suffix.lower() != ".zip":
-        raise ValueError("Expected a trusted Windbell 1.7 through 2.1 EXE or release ZIP")
+        raise ValueError("Expected a trusted Windbell 1.7 through 2.2 EXE or release ZIP")
     with zipfile.ZipFile(previous) as archive:
-        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe", "Windbell-v19.exe", "Windbell-v20.exe", "Windbell-v21.exe")]
+        members = [info for info in archive.infolist() if info.filename in ("Windbell-v17.exe", "Windbell-v18.exe", "Windbell-v19.exe", "Windbell-v20.exe", "Windbell-v21.exe", "Windbell-v22.exe")]
         if len(members) != 1 or not members[0].file_size:
-            raise ValueError("Expected one Windbell-v17.exe, Windbell-v18.exe, Windbell-v19.exe, Windbell-v20.exe or Windbell-v21.exe at the root of the ZIP")
+            raise ValueError("Expected one Windbell-v17.exe, Windbell-v18.exe, Windbell-v19.exe, Windbell-v20.exe, Windbell-v21.exe or Windbell-v22.exe at the root of the ZIP")
         target = folder / "upgrade.exe"
         with archive.open(members[0]) as source, target.open("xb") as output:
             shutil.copyfileobj(source, output, 1024 * 1024)
@@ -154,7 +154,7 @@ class Runner:
         start = time.monotonic()
         proc = subprocess.run([str(a) for a in args], cwd=cwd or self.root, env=env,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              encoding="utf-8", errors="replace", timeout=1800,
+                              encoding="utf-8", errors="replace", timeout=5400 if title.startswith(("simulate", "upstream", "voyage")) else 1800,
                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         lines = proc.stdout.splitlines()
         summary = [s for s in lines if re.search(r"\b(PASS|SOAK|WARNING)\b", s)]
@@ -273,6 +273,28 @@ class Runner:
                         job.cancel()
         self.say("PASS %d %s suites" % (len(cases), "long" if long else "game"))
 
+    def preview(self):
+        # Publish a new CSV only after re-reading every row and checking for
+        # input changes. A failed Godot process leaves the old file untouched.
+        self.script("database", "--check")
+        target = self.root / "design" / "preview.csv"
+        if not regular(target):
+            raise ValueError("Expected a plain design/preview.csv")
+        sources = [self.root / name for name in ("data/balance.json", "systems/catalog.gd",
+                   "systems/combat.gd", "systems/trial.gd", "tests/simulate.gd")] + [target]
+        before = [sha256(path) for path in sources]
+        self.run_suites(SIM_CASES, long=True)
+        self.script("simulate", "--merge", "--stage", "--write")
+        self.script("simulate", "--merge", "--stage", "--check")
+        self.script("database", "--check")
+        staged = self.folder / "preview.csv.tmp"
+        if not regular(staged) or not staged.stat().st_size:
+            raise ValueError("Missing the verified balance report")
+        if before != [sha256(path) for path in sources]:
+            raise ValueError("Simulation inputs changed. Preserving design/preview.csv")
+        staged.replace(target)
+        self.say("PASS PREVIEW design/preview.csv")
+
     def game_suites(self):
         self.run_suites([(case,) for case in CASES])
 
@@ -296,6 +318,7 @@ class Runner:
             self.seat_check(package)
             if self.opts.long:
                 self.run_suites(LONG_CASES, long=True)
+                self.script("simulate", "--merge", "--check")
             if guides:
                 self.script("almanac", self.folder)
                 self.command("almanac comparison", ["node", "tools/test-guides.cjs",
@@ -307,6 +330,7 @@ class Runner:
             self.script("online_ui", graphics=True)
             self.script("sand_ui", graphics=True)
             self.script("tour_ui", graphics=True)
+            self.script("south_ui", graphics=True)
             self.script("tower", graphics=True)
 
     def bundle(self):
@@ -336,15 +360,18 @@ def arguments(argv):
     commands = parser.add_subparsers(dest="action", required=True)
     clean = commands.add_parser("clean", help="inspect or reclaim abandoned owned workspaces")
     clean.add_argument("--dry-run", action="store_true")
-    for name in ("check", "bundle", "data"):
+    for name in ("check", "bundle", "data", "preview"):
         sub = commands.add_parser(name)
         sub.add_argument("--godot", default="godot")
         sub.add_argument("--keep-logs", action="store_true", help="keep full console output in the rolling report")
         if name == "data":
             continue
+        if name == "preview":
+            sub.add_argument("--jobs", type=int, choices=range(1, 5), default=2)
+            continue
         sub.add_argument("--package", type=lambda value: Path(os.path.abspath(value)))
         sub.add_argument("--upgrade-from", type=lambda value: Path(os.path.abspath(value)),
-                         help="test 2.1 continuity or old save isolation against a trusted Windbell 1.7 through 2.1 EXE or ZIP in isolation")
+                         help="test 2.1/2.2 continuity or old save isolation against a trusted Windbell 1.7 through 2.2 EXE or ZIP in isolation")
         sub.add_argument("--long", action="store_true")
         sub.add_argument("--jobs", type=int, choices=range(1, 5), default=2 if (os.cpu_count() or 1) >= 4 else 1,
                          help="parallel headless game tests, use 1 for serial execution")
@@ -376,6 +403,8 @@ def main(argv=None):
                 with release_lock(ROOT):
                     if opts.action == "data":
                         runner.script("database")
+                    elif opts.action == "preview":
+                        runner.preview()
                     else:
                         runner.bundle()
         except BaseException as exc:

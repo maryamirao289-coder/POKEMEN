@@ -111,7 +111,11 @@ func follow_up(u,v,m,hit):
 	target.hp-=hit
 	if hit:target.barrier=false
 	if C.resonates(v,m):target.mark=""
-	if m.effect=="印":target.mark=m.element
+	if m.effect=="印" or (m.effect=="织" and not C.resonates(v,m)):target.mark=m.element
+	if m.effect=="织" and C.resonates(v,m):unit.energy+=db.threads.link_return
+	if m.effect=="绊":target.buff=""
+	if m.effect=="篷" and u.fresh:unit.barrier=true
+	if unit.gear in db.bindings or target.gear in db.bindings:C.on_hit(db,unit,target,m,hit)
 	if m.effect=="汲":unit.energy+=mini(db.d.campaign[0].drain,v.energy)
 	if m.effect=="充":unit.energy+=db.d.campaign[0].drain
 	unit.energy=mini(unit.energy,db.rules.energy_max)
@@ -142,16 +146,20 @@ func move_value(u,v,m,threat):
 				if v.energy and threat.move>=0 and db.d.skills[threat.move].cost==v.energy and first:effect=threat.damage
 			"沐","净","涤":
 				if u.state:effect=policy.recover
+			"润":
+				if db.climate_factor(u,m.element)>1.0:effect=minf(missing+(0.0 if first else threat.damage),db.stat(u,0)*db.threads.drizzle/100.0)
+			"篷":
+				if u.fresh and not u.barrier:effect=threat.damage*(100-db.math.shield)/100.0
 			"合":
 				if C.resonates(v,m) and not u.barrier:effect=threat.damage*(100-db.math.shield)/100.0
 			"休":
 				if C.speed(db,u)<C.speed(db,v):effect=minf(missing+(0.0 if first else threat.damage),db.stat(u,0)*db.tech.sustain_hp/100.0)
 			"引":
 				if C.resonates(v,m):effect=minf(missing,db.stat(u,0)*db.tech.link_heal/100.0)
-			"离","映":
+			"离","映","绊":
 				if v.buff:effect=policy.control
 			"眠","灼","缓","麻","毒","破","弱":
-				if C.can_inflict(v,m.effect):
+				if C.can_inflict(v,m.effect) and not db.blocks_status(v):
 					effect=threat.damage if m.effect=="眠" else policy.control
 					if m.effect=="缓" and C.speed(db,u)>C.speed(db,v):effect=0.0
 		result+=effect*m.chance/100.0

@@ -20,6 +20,12 @@ var owner=PackedInt32Array()
 var threshold
 const SCENERY="res://assets/scenery/"
 const SIZES={
+	129:[[24,24],[23,24],[22,24],[25,23],[24,22],[23,24],[24,22],[22,24],[23,22],[20,24],[21,23],[20,24],[22,24],[22,24],[22,22],[24,21]],
+	130:[[51,44],[49,47],[54,47],[48,46],[53,46],[49,47],[52,45],[54,48],[24,29],[32,32],[30,27],[29,28],[27,27],[32,28],[26,31],[24,32]],
+	131:[[29,38],[33,35],[39,32],[31,36],[17,22],[21,21],[29,18],[25,22],[23,22],[22,18],[24,29],[23,18],[22,24],[30,26],[28,21],[17,25]],
+	132:[[18,26],[25,26],[24,25],[18,19],[25,26],[26,20],[29,25],[20,18],[15,17],[15,18],[15,17],[16,16],[16,15],[16,15],[16,16],[16,18]],
+	134:[[17,16],[17,17],[17,15],[17,16],[17,15],[17,16],[17,15],[17,16],[22,19],[23,20],[28,22],[25,23],[24,21],[22,22],[19,28],[21,26]],
+	133:[[25,20],[24,19],[24,21],[20,24],[19,22],[21,24],[20,25],[25,22],[29,28],[34,24],[28,29],[33,20],[18,24],[25,28],[23,31],[31,30]],
 	89:[[54,46],[50,44],[48,46],[54,48],[56,48],[64,54],[34,29],[37,36],[34,30],[42,36],[36,38],[40,46],[40,38],[54,38],[38,37],[38,33]],
 	90:[[32,38],[32,40],[36,37],[33,40],[32,36],[32,40],[32,40],[34,38],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16],[16,16]],
 	91:[[25,25],[19,28],[26,24],[27,26],[24,26],[27,27],[26,24],[21,22],[15,28],[25,18],[22,27],[22,22],[17,24],[17,30],[30,24],[34,28]],
@@ -206,10 +212,11 @@ func _initialize():
 	var args=OS.get_cmdline_user_args()
 	if not args.size() or not args[0].is_valid_int():quit(1);return
 	sheet=int(args[0])
-	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54) and sheet not in range(61,76) and sheet not in range(81,92) and sheet not in range(101,114):quit(1);return
-	scenery=sheet in range(9,17) or sheet in range(49,54) or sheet in range(70,76) or sheet in range(87,92)
+	if sheet not in range(1,17) and sheet not in range(31,39) and sheet not in range(41,54) and sheet not in range(61,76) and sheet not in range(81,92) and sheet not in range(101,114) and sheet not in range(121,135):quit(1);return
+	scenery=sheet in range(9,17) or sheet in range(49,54) or sheet in range(70,76) or sheet in range(87,92) or sheet in range(129,135)
 	var path_name=SHEET%sheet
-	if sheet>=101:path_name="res://art-source/tower/tower-%02d.png"%(sheet-100)
+	if sheet>=121:path_name="res://art-source/monsoon/monsoon-%02d.png"%(sheet-120)
+	elif sheet>=101:path_name="res://art-source/tower/tower-%02d.png"%(sheet-100)
 	elif sheet>=81:path_name="res://art-source/aurora/aurora-%02d.png"%(sheet-80)
 	elif sheet>=61:path_name="res://art-source/sand/sand-%02d.png"%(sheet-60)
 	elif sheet>=41:path_name="res://art-source/river/river-%02d.png"%(sheet-40)
@@ -233,7 +240,8 @@ func _initialize():
 		var row=list.get_csv_line()
 		if row.size()>=3:names[int(row[0])]=[row[1],row[2]]
 	var start=209+(sheet-31)*8 if sheet>=31 else FIRST+(sheet-1)*8
-	if sheet>=101:start=457+(sheet-101)*8
+	if sheet>=121:start=557+(sheet-121)*8
+	elif sheet>=101:start=457+(sheet-101)*8
 	elif sheet>=81:start=409+(sheet-81)*8
 	elif sheet>=61:start=337+(sheet-61)*8
 	elif sheet>=41:start=273+(sheet-41)*8

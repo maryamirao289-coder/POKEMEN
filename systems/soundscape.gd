@@ -202,7 +202,9 @@ func choose(g):
 	if mode=="slots":mode=g.slots.origin
 	if mode=="options":mode=g.ui.origin
 	if mode=="league":return g.league.music()
-	if mode in ["title","pick"]:return g.db.tour.home_track if g.ui.theme==g.ui.TitleScene.AURORA else mix.theme
+	if mode in ["title","pick"]:
+		if g.ui.theme==g.ui.TitleScene.MONSOON:return g.db.d.soundscape[g.db.monsoon.origin].land_day
+		return g.db.tour.home_track if g.ui.theme==g.ui.TitleScene.AURORA else mix.theme
 	if mode=="tower":return g.tower.chapter(g).track
 	if mode=="battle":
 		if g.tower.fight=="guard":return mix.trainer

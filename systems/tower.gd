@@ -295,6 +295,9 @@ func grant_boon(g,pick):
 	g.audio.cue(g,"chime")
 	write(g)
 
+func guards(g):
+	return Array(row(g).roster.split("|")).map(func(s):return int(s))
+
 func begin(g,kind):
 	if gate(g,floor_id) or fight:return
 	if not g.lead().hp and not g.cycle():
@@ -306,7 +309,7 @@ func begin(g,kind):
 	path=[]
 	write(g)
 	if kind=="guard":
-		order=Array(row(g).roster.split("|")).map(func(s):return int(s))
+		order=guards(g)
 		g.encounter(order[0],level(g))
 	else:
 		var e=g.db.weighted(g.db.clock_pool[floor_id])
@@ -448,7 +451,8 @@ func input(g,e):
 				path=[]
 				if g.delay<=0:step(g,Vector2i(x,y))
 		"fight":
-			if k==KEY_R and cleared(floor_id):hard=not hard
+			if k==KEY_F:g.prep.open(g)
+			elif k==KEY_R and cleared(floor_id):hard=not hard
 			elif ok:begin(g,"guard")
 		"wild":
 			if digit:sighting=digit-1

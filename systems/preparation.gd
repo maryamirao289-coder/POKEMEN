@@ -2,6 +2,7 @@ extends RefCounted
 # A planning sheet should never alter encounter rolls, energy or HP. Build
 # reference opponents directly, without calling the random individual factory.
 var visible=false
+var refit=preload("res://systems/refit.gd").new()
 var kind=""
 var group=[]
 var opponent=0
@@ -23,12 +24,15 @@ var ability=""
 var shown=[]
 
 func source(g):
+	if g.mode=="tower":return g.tower.page=="fight" and not g.tower.fight
+	if g.mode=="rain_prompt":return g.monsoon.pending in ["meet","watch"]
 	if g.mode=="omens":return not g.myths.order.is_empty()
 	return g.mode=="dialog" and (g.summon>=0 or g.story.start_fight or g.realm.pending>=0)
 
 func open(g):
 	if not source(g):return
 	visible=true
+	refit.visible=false
 	kind=""
 	site=null
 	origin=g.mode
@@ -37,7 +41,17 @@ func open(g):
 	opponent=0
 	selected=g.active
 	note=""
-	if origin=="omens" or g.summon>=0:
+	if origin=="tower":
+		kind="守卫"
+		trainer=-1
+		group=g.tower.guards(g)
+		level=g.tower.level(g)
+	elif origin=="rain_prompt":
+		var slope=g.db.d.slopes[g.zone-g.db.monsoon.origin]
+		kind="收服"
+		group=[slope.family+7]
+		level=slope.level
+	elif origin=="omens" or g.summon>=0:
 		site=g.db.d.omens[g.choice if origin=="omens" else g.summon]
 		group=[site.species]
 		kind="试炼" if g.db.legendary(site.species) else "收服"
@@ -84,7 +98,11 @@ func load_opponent(g):
 		tip="留一位能抵抗星系招式的队友，准备好全队补给。"
 	else:
 		target.moves=db.suggested(target)
-		if kind=="对决":
+		if kind=="守卫":
+			var floor_row=g.tower.row(g)
+			ability="守卫按顺序出战，整场可用 %d 次补给。击败一只后不会自动恢复体力和能量。"%g.tower.supplies(g)
+			tip="%d 层  ·  %s  ·  %s  ·  %s    ← → 翻看对手"%[floor_row.id+1,floor_row.name,floor_row.weather,"进阶" if g.tower.hard else "原级"]
+		elif kind=="对决":
 			ability="对手按顺序登场。换阵之间，同行伙伴不会自动恢复。"
 			tip="可在挑战前调整首发。招式示例按同等级推荐配招展示。"
 		else:
@@ -157,6 +175,7 @@ func decide(g):
 	g.audio.cue(g,"click")
 
 func input(g,e):
+	if refit.visible:refit.input(g,e);return
 	var k=0
 	var layout=g.Layout
 	if e is InputEventKey and e.pressed and not e.echo:k=e.keycode
@@ -171,6 +190,7 @@ func input(g,e):
 				elif layout.PREP_PREV.has_point(p):k=KEY_LEFT
 				elif layout.PREP_NEXT.has_point(p):k=KEY_RIGHT
 				elif layout.PREP_ACCEPT.has_point(p):k=KEY_ENTER
+				elif layout.PREP_REFIT.has_point(p):k=KEY_K
 				else:
 					for i in lineup.size():
 						if layout.prep_slot(i).has_point(p):
@@ -178,6 +198,9 @@ func input(g,e):
 							note=""
 							return
 	if not k:return
+	if k in [KEY_H,KEY_K]:
+		refit.open(g,refit.GEAR if k==KEY_H else refit.MOVES)
+		return
 	if k in [KEY_F,KEY_ESCAPE]:
 		visible=false
 		return

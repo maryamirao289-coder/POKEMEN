@@ -19,6 +19,17 @@ func finish_water():
 			"battle":battle()
 			"dialog","result":press(KEY_ENTER)
 			"identify":return
+			"loom":solve_weave()
+			"rain_prompt":
+				assert(g.monsoon.pending in ["ending","observe","give"],state())
+				if g.monsoon.pending=="observe":wait_count+=1
+				press(KEY_ENTER)
+			"workshop":
+				var job=g.db.d.rain_jobs[g.zone-g.db.monsoon.origin]
+				assert(job.condition=="手艺" and g.choice==g.db.by_product[job.product].id,state())
+				press(KEY_ENTER)
+				assert(g.bag[job.product]>=job.goal,g.note)
+				press(KEY_ESCAPE)
 			"score_desk":
 				var desk=g.tour.desk
 				assert(not desk.custom)
@@ -284,9 +295,39 @@ func northern(starter):
 	print("PASS NORTH starter ",starter," at lake Lv.",at_lake,", final party ",g.party().map(func(u):return u.lv),", ",battles," battles, ",losses," losses, ",steps," steps, ",wait_count," waits")
 	g.free()
 
+func southern_stop(i):
+	var v=g.db.d.slopes[i]
+	var z=v.zone
+	rest()
+	arrive(z,"N")
+	assert(g.zone==z and g.monsoon.met&(1<<i),state())
+	arrive(z,"a")
+	arrive(z,"B")
+	outfit()
+	for attempt in 6:
+		if z in g.realm.defeated:break
+		rest()
+		arrive(z,"T")
+		if z not in g.realm.defeated:
+			train(z,mini(g.db.command_limit,g.units[0].lv+1))
+			outfit()
+	assert(z in g.realm.defeated,"Lost 6 times at "+str(z))
+	rest()
+	g.guide.start(g,[z,"W"])
+	finish_water()
+	assert(g.monsoon.open(i) and not g.monsoon.expert(i),state())
+	visit_gallery(z-g.db.rail.origin)
+	g.guide.water_trip(g,[-z,"D"])
+	finish_water()
+	assert(g.monsoon.expert(i),state())
+	g.guide.track(g,g.db.monsoon.task+1+i)
+	finish_water()
+	assert(g.monsoon.jobs[i]==3 and not g.save_error,str([i,g.monsoon.jobs,g.guide.next(g,g.db.monsoon.task+1+i),state()]))
+	log_stage("Valley %d"%z)
+
 func tour():
 	# A returning player with a completed story should be able to add all
-	# five itineraries to one save, then move between slots and history.
+	# six itineraries to one save, then move between slots and history.
 	voyage(0)
 	boot()
 	g.ui.effects=false
@@ -306,9 +347,13 @@ func tour():
 		visit_gallery(i+2*stops)
 	for i in [0,2,1,3,4,5]:northern_stop(i)
 	northern_finish()
-	arrive(g.db.d.venues.back().zone,"I")
+	for i in [0,2,1,3,5,4,6,7]:southern_stop(i)
+	g.guide.track(g,g.db.monsoon.task)
+	finish_water()
+	assert(g.monsoon.ending==1 and g.monsoon.jobs.count(3)==8)
+	arrive(g.db.d.slopes.back().zone,"I")
 	for q in g.db.d.quests:
-		if q.condition not in ["集印","岭馆","河馆","沙馆","雪馆"]:continue
+		if q.condition not in ["集印","岭馆","河馆","沙馆","雪馆","山馆"]:continue
 		press(KEY_O)
 		press(KEY_J)
 		assert(g.mode=="quests" and g.choice==q.id)
@@ -321,7 +366,7 @@ func tour():
 	var inventory=g.Inventory.totals(g).duplicate(true)
 	var gallery=g.realm.room
 	for k in [KEY_F6,KEY_F9,KEY_ENTER]:press(k)
-	assert(g.mode=="map" and not g.river.opened and not g.sand.opened and not g.museum.count() and g.coins==money and not g.tour.played)
+	assert(g.mode=="map" and not g.river.opened and not g.sand.opened and not g.museum.count() and g.coins==money and not g.tour.played and not g.monsoon.woven)
 	assert(g.rail.returned and g.post.delivered)
 	for k in [KEY_F6,KEY_TAB,KEY_F9,KEY_ENTER]:press(k)
 	assert(g.mode=="map" and g.realm.room==gallery and g.museum.count()==count)
@@ -334,7 +379,8 @@ func tour():
 	assert(not g.save_error and g.river.jobs.count(2)==8 and g.post.jobs.count(2)==8)
 	assert(g.sand.ending==1 and g.sand.deep==255 and g.sand.jobs.count(3)==8)
 	assert(g.tour.ending==2 and g.tour.jobs.count(3)==6 and g.tour.encores==63 and g.tour.heard==63)
-	print("PASS TOUR main story + eight islands + rail + river + desert + aurora + ",count," galleries in one save, ",battles," battles, ",steps," steps, manual rewind + indoor history recovery")
+	assert(g.monsoon.ending==1 and g.monsoon.jobs.count(3)==8 and g.monsoon.master==255)
+	print("PASS TOUR main story + eight islands + rail + river + desert + aurora + south + ",count," galleries in one save, ",battles," battles, ",steps," steps, manual rewind + indoor history recovery")
 	g.free()
 
 func go():

@@ -18,11 +18,35 @@ func close_message():
 	assert(tower.page=="message",state())
 	tap(KEY_E)
 
+func review_guard():
+	var book=g.prep
+	var row=tower.row(g)
+	var crew=Array(row.roster.split("|")).map(func(s):return int(s))
+	var before=g.units.duplicate(true)
+	var stock=g.bag.duplicate()
+	var saved=tower.serialize().duplicate(true)
+	tap(KEY_F)
+	assert(book.visible and book.origin=="tower" and book.kind=="守卫" and book.group==crew)
+	assert(book.level==tower.level(g) and row.weather in book.tip and str(tower.supplies(g)) in book.ability)
+	for i in crew.size():
+		assert(book.opponent==i and book.target.id==crew[i])
+		key(KEY_K)
+		key(KEY_T)
+		var preview=book.refit.plan
+		assert(preview.sky==row.weather and preview.moves.size()==4)
+		key(KEY_ESCAPE)
+		key(KEY_ESCAPE)
+		key(KEY_RIGHT)
+	key(KEY_ESCAPE)
+	assert(not book.visible and g.mode=="tower" and tower.page=="fight")
+	assert(tower.serialize()==saved and g.units==before and g.bag==stock)
+
 func climbed(id):
 	# Exercise the battle engine, manual replacements and the player's own equipment.
 	for retry in 6:
 		walk(KEY_T)
 		assert(tower.page=="fight",state())
+		review_guard()
 		if not id:
 			tap(KEY_Q)
 			assert(g.mode=="team")
@@ -209,6 +233,12 @@ func go():
 			var before=g.Inventory.totals(g)
 			coin=g.coins
 			walk(KEY_T)
+			review_guard()
+			await shot("rematch23")
+			key(KEY_F)
+			assert(g.prep.visible)
+			await shot("towerprep23")
+			key(KEY_ESCAPE)
 			tap(KEY_E)
 			assert(tower.hard and tower.supplies_left(g)==tower.rules(g).elite_supplies)
 			g.used_items[0]=tower.supplies(g)

@@ -15,12 +15,16 @@ func go():
 	g.ui.title(g)
 	if group in ["all","music"]:
 		g.ui.settings(g)
-		key(KEY_C)
-		await snap("coast")
-		key(KEY_C)
-		await snap("dawn")
-		key(KEY_C)
-		await snap("audioprefs")
+		# Start and finish on the shipping title. Keep the image names tied
+		# to the active scene even if the default changes again.
+		var initial=g.ui.theme
+		var names=["title-river","coast","dawn","title-sand","title-aurora","audioprefs"]
+		assert(names.size()==g.ui.THEMES.size())
+		for i in names.size():
+			key(KEY_C)
+			assert(g.ui.theme==(initial+i+1)%names.size())
+			await snap(names[g.ui.theme])
+		assert(g.ui.theme==initial)
 		key(KEY_R)
 		key(KEY_RIGHT)
 		key(KEY_DOWN)
@@ -262,6 +266,7 @@ func go():
 		open_river()
 		open_sand()
 		open_tour()
+		open_south()
 		for z in g.db.d.zones.size():
 			g.records.visited[z]=true
 			g.travel(z)

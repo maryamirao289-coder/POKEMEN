@@ -3,6 +3,11 @@ var d
 var pools={}
 var adventure_pools={}
 var outfit={}
+var bindings={}
+var threads
+var monsoon
+var south_families={}
+var watchers={}
 var command_limit=50
 var command_hint=""
 var unlocked_moves=[]
@@ -45,6 +50,7 @@ var habitats={}
 var clock_pool={}
 var clock_families={}
 var remedies={}
+var supply_rules={}
 var economy
 var omens={}
 var sites={}
@@ -68,7 +74,12 @@ func _init(compiled=null):
 	river=d.waterway[0]
 	sand=d.caravan[0]
 	tour=d.tour[0]
-	sources=d.isles+d.fishways+d.ruins+d.venues
+	monsoon=d.monsoon[0]
+	threads=d.threads[0]
+	for row in d.bindings:
+		bindings[row.item]=row.duplicate()
+		bindings[row.item].text=row.text.format(row)
+	sources=d.isles+d.fishways+d.ruins+d.venues+d.slopes
 	for note in d.naturalist:notes[note.species]=note.text
 	for recipe in d.recipes:
 		by_product[recipe.item]=recipe
@@ -89,7 +100,9 @@ func _init(compiled=null):
 		entry.roster=[]
 		for mid in row.roster.split("|"):entry.roster.append(int(mid))
 		guardians[row.species]=entry
-	for row in d.remedies:remedies[row.item]=row.per_battle
+	for row in d.remedies:
+		remedies[row.item]=row.per_battle
+		supply_rules[row.item]=row
 	for row in d.items:
 		if row.effect=="技能书":books[row.value]=row.id
 		if row.category=="装备":gear[row.id]=row.attributes.split("|")
@@ -120,7 +133,8 @@ func _init(compiled=null):
 		pool.sort_custom(func(a,b):return a.level<b.level or (a.level==b.level and a.id<b.id))
 	command_limit=d.command[0].limit_lv
 	for e in d.encounters:
-		if e.zone>=tour.origin:tour_families[e.species]=e.zone
+		if e.zone>=monsoon.origin:south_families[e.species]=e.zone
+		elif e.zone>=tour.origin:tour_families[e.species]=e.zone
 		elif e.zone>=sand.origin:sand_families[e.species]=e.zone
 		elif e.zone>=river.origin:river_families[e.species]=e.zone
 		elif e.zone>=rail.origin:rail_families[e.species]=e.zone
@@ -128,6 +142,11 @@ func _init(compiled=null):
 		if not areas.has(e.zone):areas[e.zone]=[]
 		areas[e.zone].append(e)
 		habitats[e.species].append({"node":e.zone,"weight":e.weight,"low":e.low,"high":e.high})
+	for v in d.slopes:
+		var family=v.family+7
+		south_families[family]=v.zone
+		watchers[family]=v.id
+		habitats[family].append({"node":v.zone,"watch":v.id,"weight":0,"low":v.level,"high":v.level})
 	for site in d.clockfloors:clock_pool[site.id]=[]
 	for wild in d.clockwild:
 		clock_pool[wild.floor_id].append(wild)
@@ -211,7 +230,15 @@ func create(id,lv,uid):
 	u.moves=known(u).slice(0,4)
 	u.hp=stat(u,0)
 	return u
-func reset(u):
+func passive(u):
+	return null if u.get("spent",false) else bindings.get(u.gear)
+
+func blocks_status(u):
+	var bind=passive(u)
+	return bind!=null and bind.trigger=="净尘"
+
+func reset(u,reviving=false):
+	if not reviving:u.erase("spent")
 	u.energy=rules.start
 	u.state=""
 	u.left=0
@@ -222,7 +249,7 @@ func reset(u):
 	u.erase("awakened")
 	u.erase("windup")
 	u.erase("charged")
-	u.erase("participated")
+	if not reviving:u.erase("participated")
 	u.barrier=false
 	u.boss=false
 	u.fresh=true
@@ -312,7 +339,7 @@ func equip(u,slot,id):
 			return true
 	return false
 func description(m):
-	var text={"拍":"精耗增伤","振":"增益增伤","休":"慢速回复","合":"接力护盾","砺":"持盾增伤","拦":"拦截登场","引":"接力回复","映":"夺取增益","溯":"逆境增伤","截":"能差增伤","沐":"净化回血","洄":"接力回能","留":"野外留手","垒":"以防作攻","昂":"残血增伤","顺":"借天时","援":"换人传盾","印":"异属接力","隙":"低能追击","迎":"登场增伤","倾":"反冲","涤":"净身","乘":"快时增伤","逆":"慢时增伤","离":"驱散","借":"异常增伤","奏":"满能增伤","充":"回能","裂":"碎盾增伤","汲":"夺能","追":"残血追击","无":"","眠":"睡眠","灼":"灼伤","毒":"中毒","缓":"减速","麻":"麻痹","破":"破防","弱":"虚弱","盾":"护盾","吸":"吸血","强":"强攻","愈":"回血","净":"净化","速":"加速"}
+	var text={"织":"施印或接力回能","绊":"破增益增伤","润":"顺天气回复","篷":"登场护盾","拍":"精耗增伤","振":"增益增伤","休":"慢速回复","合":"接力护盾","砺":"持盾增伤","拦":"拦截登场","引":"接力回复","映":"夺取增益","溯":"逆境增伤","截":"能差增伤","沐":"净化回血","洄":"接力回能","留":"野外留手","垒":"以防作攻","昂":"残血增伤","顺":"借天时","援":"换人传盾","印":"异属接力","隙":"低能追击","迎":"登场增伤","倾":"反冲","涤":"净身","乘":"快时增伤","逆":"慢时增伤","离":"驱散","借":"异常增伤","奏":"满能增伤","充":"回能","裂":"碎盾增伤","汲":"夺能","追":"残血追击","无":"","眠":"睡眠","灼":"灼伤","毒":"中毒","缓":"减速","麻":"麻痹","破":"破防","弱":"虚弱","盾":"护盾","吸":"吸血","强":"强攻","愈":"回血","净":"净化","速":"加速"}
 	return "%s%s %d威 %d%%命中  %d能 %s%s"%[m.element,m.kind,m.power,m.accuracy,m.cost,text[m.effect],str(m.chance)+"%" if m.chance in range(1,100) else ""]
 
 func climate_factor(u,element):
@@ -331,8 +358,8 @@ func suggested(u):
 	var style="物" if stat(u,1)>=stat(u,3) else "特"
 	var picks=[]
 	var prefs={
-		"盾":"盾吸逆净涤愈垒援沐溯砺引休","控":"眠毒麻灼弱破印洄映引休","速":"乘速借汲裂追迎隙截拦拍",
-		"灵":"充汲涤借弱离顺印沐洄振","攻":"追裂逆破强奏昂隙溯截拍","珍稀":"汲充乘吸奏顺","神兽":"离奏涤乘逆借迎"
+		"盾":"盾吸逆净涤愈垒援沐溯砺引休","控":"眠毒麻灼弱破印洄映引休绊织","速":"乘速借汲裂追迎隙截拦拍",
+		"灵":"充汲涤借弱离顺印沐洄振织润","攻":"追裂逆破强奏昂隙溯截拍绊","珍稀":"汲充乘吸奏顺","神兽":"离奏涤乘逆借迎"
 	}
 	var preferred=prefs.get(s.role,"")
 	var elements=[]
@@ -362,7 +389,7 @@ func suggested(u):
 					score*=tactics.initiative/100.0
 					if m.cost==rules.start:score+=tactics.affordable
 					elif m.cost>rules.start:score-=tactics.extra_cost
-					if m.effect=="合" and available.any(func(move):return d.skills[move].effect=="印" and d.skills[move].element!=m.element):score+=tactics.combo
+					if m.effect=="合" and available.any(func(move):return d.skills[move].effect in ["印","织"] and d.skills[move].element!=m.element):score+=tactics.combo
 					if m.effect in preferred:score+=tactics.combo*m.chance/100.0
 					if m.effect in "麻毒灼眠破弱":score+=tactics.control*m.chance/100.0
 					if m.effect=="盾" and s.role=="盾":score+=tactics.charge
@@ -387,6 +414,10 @@ func effect_text(m):
 	var basic={
 		"拍":"出手时能量恰好够用，增伤 %d%%"%(tech.exact_power-100),
 		"振":"自身有强攻或加速时增伤 %d%%"%(tech.boosted_power-100),
+		"织":"施加属性印记，异属接力改为回 %d 能量"%threads.link_return,
+		"绊":"对手有强攻或加速时，驱散并增伤 %d%%"%(threads.unravel-100),
+		"润":"天气有利于本招时回复 %d%% 体力"%threads.drizzle,
+		"篷":"登场后首招命中时获得护盾",
 		"合":"触发异属性印记时获得护盾",
 		"休":"速度低于对手时回复 %d%% 体力"%tech.sustain_hp,
 		"拦":"目标登场后尚未出招时增伤 %d%%"%(tech.intercept-100),

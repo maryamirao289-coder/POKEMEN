@@ -99,7 +99,7 @@ static func valid(db,a):
 			"乐友":done=state.jobs.count(3)
 			"返场":done=count(state.encores)
 			"采音":done=count(state.heard)
-			"乐印":done=defeated.filter(func(z):return z>=db.tour.origin).size()
+			"乐印":done=defeated.filter(func(z):return z>=db.tour.origin and z<db.monsoon.origin).size()
 		if done<task.goal:return false
 	return true
 
@@ -124,7 +124,7 @@ func target(g,index):
 func route(g):
 	if ending:return []
 	var cfg=g.db.tour
-	if g.zone>=cfg.origin and not open(g.zone-cfg.origin):return target(g,g.zone-cfg.origin)
+	if g.zone>=cfg.origin and g.zone<g.db.monsoon.origin and not open(g.zone-cfg.origin):return target(g,g.zone-cfg.origin)
 	for v in g.db.d.venues:
 		if not open(v.id):return target(g,v.id)
 	return [g.db.d.venues.back().zone,"N","请指挥雪弦谢幕"]

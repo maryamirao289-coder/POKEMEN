@@ -95,7 +95,7 @@ func capture():
 			assert(C.ball_active(g,ball)==effects[j])
 			assert(C.chance(g,ball,0)==0)
 			var base=db.d.campaign[0].base
-			if db.rare(f.family):base-=db.d.campaign[0].rare
+			if db.rare(f.family) or f.family in db.watchers:base-=db.d.campaign[0].rare
 			assert(C.chance(g,ball)==clampi(base+int(effects[j])*db.d.items[ball].value,db.math.min_catch,db.d.campaign[0].ceiling))
 	g.enemy=db.create(343,50,0)
 	for ball in db.balls:g.bag[ball]=3
@@ -104,7 +104,7 @@ func capture():
 		var point=g.Layout.PICK_NEXT.get_center()
 		click(point.x,point.y)
 	assert(g.cursor==18 and g.picker=="收服")
-	key(KEY_5)
+	key(KEY_7)
 	assert(g.picker=="收服" and g.cursor==18 and g.bag[138]==3)
 	key(KEY_KP_2)
 	assert(g.bag[139]==2 and g.picker=="")

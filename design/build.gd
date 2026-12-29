@@ -1,5 +1,13 @@
 extends SceneTree
 const SCHEMA={
+  "monsoon":"id,origin,entry,entry_x,entry_y,task,coins,item,amount,xp",
+  "migration":"id,zone,species,condition,x,y,route,step_ms,motion,text",
+  "slopes":"id,zone,name,needs,duel,material,family,landmark,intro,ending,after,day_letter,night_letter,condition,level,backdrop",
+  "rain_crew":"id,zone,role,npc,look,hair,shirt",
+  "rain_jobs":"id,zone,npc,landmark,condition,goal,product,text,hint,coins,item,amount,xp",
+  "weaves":"id,zone,width,pattern,lengths,solution,name,text,samples,xp",
+  "bindings":"id,item,trigger,threshold,power,text",
+  "threads":"id,link_return,unravel,drizzle",
   "clockchapters":"id,name,badges,star,limit_lv,track,scene,intro,ending",
   "clockmaps":"id,grid",
   "clockrules":"id,hard_bonus,supplies,elite_supplies,charges,low_note,mid_note,high_note,restore,side_coins,side_item,side_amount,notes",
@@ -50,7 +58,7 @@ const SCHEMA={
   "naturalist":"id,species,text",
   "survey":"id,flag,share",
   "harbor":"id,name,climate,ground,trail,water,grass,shade,tip,bark,leaf,bloom,stone,cliff",
-  "remedies":"id,item,per_battle",
+  "remedies":"id,item,per_battle,per_effect,bonus_energy",
   "trials":"id,species,name,effect,period,value,hp,percent,energy,text,element,roster,hint,charge_hp,answer,final_period,supplies,dot_scale",
   "witnesses":"id,condition,npc,look,hair,shirt",
   "discoveries":"id,name,coins,item,amount,xp",
@@ -100,7 +108,7 @@ const SCHEMA={
   "quests": "id,npc,condition,goal,coins,item,amount,text,intro,ending,xp",
   "rules": "id,energy_max,start,critical,crit_power,stab,max_party,wild_coins,boss_coins"
 }
-const TEXT=["lore","grid","weather","script","clue","reply","answer","lead_line","middle_line","low_line","venues","reunion","bell","letter","initial","ladder","landmark","subject","report","flavor","hint","land_air","room_air","scale","voice","pattern","category","attributes","shirt","hair","look","route","ground","trail","water","grass","shade","tip","bark","leaf","bloom","stone","cliff","climate","tune","roster","name","evolved","primary","secondary","shape","role","element","kind","effect","source","target","npc","condition","text","intro","ending"]
+const TEXT=["motion","after","day_letter","night_letter","lengths","solution","trigger","lore","grid","weather","script","clue","reply","answer","lead_line","middle_line","low_line","venues","reunion","bell","letter","initial","ladder","landmark","subject","report","flavor","hint","land_air","room_air","scale","voice","pattern","category","attributes","shirt","hair","look","route","ground","trail","water","grass","shade","tip","bark","leaf","bloom","stone","cliff","climate","tune","roster","name","evolved","primary","secondary","shape","role","element","kind","effect","source","target","npc","condition","text","intro","ending"]
 var db={}
 func build():
 	for key in SCHEMA:
@@ -137,7 +145,7 @@ func build():
 	var legacy={"spirits":145,"skills":168,"zones":14,"items":34,"quests":20}
 	for k in legacy:
 		if db[k].size()<legacy[k]:return k+" 旧版记录缺失"
-	for table in ["tour","cadence","relay","ladder_rules","caravan","league","waterway","mixer","signals","mailrun","salvage","technique","survey","nursery","economy","tactics","stats","training","field","combat","presentation","campaign","atlas","guidance","navigation","exploration"]:
+	for table in ["monsoon","threads","tour","cadence","relay","ladder_rules","caravan","league","waterway","mixer","signals","mailrun","salvage","technique","survey","nursery","economy","tactics","stats","training","field","combat","presentation","campaign","atlas","guidance","navigation","exploration"]:
 		if db[table].size()!=1:return "应有一条参数记录 "+table
 	var extension=validate_isles()
 	if extension==null:return "无法校验邮路"
@@ -148,6 +156,8 @@ func build():
 	if addition==null or addition!="":return "逐星沙海 "+str(addition)
 	var tour_error=validate_tour()
 	if tour_error==null or tour_error!="":return "极光巡演 "+str(tour_error)
+	var south=validate_monsoon()
+	if south==null or south!="":return "南麓 "+str(south)
 	var arena=validate_league()
 	if arena==null or arena!="":return "竞技场 "+str(arena)
 	var check=validate_campaign()
@@ -163,7 +173,7 @@ func build():
 		if a.source not in types or a.target not in types or pairs.has(a.source+a.target) or a.percent<40 or a.percent>200:return "matrix "+str(a.id)
 		pairs[a.source+a.target]=1
 	for m in db.skills:
-		if (m.element not in types and m.element!="无") or m.kind not in ["物","特"] or m.accuracy not in range(1,101) or m.cost>r.energy_max or m.chance>100 or m.effect.length()!=1 or m.effect not in "无眠灼缓麻毒吸盾破弱强速愈净充裂汲追涤乘逆离借奏留垒昂顺援印隙迎倾溯截沐洄拦砺映引拍振合休":return "skills "+str(m.id)
+		if (m.element not in types and m.element!="无") or m.kind not in ["物","特"] or m.accuracy not in range(1,101) or m.cost>r.energy_max or m.chance>100 or m.effect.length()!=1 or m.effect not in "无眠灼缓麻毒吸盾破弱强速愈净充裂汲追涤乘逆离借奏留垒昂顺援印隙迎倾溯截沐洄拦砺映引拍振合休织绊润篷":return "skills "+str(m.id)
 	var pools={}
 	var count={}
 	for a in db.learn:
@@ -218,6 +228,9 @@ func build():
 	for relic in db.relics:seen[relic.species]=1
 	var tower_error=validate_clock(seen)
 	if tower_error==null or tower_error!="":return "回声钟塔 "+str(tower_error)
+	for v in db.slopes:
+		if seen.has(v.family+7):return v.name+" 望镜家族与其他来源重复"
+		seen[v.family+7]=1
 	if seen.size()!=db.spirits.size() or zones.size()!=db.zones.size():return "分布缺失"
 	if db.exploration.size()!=1 or not db.exploration[0].fade_ms or not db.exploration[0].step_ms or db.rarity.size()!=4:return "探索配置"
 	var last=0
@@ -238,7 +251,7 @@ func build():
 	var manuals=[]
 	var icons={}
 	for a in db.items:
-		if a.sheet not in [11,13,14,15,16,49,70,88] or a.icon>=16:return a.name+" 图标位置无效"
+		if a.sheet not in [11,13,14,15,16,49,70,88,129] or a.icon>=16:return a.name+" 图标位置无效"
 		var address=Vector2i(a.sheet,a.icon)
 		if a.category!="技能书" and address in icons:return a.name+" 与 "+icons[address]+" 图标重复"
 		icons[address]=a.name
@@ -276,7 +289,10 @@ func build():
 	limits["轮钓"]=db.fisheries.size()*2
 	limits["水乡"]=db.encounters.filter(func(e):return e.zone>=db.waterway[0].origin and e.zone<db.caravan[0].origin).size()
 	limits["沙丘"]=db.encounters.filter(func(e):return e.zone>=db.caravan[0].origin and e.zone<db.tour[0].origin).size()
-	limits["北岸"]=db.encounters.filter(func(e):return e.zone>=db.tour[0].origin).size()
+	limits["北岸"]=db.encounters.filter(func(e):return e.zone>=db.tour[0].origin and e.zone<db.monsoon[0].origin).size()
+	for k in ["登塔","调律"]:limits[k]=db.clockfloors.size()
+	limits["南麓"]=db.slopes.size()*8
+	for k in ["织路","精绣","山友","南印","山馆","候友"]:limits[k]=db.slopes.size()
 	for k in ["首演","乐友","返场","乐印","雪馆","采音"]:limits[k]=db.venues.size()
 	for k in ["探方","复原","沙馆","砂藏","沙印"]:limits[k]=db.ruins.size()
 	for a in db.quests:
@@ -565,7 +581,7 @@ func validate_isles():
 			if e.species not in profiles or e.species in locals:return "邮路物种分布 "+str(e.species)
 			locals[e.species]=isle.zone
 	if db.spirits.size()!=profiles.size():return "每个家族都需要一则独立的观察记录"
-	for section in db.fishways+db.ruins+db.venues:
+	for section in db.fishways+db.ruins+db.venues+db.slopes:
 		if section.material>=db.items.size() or section.material in materials:return section.name+" 素材重复或越界"
 		var item=db.items[section.material]
 		if item.category!="素材" or item.value!=materials.size()+1:return item.name+" 采集地"
@@ -792,7 +808,7 @@ const Arrangement=preload("res://systems/arrangement.gd")
 func validate_tour():
 	var cfg=db.tour[0]
 	var size=db.venues.size()
-	if size!=6 or db.zones.size()!=cfg.origin+size or db.itinerary.size()!=cfg.task+size+1 or db.itinerary[cfg.task].kind!="巡演":return "沿线与手记"
+	if size!=6 or db.monsoon[0].origin!=cfg.origin+size or db.monsoon[0].task!=cfg.task+size+3 or db.itinerary[cfg.task].kind!="巡演":return "沿线与手记"
 	if db.charts.size()!=2*size or db.credits.size()!=size or db.tour_crew.size()!=3*size:return "乐谱与演员"
 	if not cfg.amount or cfg.item>=db.items.size() or cfg.bars not in range(6,13) or cfg.beat_ms not in range(100,1001) or cfg.octave!=12 or cfg.undo_limit not in range(1,257):return "节拍器与奖励"
 	if db.notes.size()!=4 or db.notes[0].pitch:return "休止符"
@@ -862,6 +878,97 @@ func validate_tour():
 		for j in 3:
 			var actor=db.tour_crew[i*3+j]
 			if actor.zone!=z or actor.role!="NQT"[j] or actor.npc!=[region.npc,friend.npc,trainers[0].npc][j] or not Color.html_is_valid(actor.shirt) or not Color.html_is_valid(actor.hair):return v.name+" 剧团成员"
+	return ""
+
+const Weave=preload("res://systems/weave.gd")
+
+func validate_monsoon():
+	var cfg=db.monsoon[0]
+	var n=db.slopes.size()
+	if n!=8 or cfg.origin+n!=db.zones.size() or db.itinerary.size()!=cfg.task+1+n or db.itinerary[cfg.task].kind!="织雨":return "路线与手记"
+	if not cfg.amount or cfg.item>=db.items.size():return "结局奖励"
+	for k in 2:
+		var job=db.itinerary[cfg.task-2+k]
+		if job.kind!="钟塔" or job.ref>=db.quests.size() or db.quests[job.ref].condition!=["登塔","调律"][k]:return "钟塔手记"
+	if db.migration.size()!=2*n or db.weaves.size()!=2*n or db.rain_jobs.size()!=n or db.rain_crew.size()!=3*n:return "织样与委托"
+	var fields=JSON.parse_string(FileAccess.get_file_as_string("res://data/fields.json"))
+	if cfg.entry!=2 or cfg.entry_x not in range(2,28) or cfg.entry_y not in range(2,15):return "竹筏位置"
+	var bank=fields[cfg.entry-2].grid
+	if bank[cfg.entry_y][cfg.entry_x]!="~" or bank[cfg.entry_y-1][cfg.entry_x]!="p":return "入口必须临路且不占用旧落脚点"
+	var maps=JSON.parse_string(FileAccess.get_file_as_string("res://data/monsoon.json"))
+	var chart=JSON.parse_string(FileAccess.get_file_as_string("res://data/waypoints.json"))
+	if not maps is Array or maps.size()!=n or chart.get("monsoon",[]).size()!=n:return "地图与航图"
+	var gates={}
+	var inbound={}
+	var coords=[]
+	for v in db.slopes:
+		if v.zone!=cfg.origin+v.id:return v.name+" 地区编号"
+		gates[v.zone]=""
+		inbound[v.zone]=0
+		var pair=chart.monsoon[v.id]
+		if not integer_pair(pair):return v.name+" 坐标"
+		var pt=Vector2i(pair[0],pair[1])
+		if not Rect2i(0,0,4,2).has_point(pt) or pt in coords:return v.name+" 航图重叠"
+		coords.append(pt)
+	var entrance=0
+	for link in chart.links:
+		var a=int(link[0])
+		var b=int(link[1])
+		if b==-a and b<0 and link[2]=="I":continue
+		if a not in gates and b not in gates:continue
+		if b not in gates or a>=b or link[3] not in ["X","V"] or link[3] in gates[b]:return "重叠的南麓路口"
+		gates[b]+=link[3]
+		if a==cfg.entry and b==cfg.origin and link[2]=="J":entrance+=1
+		elif a in gates and link[2] in ["U","Y","D"] and link[2] not in gates[a]:
+			if coords[a-cfg.origin].distance_squared_to(coords[b-cfg.origin])>2:return "路口过远"
+			gates[a]+=link[2]
+			inbound[b]|=1<<(a-cfg.origin)
+		else:return "无效山路"
+	if entrance!=1:return "渡口"
+	for row in db.weaves:
+		if row.zone!=cfg.origin+row.id%n or not Weave.valid(row):return row.name+" 织样无唯一解"
+		if (row.id>=n)!=(row.samples>0) or (row.id>=n)!=(row.xp>0):return row.name+" 奖励"
+	for v in db.slopes:
+		var i=v.id
+		var z=v.zone
+		var region=db.regions[z]
+		var friend=db.rain_jobs[i]
+		var job=db.itinerary[cfg.task+1+i]
+		if db.zones[z].name!=v.name or maps[i].land!=v.name or v.duel>1 or v.needs!=inbound[z] or i and not v.needs or "X" not in gates[z]:return v.name+" 路线配置"
+		if not FileAccess.file_exists("res://assets/panoramas/scene-%02d.png"%v.backdrop):return v.name+" 战斗场地"
+		var problem=check_grid(maps[i].get("grid"),"HBNIQTWOKabc"+gates[z],false)
+		if problem:return v.name+problem
+		if maps[i].props.size()!="".join(maps[i].grid).count("l"):return v.name+" 景物数量"
+		for prop in maps[i].props:
+			if not integer_pair(prop) or not FileAccess.file_exists("res://assets/scenery/tile-%02d-%02d.png"%prop):return v.name+" 景物资源"
+		var locals=db.encounters.filter(func(e):return e.zone==z)
+		if locals.size()!=7 or v.family+7>=db.spirits.size() or v.level not in range(1,db.spirits[v.family+7].evolve) or v.condition not in ["白天","夜晚"] and v.condition not in region.climate:return v.name+" 望镜条件"
+		for k in locals.size():
+			if locals[k].species!=v.family+k or db.encounters.any(func(e):return e.zone!=z and e.species==locals[k].species):return v.name+" 物种分布"
+		for phase in 2:
+			var trail=db.migration[2*i+phase]
+			if trail.zone!=z or trail.condition!=["白天","夜晚"][phase] or trail.motion not in ["蹦","游","走","飞"]:return v.name+" 过境时段"
+			if not locals.any(func(a):return a.species==trail.species) or db.spirits[trail.species].name not in trail.text:return v.name+" 过境家族"
+			if trail.step_ms not in range(200,1501) or preload("res://systems/migration.gd").trace(trail,maps[i].grid).size()<5:return v.name+" 过境路线"
+		if db.migration[2*i].species==db.migration[2*i+1].species:return v.name+" 重复的昼夜家族"
+		if friend.zone!=z or job.kind!="山友" or job.ref!=i or not friend.amount or not friend.goal or maxi(friend.item,friend.product)>=db.items.size():return v.name+" 委托配置"
+		if friend.condition not in ["送物","手艺","精绣","馆印","白天","夜晚"] and friend.condition not in region.climate:return v.name+" 没有该天气"
+		if friend.condition=="手艺" and not db.recipes.any(func(r):return r.item==friend.product):return v.name+" 配方不存在"
+		var trainers=db.trainers.filter(func(t):return t.zone==z)
+		if trainers.size()!=1:return v.name+" 训练师"
+		for j in 3:
+			var actor=db.rain_crew[i*3+j]
+			if actor.zone!=z or actor.role!="NQT"[j] or actor.npc!=[region.npc,friend.npc,trainers[0].npc][j] or not Color.html_is_valid(actor.shirt) or not Color.html_is_valid(actor.hair):return v.name+" 人物信息"
+	var gear={}
+	for row in db.bindings:
+		if row.trigger not in ["起梭","护心","含露","净尘"] or row.item in gear or row.item>=db.items.size() or db.items[row.item].category!="装备" or row.threshold>100 or row.power not in range(1,101):return "装备特性"
+		if row.trigger=="起梭" and (row.threshold or row.power>db.rules[0].energy_max):return "起梭能量"
+		if row.trigger=="含露" and (not row.threshold or row.threshold>db.rules[0].energy_max):return "含露能量"
+		if row.trigger in ["净尘","护心"] and row.power!=1:return "单次护佑"
+		if not row.text or "{" in row.text.format(row):return "装备说明变量错误"
+		gear[row.item]=true
+	var rules=db.threads[0]
+	if rules.link_return not in range(1,db.rules[0].energy_max+1) or rules.unravel not in range(101,201) or rules.drizzle not in range(1,51):return "招式效果"
 	return ""
 
 func validate_league():
@@ -980,7 +1087,7 @@ func validate_campaign():
 			walk.append(pos)
 		for i in walk.size():
 			if walk[i].distance_squared_to(walk[i-1])!=1:return person.npc+" 路线不连续"
-	if db.itinerary.size()!=db.tour[0].task+1+db.venues.size() or db.discoveries.size()!=4:return "旅途手记数量"
+	if db.itinerary.size()!=db.monsoon[0].task+1+db.slopes.size() or db.discoveries.size()!=4:return "旅途手记数量"
 	for t in db.itinerary:
 		if t.kind=="旅行" and (t.ref>=db.trails.size() or t.name!=db.trails[t.ref].name):return t.name+" 委托索引"
 		if t.kind=="航海" and t.ref>=db.voyage.size():return t.name+" 航海奖励"
@@ -1033,12 +1140,17 @@ func validate_campaign():
 			if a.item>=db.items.size() or unique.has(a.item):return "道具重复或越界 "+table
 			unique[a.item]=true
 			if table=="balls" and (a.shade.length()!=6 or not a.shade.is_valid_hex_number() or db.items[a.item].category!="收服"):return "收服球外观 "+str(a.item)
-			if table=="balls" and a.condition not in ["始终","夜晚","雨","首轮","异常","雾","雪","风","缠斗","低血","新种","白昼","水栖","满能","同属","草木","暗影","火岩","成年","冰星","印记"]:return "捕捉条件 "+a.condition
+			if table=="balls" and a.condition not in ["始终","夜晚","雨","首轮","异常","雾","雪","风","缠斗","低血","新种","白昼","水栖","满能","同属","草木","暗影","火岩","成年","冰星","印记","迅捷","双属"]:return "捕捉条件 "+a.condition
 	for item in db.items:
 		if item.effect=="技能书" and item.value>=db.skills.size():return item.name+" 引用了未知招式"
 	var supplies={}
+	var effect_limits={}
 	for row in db.remedies:
 		if row.item in supplies or row.item>=db.items.size() or db.items[row.item].effect not in ["回复","净化","复苏","全队回复","回能","清愈","护盾"]:return "战斗补给配置"
+		var effect=db.items[row.item].effect
+		if row.per_effect!=effect_limits.get(effect,row.per_effect) or (row.per_effect and row.per_effect<row.per_battle):return effect+" 的同类补给限额不一致"
+		if row.bonus_energy>db.rules[0].energy_max or (row.bonus_energy and effect not in ["复苏","护盾"]):return "附加能量不适用"
+		effect_limits[effect]=row.per_effect
 		supplies[row.item]=row.per_battle
 	for item in db.items:
 		if item.effect in ["回复","净化","复苏","全队回复","回能","清愈","护盾"] and item.id not in supplies:return item.name+" 缺少战斗使用配置"

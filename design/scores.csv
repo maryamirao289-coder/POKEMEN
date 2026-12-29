@@ -48,3 +48,7 @@ id,source,name,bpm,root,scale,voice,meter,pattern,trim,text,cover
 46,aurora,给观众的休止符,104,60,lyd,bell,4,soft,10,极光剧场与终演,61
 47,polaris,星光满座,157,59,dor,brass,4,storm,11,北辰冰场的排位对战,62
 48,clockwork,齿轮上的约定,147,58,har,square,4,chase,11,黄金工坊的自由交锋,63
+49,ferry,八条竹筏,112,62,mix,flute,4,dance,10,青篁渡与梯灯田的田埂,64
+50,thread,一尺霞光,100,57,dor,mallet,3,soft,10,织霞镇的灯与菌涧的微光,66
+51,steep,一盏茶的工夫,114,60,lyd,bell,4,dance,10,茶烟坡与丹炉坳的暖风,68
+52,returning,等雨过山,94,62,mix,flute,3,mist,10,镜盐潭上空与归羽峰的约定,71

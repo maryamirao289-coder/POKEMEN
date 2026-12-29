@@ -213,6 +213,7 @@ func atlas():
 	open_river()
 	open_sand()
 	open_tour()
+	open_south()
 	for z in g.db.d.zones.size():
 		g.menu("travel")
 		g.choice=z
@@ -261,5 +262,5 @@ func go():
 	assert(g.records.pin==257 and g.units[3].favorite and g.claimed==[0])
 	g.free()
 	await create_timer(0.4).timeout
-	print("PASS MENUS swap, favorites, books, gear, bulk trade, claims, 52 grass and 4 indoor routes")
+	print("PASS MENUS swap, favorites, books, gear, bulk trade, claims, 60 grass and 4 indoor routes")
 	quit()

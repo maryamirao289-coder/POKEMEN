@@ -12,18 +12,23 @@ const HELP={
 	"shop":"A D 换目标  ± 调数量  Shift 加速  X 出售  U 使用",
 	"team":"E 首发 / 换入   R 调位   C 仓库与阵容   F 收藏",
 	"skills":"A D 选槽    W S 选招    E 装入    R 推荐",
-	"dex":"数字直达    R 手记    N 地点    T 标记    C 育幼",
+	"dex":"数字直达    R 手记    N 地点    T 标记",
 	"quests":"E 领取报酬    Tab 筛选    V 旅行任务",
 	"travel":"E 快速前往    G 步行去草丛    点击星灵查图鉴"
 }
 const Finder=preload("res://view/finder.gd")
 var search_page
+var album_page
 var m:
 	get:return g.panels
 var db:
 	get:return g.db
 
 func draw():
+	if m.pending=="album":
+		if not album_page:album_page=preload("res://view/album.gd").new(view)
+		album_page.draw()
+		return
 	if m.pending=="finder":
 		if not search_page:search_page=Finder.new(view)
 		search_page.draw()
@@ -94,7 +99,10 @@ func footer():
 				if msg.begins_with(tag):hint+="   K 新招 "+msg.trim_prefix(tag)
 	if not m.order and not g.note:hint="Tab 切换分类    Esc 返回"
 	var index=m.order.find(g.choice)
-	fit(hint,65,246,300,9,GOLD if g.note else PAPER)
+	if g.mode=="dex":
+		btn(m.album.OPEN,"X","图册",MINT)
+		fit(hint,118,246,243,9,GOLD if g.note else PAPER)
+	else:fit(hint,65,246,300,9,GOLD if g.note else PAPER)
 	fit("%d/%d"%[index+1,m.order.size()],393,246,54,9,MINT,true)
 
 func btn(rect,key,title,color=MINT):
@@ -247,6 +255,7 @@ func profile():
 		fit(("钟塔 %d 层"%(link.tower+1) if link.has("tower") else g.guide.place(g,z))+"  "+suffix,290,116,160,9)
 		var rarity=("神兽试炼" if db.legendary(id) else "珍稀异闻") if link.has("omen") else "海钓" if z<=-11 else "%s · 占比 %d%%"%[view.tier(link.weight),link.weight]
 		if link.has("tower"):rarity="调查点 · %d%% · G 前往"%link.weight
+		elif link.has("watch"):rarity="望镜 · "+db.d.slopes[link.watch].condition+(" · 已结缘" if g.monsoon.bonded(g,link.watch) else " · G 出发")
 		elif link.has("fossil"):rarity="复原 · "+db.d.relics[link.fossil].condition+(" · 已结缘" if g.sand.jobs[link.fossil]==3 else " · G 出发")
 		elif link.has("water"):rarity=link.water+"河钓 · "+("已开放" if g.river.open(z-db.river.origin) else "需开闸")
 		elif z>=0 and not link.has("omen"):
@@ -399,6 +408,7 @@ func fitting():
 				detail=("伤害 " if attack else "承伤 ")+"%+.1f%%"%(((factor if attack else 1.0/factor)-1.0)*100.0)
 			right(detail,381,y+12,8,tint)
 	var tip="A D 换人    ↑ ↓ 选替换位   ·   确认后消耗 1 本" if book else "A D 换人   ·   估算按常规招式，不含取整与临时状态"
+	if a.id in db.bindings:tip="每场一次   ·   "+db.bindings[a.id].text
 	if learned:
 		action="免费配招"
 		issue=""

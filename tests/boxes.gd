@@ -36,6 +36,8 @@ func go():
 	key(KEY_ESCAPE)
 	for i in [1,28,45,76,202]:add(i,35)
 	g.active=1
+	g.badges=2
+	own_south()
 	for i in g.db.d.spirits.size():
 		var u=add(i,3+(i*29)%48)
 		if i%7==0:u.favorite=true
@@ -82,8 +84,8 @@ func go():
 		for i in b.staging:assert(ty in g.db.types(g.units[i].id))
 	key(KEY_T)
 	assert(b.element=="")
-	for k in [KEY_1,KEY_0,KEY_KP_8,KEY_KP_2,KEY_ENTER]:key(k)
-	assert(b.search==1082 and b.staging.size()==1 and g.units[b.selected].id==556)
+	for k in [KEY_1,KEY_2,KEY_KP_1,KEY_KP_0,KEY_ENTER]:key(k)
+	assert(b.search==g.db.dex.size() and b.staging.size()==1 and g.units[b.selected].id==g.db.dex.back().family)
 	hit(b.toolbar(3))
 	key(KEY_3)
 	key(KEY_KP_8)

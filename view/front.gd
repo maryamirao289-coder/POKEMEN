@@ -242,6 +242,7 @@ func options():
 	fit(g.note if g.note else hint,352,247,196,9,GOLD if g.note else PAPER,true)
 
 const BAY=preload("res://assets/panoramas/scene-27.png")
+const VALLEY=preload("res://assets/panoramas/title-monsoon.png")
 const AURORA=preload("res://assets/panoramas/title-aurora.png")
 const DESERT=preload("res://assets/panoramas/title-sand.png")
 const MILL=preload("res://assets/panoramas/title-river.png")
@@ -315,7 +316,53 @@ func tile_button(rect,text_value,active=false):
 	banner(rect.position.x,rect.position.y,rect.size.x,rect.size.y,bg,"ffe68d" if active or hover else "478996")
 	fit(text_value,rect.get_center().x,rect.get_center().y+3,rect.size.x-5,9,color,true)
 
+# A few animated clusters sit on the cascade, warm lanterns and water.
+# The title can also sit behind the options and starting partner cards.
+func bamboo_morning():
+	view.draw_texture(VALLEY,Vector2.ZERO)
+	for i in 21:
+		var phase=fposmod(i*0.31+time*(0.64+0.07*(i%4)),1.0)
+		var x=roundi(129+(i*7)%14+8*phase)
+		var y=76+roundi(phase*53)
+		r(x,y,1,2+i%4,"e1ffff9c")
+		if i%4==0:r(x+1,y+2,1,1,"f8ffffac")
+	for i in 26:
+		var x=158+(i*31)%75+roundi(2*sin(time*1.3+i))
+		var y=178+(i*7)%10
+		if x>222:y+=14
+		if sin(time*2.4+i)>0.1:r(x,y,3+i%5,1,"ffefaccc" if i%2 else "cbffffac")
+	for point in [Vector2(52,128),Vector2(93,134)]:
+		var glow=sin(time*1.5+point.x)
+		oval(point.x,point.y,12+roundi(2*glow),12,"ffba5818")
+		if glow>0:star(point.x-1,point.y-1,"fff3b7")
+	for i in 14:
+		var k=time*(0.046+0.008*(i%5))+i*0.372
+		var t=fposmod(k,1)
+		var x=roundi(-35+(i*83)%242+98*t+13*sin(t*17+i))
+		var y=roundi(-7+t*213+4*sin(t*24+i))
+		var side=1 if cos(k*31)>0 else -1
+		r(x,y,3,1,"517849")
+		r(x+side,y-1,3,1,"c5db58" if i%3 else "f3a54c")
+		r(x+2*side,y-2,2,1,"f8e185")
+	if g.mode!="title":return
+	for d in [Vector2(-2,0),Vector2(2,0),Vector2(0,-2),Vector2(0,2)]:
+		label("星 灵 物 语",355+d.x,35+d.y,29,"133a46",true)
+	label("星 灵 物 语",355,37,29,"ad5b38",true)
+	label("星 灵 物 语",355,34,29,"fff5bf",true)
+	banner(289,41,132,18,"133e43","ffcb7e")
+	label("南  麓  织  雨  谷",355,54,10,GOLD,true)
+	for x in [299,411]:star(x,50,GOLD)
+	for i in 3:
+		var x=48+i*74
+		var y=241+i%2*11
+		var rise=roundi(3*maxf(0,sin(3.1*time+i*2))) if g.ui.motion else 0
+		oval(x,y,21-rise,4,"542f3690")
+		view.creature([589,581,620][i],x,y-rise,4)
+
 func title_background():
+	if g.ui.theme==g.ui.TitleScene.MONSOON:
+		bamboo_morning()
+		return
 	if g.ui.theme in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA]:
 		var polar=g.ui.theme==g.ui.TitleScene.AURORA
 		view.draw_texture(AURORA if polar else DESERT,Vector2.ZERO)
@@ -448,8 +495,8 @@ func draw():
 		return
 	if g.ui.theme==g.ui.TitleScene.RIVER:
 		if g.mode=="title":companions(true)
-	elif g.ui.theme not in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA]:meadow()
-	if g.ui.theme not in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA]:logo()
+	elif g.ui.theme not in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA,g.ui.TitleScene.MONSOON]:meadow()
+	if g.ui.theme not in [g.ui.TitleScene.SAND,g.ui.TitleScene.AURORA,g.ui.TitleScene.MONSOON]:logo()
 	if g.mode=="title":menu()
 	else:options()
 	if g.mode=="title":chip("v"+str(ProjectSettings.get_setting("application/config/version")),6,252,48,"1d3f56","d1efdf",8)

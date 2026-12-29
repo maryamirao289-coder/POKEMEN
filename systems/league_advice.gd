@@ -72,7 +72,7 @@ static func plans(rules,entry):
 		if m.cost>u.energy:continue
 		if m.priority>0 and m.power:priority.append(m)
 		if m.effect in STATUS and m.chance:control.append(m)
-		if m.effect=="印":marks.append(m)
+		if m.effect in ["印","织"]:marks.append(m)
 	priority.sort_custom(func(a,b):return opening(db,u,a)>opening(db,u,b))
 	control.sort_custom(func(a,b):
 		var chance=a.accuracy*a.chance-b.accuracy*b.chance
@@ -100,7 +100,7 @@ static func plans(rules,entry):
 		var limit=mini(db.rules.energy_max,left+db.d.cadence[0].energy)
 		var follow=actions.filter(func(m):return m.power and m.element not in [mark.element,"无"] and m.cost<=limit)
 		follow.sort_custom(func(a,b):
-			var bonus=int(a.effect in ["合","引","洄"])-int(b.effect in ["合","引","洄"])
+			var bonus=int(a.effect in ["合","引","洄","织"])-int(b.effect in ["合","引","洄","织"])
 			if bonus:return bonus>0
 			if a.cost!=b.cost:return a.cost<b.cost
 			return opening(db,u,a)>opening(db,u,b))

@@ -36,6 +36,9 @@ static func valid(db,a):
 		if db.d.zones[row.zone].badges>a.badges:return false
 		if row.zone<db.river.origin:
 			if row.id>a.get("rail",{}).get("stops",0):return false
+		elif row.zone>=db.monsoon.origin:
+			var needs=db.d.slopes[row.zone-db.monsoon.origin].needs
+			if (needs&a.monsoon.woven)!=needs:return false
 		elif row.zone>=db.tour.origin:
 			var needs=db.d.venues[row.zone-db.tour.origin].needs
 			if (needs&a.tour.played)!=needs:return false
@@ -57,7 +60,9 @@ static func valid(db,a):
 			"沙馆":
 				if state.slice(db.sand.origin-db.rail.origin,db.tour.origin-db.rail.origin).count(SEALED)<q.goal:return false
 			"雪馆":
-				if state.slice(db.tour.origin-db.rail.origin).count(SEALED)<q.goal:return false
+				if state.slice(db.tour.origin-db.rail.origin,db.monsoon.origin-db.rail.origin).count(SEALED)<q.goal:return false
+			"山馆":
+				if state.slice(db.monsoon.origin-db.rail.origin).count(SEALED)<q.goal:return false
 	return true
 
 func row_at(g):return g.db.d.exhibits[g.zone-g.db.rail.origin]
@@ -79,7 +84,7 @@ func focus(g):
 		"J":title="翻阅观察笔记"
 		"G":title=("交谈 · " if done(row.id) else "辨认 · ")+row.npc
 		"U":title="查看风物集印册"
-		"D":title="谱台 · 自由编曲" if g.zone>=g.db.tour.origin else "复原台 · "+g.db.d.relics[g.zone-g.db.sand.origin].subject
+		"D":title="织台 · 进阶织样" if g.zone>=g.db.monsoon.origin else "谱台 · 自由编曲" if g.zone>=g.db.tour.origin else "复原台 · "+g.db.d.relics[g.zone-g.db.sand.origin].subject
 	return [title,"museum",code] if title else []
 
 func hint(g):
@@ -98,7 +103,8 @@ func visit(g,code):
 		"X":g.post.travel(g,g.zone,"I")
 		"U":album(g)
 		"D":
-			if g.zone>=g.db.tour.origin:g.tour.desk.begin_custom(g,g.zone-g.db.tour.origin)
+			if g.zone>=g.db.monsoon.origin:g.monsoon.begin(g,g.zone-g.db.monsoon.origin,true)
+			elif g.zone>=g.db.tour.origin:g.tour.desk.begin_custom(g,g.zone-g.db.tour.origin)
 			else:g.sand.revive(g)
 		"W","J":
 			var bit=OBJECT if code=="W" else NOTES
@@ -223,21 +229,25 @@ func input(g,e):
 	if ok:route(g)
 	elif x or y:page=wrapi(page+x+y*5,0,stages.size())
 	elif k==KEY_TAB:
-		var span=g.db.d.railstops.size()
-		page=(page/span+1)*span if (page/span+1)*span<stages.size() else 0
+		var zone=g.db.d.exhibits[page].zone
+		page=0
+		for stop in [g.db.river.origin,g.db.sand.origin,g.db.tour.origin,g.db.monsoon.origin]:
+			if zone<stop:
+				page=stop-g.db.rail.origin
+				break
 	elif k==KEY_I:
 		if not done(page):feedback="集印后可以从这里打开对应的家族图鉴。";return
 		g.menu("dex")
 		g.panels.move_to(g,g.db.form_start[g.db.d.exhibits[page].species]-1)
 	elif k==KEY_V:
 		g.menu("tracking")
-		g.choice=0 if g.badges<g.db.d.zones[g.db.d.exhibits[page].zone].badges else g.db.rail.task if page<g.db.d.railstops.size() else g.db.tour.task if page>=g.db.tour.origin-g.db.rail.origin else g.db.sand.task if page>=g.db.sand.origin-g.db.rail.origin else g.db.river.task
+		g.choice=0 if g.badges<g.db.d.zones[g.db.d.exhibits[page].zone].badges else g.db.rail.task if page<g.db.d.railstops.size() else g.db.monsoon.task if page>=g.db.monsoon.origin-g.db.rail.origin else g.db.tour.task if page>=g.db.tour.origin-g.db.rail.origin else g.db.sand.task if page>=g.db.sand.origin-g.db.rail.origin else g.db.river.task
 	elif k==KEY_J:
 		g.menu("quests")
 		var first=-1
 		var selected=-1
 		for row in g.db.d.quests:
-			if row.condition not in ["岭馆","河馆","沙馆","雪馆","集印"]:continue
+			if row.condition not in ["岭馆","河馆","沙馆","雪馆","山馆","集印"]:continue
 			if first<0:first=row.id
 			if row.id in g.claimed:continue
 			if selected<0:selected=row.id

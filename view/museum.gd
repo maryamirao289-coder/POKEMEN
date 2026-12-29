@@ -148,6 +148,12 @@ func exhibit(row,c,point,kind):
 	var width=20
 	var height=23
 	if kind=="f":
+		if row.zone>=db.monsoon.origin:
+			if point.y==6 and point.x in [7,22]:return
+			var index=row.zone-db.monsoon.origin
+			var object=(8+(index+point.x+point.y)%8) if point.y!=6 else (9 if point.x==6 else 14)
+			scenery(133,object,x,y)
+			return
 		if point.y==6:
 			if point.x in [6,23]:
 				var item=row.west if point.x==6 else row.east
@@ -180,7 +186,12 @@ func exhibit(row,c,point,kind):
 			width=24
 			height=15
 		"D":
-			if row.zone>=db.tour.origin:
+			if row.zone>=db.monsoon.origin:
+				height=24
+				width=24
+				scenery(133,13,x,y)
+				cue(x,y-height,point,"精绣",g.monsoon.expert(row.zone-db.monsoon.origin))
+			elif row.zone>=db.tour.origin:
 				height=24
 				width=22
 				scenery(91,7,x,y)
@@ -216,7 +227,8 @@ func exhibit(row,c,point,kind):
 	view.port_view.hit(Vector2(x,y),width,height,point)
 
 func souvenir(id,x,y):
-	if id+db.rail.origin>=db.tour.origin:scenery(91,id+db.rail.origin-db.tour.origin,x,y)
+	if id+db.rail.origin>=db.monsoon.origin:scenery(133,id+db.rail.origin-db.monsoon.origin,x,y)
+	elif id+db.rail.origin>=db.tour.origin:scenery(91,id+db.rail.origin-db.tour.origin,x,y)
 	elif id+db.rail.origin>=db.sand.origin:scenery(73,id+db.rail.origin-db.sand.origin,x,y)
 	else:scenery(53,id,x,y)
 
@@ -259,7 +271,7 @@ func album():
 	var z=row.zone
 	var complete=book.done(id)
 	var zone=db.d.zones[z]
-	header("风物集印册","山 %d/8    河 %d/8    沙 %d/8    雪 %d/6"%[g.Progress.goal(g,{"condition":"岭馆"}),g.Progress.goal(g,{"condition":"河馆"}),g.Progress.goal(g,{"condition":"沙馆"}),g.Progress.goal(g,{"condition":"雪馆"})])
+	header("风物集印册","岭%d  河%d  沙%d  雪%d  谷%d"%[g.Progress.goal(g,{"condition":"岭馆"}),g.Progress.goal(g,{"condition":"河馆"}),g.Progress.goal(g,{"condition":"沙馆"}),g.Progress.goal(g,{"condition":"雪馆"}),g.Progress.goal(g,{"condition":"山馆"})])
 	label("山河拾遗",20,46,10,RUST)
 	fit("已集印 %d / %d"%[book.count(),book.stages.size()],118,46,97,9,TEAL)
 	for a in db.d.exhibits:
@@ -270,10 +282,10 @@ func album():
 		var color="baddca" if paid else "ead9b7" if a.id<db.d.railstops.size() else "d6e3df"
 		if chosen or cell.has_point(g.ui.pointer):color="ffdc84" if chosen else "ffeab7"
 		banner(p.x,p.y,cell.size.x,cell.size.y,color,RUST if chosen else TEAL if paid else "b89469")
-		fit("%02d"%(a.id+1),p.x+16,p.y+12,25,8,TEAL,true)
-		if paid:chip("印",p.x+24,p.y+1,14,"a7463e",PAPER,8)
-		elif book.stages[a.id]:star(p.x+32,p.y+7,TEAL)
-		fit(db.d.zones[a.zone].name,p.x+20,p.y+24,38,8,INK,true)
+		fit("%02d"%(a.id+1),p.x+16,p.y+10,24,8,TEAL,true)
+		if paid:star(p.x+31,p.y+6,"a7463e")
+		elif book.stages[a.id]:star(p.x+31,p.y+6,TEAL)
+		fit(db.d.zones[a.zone].name,p.x+20,p.y+20,38,8,INK,true)
 	r(228,39,1,195,"d8bc8e")
 	fit("%02d   %s"%[id+1,row.name],238,51,165,13,INK)
 	chip("已集印" if complete else "未集印",411,39,49,TEAL if complete else "e7cf9d",PAPER if complete else INK)
@@ -290,6 +302,7 @@ func album():
 	var message=""
 	if complete:message="来客是"+db.d.spirits[row.species].name+"，印记已收录。"
 	elif zone.badges>g.badges:message="收集 %d 枚徽章后开放。V 追踪主线。"%zone.badges
+	elif g.post.gate(g,z) and z>=db.monsoon.origin:message="出发后会先带你接通沿途兽径。"
 	elif g.post.gate(g,z) and z>=db.tour.origin:message="出发后会先带你完成沿途首演。"
 	elif g.post.gate(g,z) and z>=db.sand.origin:message="出发后会先带你发掘驼道上的遗迹。"
 	elif g.post.gate(g,z):message="V 追踪查线，通车后前往。" if z<db.river.origin else "出发后会先带你去上游调好水闸。"

@@ -105,6 +105,22 @@ func rest():
 	key(KEY_T)
 	rests+=1
 
+func solve_weave():
+	var line_steps=0
+	var board=g.monsoon.loom
+	for line in board.moves.size():
+		key(KEY_1+line)
+		for j in 20:
+			if board.done(line):break
+			key(KEY_F)
+			var delta=board.preview-board.path(line).back()
+			assert(delta in board.W.DELTA)
+			key([KEY_UP,KEY_RIGHT,KEY_DOWN,KEY_LEFT][board.W.DELTA.find(delta)])
+			line_steps+=1
+	assert(board.solved())
+	press(KEY_E)
+	return line_steps
+
 func training_pair():
 	var best=[]
 	var score=99999

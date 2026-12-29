@@ -101,7 +101,12 @@ func directives():
 	r(4,28,117,20,c)
 	r(6,48,114,2,"172d4260")
 	star(13,38,INK if hot(rect) else GOLD)
-	fit(goal,21,41,96,9,INK if hot(rect) else GOLD)
+	var ink=INK if hot(rect) else GOLD
+	if view.width(goal,9)>96 and " · " in goal:
+		var detail=goal.split(" · ",true,1)
+		fit(detail[0],21,36,96,8,ink)
+		fit(detail[1],21,46,96,8,INK if hot(rect) else PAPER)
+	else:fit(goal,21,41,96,9,ink)
 	command(Layout.HUD_TOWER,"F 钟塔","bdb5ed")
 	command(Layout.HUD_TASK,"V 任务",GOLD)
 	command(Layout.HUD_MYTH,"Y 异闻",TURQUOISE)
@@ -125,6 +130,17 @@ func receipt():
 	fit(nav.loot(g,id),14,203,175,9,PAPER)
 	meter(12,209,179,2,nav.left*1000/g.db.d.atlas[0].receipt_ms,"466375",GOLD)
 
+func message_area(w,prompt):
+	var area=Rect2(240-w/2,196 if prompt else 220,w,21)
+	var feet=Vector2(g.pos)*16+Vector2(8,15)+g.ui.camera
+	var player=Rect2(feet-Vector2(11,29),Vector2(22,32))
+	if not player.intersects(area):return area
+	# Put an arrival message under the travel bar, away from the doorway.
+	area.position.y=52
+	if g.records.pin>=0 and area.intersects(Layout.HUD_PIN):area.position.y=72
+	if g.guide.mini and area.intersects(Layout.radar(g)):area.position.y=ceilf(Layout.radar(g).end.y)+3
+	return area
+
 func hints():
 	var action=g.World.focus(g)
 	var prompt=""
@@ -142,6 +158,8 @@ func hints():
 			for row in g.db.d.caves:
 				if row.room==g.realm.room:pool.append(g.db.d.spirits[row.species].name)
 			extra="洞穴伙伴   "+"  /  ".join(pool)+("  ·  避敌中" if g.story.quiet else "")
+		elif g.zone==g.db.monsoon.entry and g.badges and not g.monsoon.met:
+			extra="古铃南侧的竹筏通往青篁渡    ·    V 第八页追踪织雨"
 		elif g.zone==g.db.tour.entry and g.badges and not g.tour.met:
 			extra="北岸渡船前往鸣汐埠    ·    V 第七页追踪极光巡演"
 		elif g.zone==g.db.sand.entry and g.badges and not g.sand.met:
@@ -160,9 +178,9 @@ func hints():
 		banner(157,218,166,23,GOLD if hot(rect) else INK,GOLD)
 		fit(prompt,240,233,156,10,INK if hot(rect) else GOLD,true)
 	if extra:
-		var y=196 if prompt else 220
 		if prompt and g.guide.receipt.size() and not g.save_error:return
 		var w=clampi(ceili(view.width(extra,9))+24,145,458)
+		var y=message_area(w,prompt!="").position.y
 		banner(240-w/2,y,w,21,"853949" if g.save_error else INK,ORANGE if g.save_error else LINE)
 		fit(extra,240,y+14,w-16,9,PAPER,true)
 
@@ -194,7 +212,7 @@ func radar_texture(node):
 		for x in 30:
 			var p=Vector2i(x,y)
 			var c=g.realm.ground(node,p) if node>=0 else g.port.tile(-node,p) if node<=-3 else "#" if g.realm.interior_wall(p) else "."
-			var color="a6d7ed" if node>=g.db.tour.origin else "d39761" if node>=g.db.sand.origin else "91bf9c" if node>=0 or node in [-3,-6] else "c6aa93" if node in [-4,-5,-8] else "e1d09f"
+			var color="96ce86" if node>=g.db.monsoon.origin else "a6d7ed" if node>=g.db.tour.origin else "d39761" if node>=g.db.sand.origin else "91bf9c" if node>=0 or node in [-3,-6] else "c6aa93" if node in [-4,-5,-8] else "e1d09f"
 			match c:
 				"#","h","f","s":color="354f63"
 				"~":color="407aaa"
@@ -205,6 +223,7 @@ func radar_texture(node):
 				"S":color="4a5770"
 				"N","L","A","B","K","F","Q","1","2","3","J","I":color=ORANGE
 			if node<=-3 and c in EDGES:color=TURQUOISE
+			if node==g.db.monsoon.entry and c=="J":color=GOLD
 			if node==g.db.tour.entry and c=="P":color=MINT
 			if node==g.db.sand.entry and c=="E":color="ffb958"
 			if node<=-g.db.sand.origin and c=="D":color=MINT

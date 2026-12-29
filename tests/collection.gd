@@ -14,7 +14,13 @@ func go():
 		var choices=g.db.habitats[a.id]
 		assert(choices.size()>0)
 		var sites=choices.filter(func(link):return link.has("tower"))
-		if a.id>=457:
+		if a.id>=557:
+			assert(choices.size()==1 and a.id in g.db.south_families and sites.is_empty())
+			if a.id in g.db.watchers:
+				var place=g.db.d.slopes[choices[0].watch]
+				assert(choices[0].low<a.evolve and place.family+7==a.id and choices[0].node==place.zone)
+			else:assert(choices[0].weight>0)
+		elif a.id>=457:
 			assert(sites.size()==1)
 			var link=sites.front()
 			assert(g.db.clock_families[a.id]==link.tower)
@@ -36,7 +42,7 @@ func go():
 				adult.hp=g.db.stat(adult,0)
 			else:required.append(a.id)
 		g.units.append(adult)
-	g.save_game()
+	g.records.sync(g)
 	var cfg=g.db.d.nursery[0]
 	assert(g.records.bonded.size()==g.db.dex.size()-required.size())
 	assert(g.records.family_count(g.db)==g.db.d.spirits.size())
@@ -53,6 +59,8 @@ func go():
 	key(KEY_ENTER)
 	assert(g.records.nest<0)
 	g.badges=2
+	own_south()
+	assert(g.save_game())
 	key(KEY_ESCAPE)
 	for id in required:
 		g.menu("dex")
@@ -88,17 +96,17 @@ func go():
 		assert(not g.Nursery.eligible(g,id))
 		key(KEY_ESCAPE)
 	assert(g.coins==0 and g.units.size()==beginning+required.size())
-	assert(g.records.bonded.size()==1082)
+	assert(g.records.bonded.size()==1210)
 	g.free()
 	boot()
-	assert(g.records.seen.size()==1082 and g.records.bonded.size()==1082)
-	assert(g.Progress.goal(g,g.db.d.quests[19])==1082)
+	assert(g.records.seen.size()==1210 and g.records.bonded.size()==1210)
+	assert(g.Progress.goal(g,g.db.d.quests[19])==1210)
 	g.menu("quests")
-	for id in [19,30,31,37,38,44,46,48,55,62,64]:
+	for id in [19,30,31,37,38,44,46,48,55,62,64,84,85,86,87,88]:
 		g.panels.move_to(g,id)
 		key(KEY_ENTER)
 		assert(id in g.claimed and not g.save_error)
 	g.free()
 	await create_timer(0.43).timeout
-	print("PASS COLLECTION all 1082 form routes, ",required.size()," nursery rescues, ",cfg.steps*required.size()," walked tiles and reload")
+	print("PASS COLLECTION all 1210 form routes, ",required.size()," nursery rescues, ",cfg.steps*required.size()," walked tiles and reload")
 	quit()

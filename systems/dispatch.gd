@@ -42,6 +42,7 @@ func gate(g,zone,fast=false):
 	var z=g.db.d.zones[zone]
 	if z.badges>g.badges:return "需 %d 枚徽章，完成守护者试炼后再来"%z.badges
 	if zone<g.db.mail.origin:return ""
+	if zone>=g.db.monsoon.origin:return g.monsoon.gate(g,zone,fast)
 	if zone>=g.db.tour.origin:return g.tour.gate(g,zone,fast)
 	if zone>=g.db.sand.origin:return g.sand.gate(g,zone,fast)
 	if zone>=g.db.river.origin:return g.river.gate(g,zone,fast)

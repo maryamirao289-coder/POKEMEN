@@ -7,6 +7,9 @@ func go():
 	g.db.d.campaign[0].ceiling=100
 	key(KEY_SPACE)
 	var db=g.db
+	# This fixture captures every family, including weather-gated visitors.
+	g.badges=2
+	own_south()
 	await shot("v4map")
 	for i in db.d.spirits.size():
 		g.encounter(i,7)

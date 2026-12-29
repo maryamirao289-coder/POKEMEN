@@ -16,6 +16,49 @@ func _finalize():
 	if root_path and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(root_path)):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(root_path))
 
+func box_checks(slot):
+	# A normal save changes only the party or the map. Reserve members can
+	# still move, learn or be damaged on disk between two saves.
+	while g.units.size()<10:
+		var u=g.db.create(g.units.size(),6,g.next_uid)
+		g.next_uid+=1
+		g.units.append(g.db.recruit(u))
+	var data=g.Saves.snapshot(g)
+	assert(g.Saves.write(g,slot,data))
+	var last=data.units.back().uid
+	assert(g.saved_box.size()==4 and g.saved_box.has(last))
+	data.coins+=1
+	assert(g.Saves.write(g,slot,data))
+	var good=FileAccess.get_file_as_string(slot)
+	var backup=FileAccess.get_file_as_string(slot+".bak")
+	var box=g.saved_box.duplicate(true)
+	for defect in ["iv","moves","book","favourite","dupe","future","blocked"]:
+		var bad=data.duplicate(true)
+		match defect:
+			"iv":bad.units[-1].iv[5]=g.db.stats.iv_cap+1
+			"moves":bad.units[-1].moves[3]=-1
+			"book":bad.units[-1].books=[-1]
+			"favourite":bad.units[-1].favorite=1
+			"dupe":bad.units[-1].uid=bad.units[0].uid
+			"future":bad.next_uid=last
+			"blocked":bad.units[-1].favorite=true
+		var path=slot+"/blocked" if defect=="blocked" else slot
+		assert(not g.Saves.write(g,path,bad),defect)
+		assert(g.saved_box==box and FileAccess.get_file_as_string(slot)==good)
+		assert(FileAccess.get_file_as_string(slot+".bak")==backup)
+	data.units.back().favorite=true
+	assert(g.Saves.write(g,slot,data))
+	assert(g.saved_box[last].favorite)
+	data.units.reverse()
+	assert(g.Saves.write(g,slot,data) and not g.saved_box.has(last))
+	var loaded=g.Saves.read(g,slot)
+	assert(loaded.units[0].uid==last and loaded.units[0].favorite)
+	assert(loaded.units.all(func(u):return u.has("energy") and u.has("species")))
+	data.units[-1].iv[0]=-1
+	put(slot,JSON.stringify(data))
+	assert(g.Saves.read(g,slot)==null and g.Saves.recover(g,slot)[1]==".bak")
+	print("PASS SAVE BOX unchanged, nested edits, duplicate IDs, failed writes, order, disk corruption, backup")
+
 func go():
 	seed(2295)
 	root_path=file.get_basename()
@@ -147,6 +190,7 @@ func go():
 	put(file,"")
 	boot()
 	assert(g.coins==557 and g.recovery.contains("备份"))
+	box_checks(slot)
 	put(file,old)
 	assert(not g.save_game() and FileAccess.get_file_as_string(file)==old)
 	put(file,'{"version":99}')

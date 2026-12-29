@@ -12,9 +12,9 @@ var camera=Vector2.ZERO
 var origin="title"
 var effects=true
 var listening=preload("res://systems/listening.gd").new()
-enum TitleScene {RIVER,COAST,DAWN,SAND,AURORA}
-const THEMES=["洄声水道","海岸灯塔","晨曦山村","逐星沙海","极光巡演"]
-var theme=TitleScene.AURORA
+enum TitleScene {RIVER,COAST,DAWN,SAND,AURORA,MONSOON}
+const THEMES=["洄声水道","海岸灯塔","晨曦山村","逐星沙海","极光巡演","南麓织雨谷"]
+var theme=TitleScene.MONSOON
 var battle_speed=1.0
 var motion=true
 var full=false
@@ -52,10 +52,11 @@ func setup(g):
 	battle_speed=speeds[speed_index]
 	full=config.get_value("display","full",false)==true
 	if full:DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:fit_window.call_deferred()
 	title(g)
 func load_theme(settings):
 	var old=TitleScene.COAST if settings.get_value("display","classic",false)==true else TitleScene.RIVER
-	var saved=settings.get_value("display","theme",old if settings.has_section_key("display","classic") else TitleScene.AURORA)
+	var saved=settings.get_value("display","theme",old if settings.has_section_key("display","classic") else TitleScene.MONSOON)
 	theme=saved if saved is int and saved>=0 and saved<THEMES.size() else old
 func preferences(g):
 	if not production:return
@@ -69,10 +70,34 @@ func preferences(g):
 	config.set_value("display","full",full)
 	config.set_value("battle","speed",speed_index)
 	if config.save("user://preferences.cfg")!=OK:g.note="设置暂时无法保存"
+# Resize only an oversized client. Account for the title bar and taskbar
+# before choosing an integer multiple of the project's pixel canvas.
+static func fitted_size(base,client,desktop,frame):
+	var space=desktop-frame
+	if base.x<=0 or base.y<=0 or space.x<=0 or space.y<=0:return client
+	if client.x<=space.x and client.y<=space.y:return client
+	var scale=mini(space.x/base.x,space.y/base.y)
+	if scale<1:return Vector2i(mini(space.x,client.x),mini(space.y,client.y))
+	return base*scale
+
+func fit_window():
+	if not production or full or DisplayServer.get_name()=="headless":return
+	if DisplayServer.window_get_mode()!=DisplayServer.WINDOW_MODE_WINDOWED:return
+	var bounds=DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+	var client=DisplayServer.window_get_size()
+	var frame=DisplayServer.window_get_size_with_decorations()-client
+	var base=Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"),ProjectSettings.get_setting("display/window/size/viewport_height"))
+	var wanted=fitted_size(base,client,bounds.size,frame)
+	if wanted==client:return
+	var offset=DisplayServer.window_get_position()-DisplayServer.window_get_position_with_decorations()
+	DisplayServer.window_set_size(wanted)
+	DisplayServer.window_set_position(bounds.position+(bounds.size-wanted-frame)/2+offset)
+
 func window(g):
 	full=not full
 	if production:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED)
+		if not full:fit_window.call_deferred()
 	preferences(g)
 func hover(g,p):
 	var count=5 if g.mode=="title" else 3 if g.mode=="pick" else 7
@@ -153,6 +178,7 @@ func reset(g):
 	g.river.restore(g,{})
 	g.sand.setup(g.db)
 	g.tour.setup(g.db)
+	g.monsoon.setup(g.db)
 	g.museum.restore(g.db)
 	g.post.setup(g.db)
 	g.work.setup(g.db)
@@ -278,12 +304,13 @@ func plan(g,screen,precise=false):
 			if not g.zone:interact=p in [Vector2i(6,7),Vector2i(14,7),Vector2i(12,8),Vector2i(25,9),g.port.ENTRY]
 			if g.zone==1:interact=p in [Vector2i(6,11),Vector2i(25,7),Vector2i(g.db.river.entry_x,g.db.river.entry_y)]
 			if g.zone>=g.db.river.origin:
+				var stops=g.monsoon.STOPS if g.zone>=g.db.monsoon.origin else g.tour.STOPS if g.zone>=g.db.tour.origin else g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS
 				var tile=g.realm.ground(g.zone,p)
 				if tile=="h":p=g.guide.point(g,g.zone,"I")
-				elif not precise and tile not in (g.tour.STOPS if g.zone>=g.db.tour.origin else g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS):
+				elif not precise and tile not in stops:
 					var lower=p+Vector2i.DOWN
 					if g.realm.ground(g.zone,lower) in ["N","Q","T","H","W","O","I","K"]:p=lower
-				interact=g.realm.ground(g.zone,p) in (g.tour.STOPS if g.zone>=g.db.tour.origin else g.sand.STOPS if g.zone>=g.db.sand.origin else g.river.STOPS)
+				interact=g.realm.ground(g.zone,p) in stops
 			elif g.zone>=g.db.mail.origin:
 				var cell=g.realm.ground(g.zone,p)
 				if cell=="h" or cell=="D":p=g.guide.point(g,g.zone,"I" if g.zone>=g.db.rail.origin else "D")
@@ -294,7 +321,7 @@ func plan(g,screen,precise=false):
 				interact=g.realm.ground(g.zone,p) in g.post.STOPS
 			elif g.zone>=2:
 				for dy in ([0] if precise else [0,1,2]):
-					if g.realm.ground(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L","S","R","E","P"]:
+					if g.realm.ground(g.zone,p+Vector2i(0,dy)) in ["N","H","B","L","S","R","E","P","J"]:
 						p.y+=dy
 						interact=true
 						break
@@ -349,6 +376,7 @@ func mouse(g,e):
 			return 0
 		return KEY_ESCAPE
 	if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		if g.mode=="dex" and g.panels.pending=="album":return KEY_PAGEUP if e.button_index==MOUSE_BUTTON_WHEEL_UP else KEY_PAGEDOWN
 		if g.mode=="team" and g.panels.pending=="box" and not g.panels.boxes.screen:return KEY_PAGEUP if e.button_index==MOUSE_BUTTON_WHEEL_UP else KEY_PAGEDOWN
 		if g.mode in ["tracking","journal","team","bag","workshop","shop","skills","dex","quests","travel"]:return KEY_UP if e.button_index==MOUSE_BUTTON_WHEEL_UP else KEY_DOWN
 		return 0
@@ -394,6 +422,7 @@ func mouse(g,e):
 	if g.mode=="atlas":
 		if p.y<42:
 			if g.Layout.ATLAS_BASE.has_point(p):g.guide.open_chart(g,false);return 0
+			if g.Layout.ATLAS_SOUTH.has_point(p):g.guide.open_chart(g,true,false,false,false,false,true);return 0
 			if g.Layout.ATLAS_TOUR.has_point(p):g.guide.open_chart(g,true,false,false,false,true);return 0
 			if g.Layout.ATLAS_SAND.has_point(p):g.guide.open_chart(g,true,false,false,true);return 0
 			if g.Layout.ATLAS_RIVER.has_point(p):g.guide.open_chart(g,true,true,true);return 0
@@ -402,6 +431,7 @@ func mouse(g,e):
 			if p.x>=430:return KEY_ESCAPE
 			if p.x>=382:g.guide.scale_map(g,1)
 			elif p.x>=332:g.guide.scale_map(g,-1)
+			elif p.x>=274 and g.guide.south_page and g.guide.zoom==100:g.guide.open_south_log(g)
 			elif p.x>=274 and g.guide.tour_page and g.guide.zoom==100:g.guide.open_tour_log(g)
 			elif p.x>=274 and g.guide.sand_page and g.guide.zoom==100:g.guide.open_sand_log(g)
 			elif p.x>=274 and g.guide.river_page and g.guide.zoom==100:g.guide.open_river_log(g)

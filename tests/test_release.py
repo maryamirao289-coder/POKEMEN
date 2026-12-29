@@ -80,6 +80,41 @@ class Cleanup(Sandbox):
                     self.assertEqual({call.args[0] for call in calls.call_args_list}, expected)
             self.assert_clean()
 
+    def test_preview_publishes_only_a_rechecked_unchanged_run(self):
+        paths = ["data/balance.json", "systems/catalog.gd", "systems/combat.gd",
+                 "systems/trial.gd", "tests/simulate.gd", "design/preview.csv"]
+        for path in paths:
+            self.path(path)
+        target = self.root / paths[-1]
+        for status in ("fail", "changed", "good"):
+            with work.workspace(self.root) as folder:
+                runner = release.Runner(self.root, folder, release.arguments(["preview", "--jobs", "2"]))
+                report = folder / "preview.csv.tmp"
+
+                def script(case, *flags):
+                    if case == "database":
+                        return
+                    self.assertEqual(case, "simulate")
+                    self.assertIn("--stage", flags)
+                    if "--write" in flags:
+                        report.write_bytes(b"updated")
+                    elif status == "fail":
+                        raise RuntimeError("different rows")
+                    elif status == "changed":
+                        (self.root / paths[0]).write_bytes(b"changed")
+                    else:
+                        self.assertIn("--check", flags)
+
+                with patch.object(runner, "script", side_effect=script), patch.object(runner, "run_suites") as run:
+                    if status == "good":
+                        runner.preview()
+                    else:
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            runner.preview()
+                    run.assert_called_once_with(work.SIM_CASES, long=True)
+                self.assertEqual(target.read_bytes(), b"updated" if status == "good" else b"mine")
+            self.assert_clean()
+
     def test_upgrade_fixture_reads_only_embedded_old_game(self):
         path = self.root / "v17.zip"
         with ZipFile(path, "w") as archive:
@@ -97,7 +132,7 @@ class Cleanup(Sandbox):
         self.assertEqual(path.read_bytes(), original)
 
     def test_upgrade_rejects_missing_old_game(self):
-        for name in ("Windbell-v22.exe", "nested/Windbell-v21.exe", "nested/Windbell-v20.exe", "nested/Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
+        for name in ("Windbell-v23.exe", "nested/Windbell-v22.exe", "nested/Windbell-v21.exe", "nested/Windbell-v20.exe", "nested/Windbell-v19.exe", "nested/Windbell-v18.exe", "nested/Windbell-v17.exe"):
             path = self.root / "v17.zip"
             with ZipFile(path, "w") as archive:
                 archive.writestr(name, b"wrong build")

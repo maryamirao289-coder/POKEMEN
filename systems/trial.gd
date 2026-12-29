@@ -43,6 +43,9 @@ static func pulse(db,u,v,row,protected):
 	if effect in CONDITIONS:
 		var primary=row.element
 		if u.hp<=0 or protected or primary in db.types(u.id) or u.state:return "未能施加"+CONDITIONS[effect]
+		if db.blocks_status(u):
+			u.spent=true
+			return db.d.items[u.gear].name+" 化解"+CONDITIONS[effect]
 		u.state=effect
 		u.left=t
 		return CONDITIONS[effect]+" %d 回合"%t

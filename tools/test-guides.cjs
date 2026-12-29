@@ -33,12 +33,16 @@ dex.el('group').value = '神兽'
 dex.exec('draw()')
 assert.equal(grid.innerHTML.match(/<img /g).length, data.trials.length)
 dex.el('group').value=''
-for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.length],['river',data.fishways.length],['tour',data.venues.length]]){
+for(const [region,count] of [['new',data.isles.length],['rail',data.railstops.length],['river',data.fishways.length],['tour',data.venues.length],['south',data.slopes.length]]){
   dex.el('region').value=region
   dex.exec('draw()')
   assert.equal(grid.innerHTML.match(/<img /g).length,count*16)
 }
 const towerFamilies=new Set(data.clockwild.map(w=>w.species))
+dex.el('group').value='望镜'
+dex.exec('draw()')
+assert.equal(grid.innerHTML.match(/<img /g).length,data.slopes.length*2)
+dex.el('group').value=''
 dex.el('region').value='clock'
 dex.exec('draw()')
 assert.equal(grid.innerHTML.match(/<img /g).length,data.forms.filter(f=>towerFamilies.has(f.family)).length)
@@ -142,10 +146,42 @@ for(const chapter of data.clockchapters){
   const f=data.clockfloors.find(row=>row.chapter===chapter.id)
   assert.ok(start.el('view').innerHTML.includes('野外手册.html#x'+f.id+'"'))
 }
-for (const tag of ['squad','capture','weather','keys','fishway','arena','dig','music']){
+for (const tag of ['squad','capture','weather','keys','fishway','arena','dig','music','weave']){
   start.exec("location.hash='#"+tag+"';openTab()")
   assert.ok(!/undefined|NaN|null/.test(start.el('view').innerHTML.replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g,'')),tag)
 }
+let stitches=0
+for(const row of data.weaves){
+  field.exec("go('z"+row.zone+"')")
+  assert.ok(detail.innerHTML.includes('#weave-'+row.id))
+  start.exec("location.hash='#weave-"+row.id+"';openTab()")
+  assert.equal(start.exec("silk.row.id"),row.id)
+  assert.equal(start.exec('Object.hasOwn(silk.row,"solution")'),false)
+  const answer=start.exec("silk.answers.map(p=>p.slice(1).map((k,i)=>'URDL'[[ -silk.w,1,silk.w,-1 ].indexOf(k-p[i])]).join('')).join('|')")
+  assert.equal(answer,row.solution)
+  for(const part of row.solution.split('|')){
+    for(const ch of part){
+      assert.ok(start.exec("threadHint();lit")>=0)
+      start.exec("weavePoint(lit)")
+      stitches++
+    }
+  }
+  assert.ok(start.exec('silk.finished()'))
+  start.exec("weaveAction({dataset:{},id:'undoWeave'})")
+  assert.ok(!start.exec('silk.finished()'))
+  start.exec("threadHint();weavePoint(lit)")
+  assert.ok(start.exec('silk.finished()'))
+}
+for(const v of data.slopes){
+  field.exec("go('p"+(v.family+7)+"')")
+  assert.ok(detail.innerHTML.includes('望镜来客')&&detail.innerHTML.includes(v.condition))
+  assert.ok(!detail.innerHTML.includes('野外只有进化形态'))
+  field.exec("go('q"+(data.monsoon[0].task+v.id+1)+"')")
+  assert.ok(detail.innerHTML.includes(data.rain_jobs[v.id].npc))
+  assert.ok(detail.innerHTML.includes('data-entry="p'+(v.family+7)+'"'))
+}
+console.log('PASS LOOMS',data.weaves.length,'unique routes independently solved,',stitches,'steps, undo, 8 rare visitors')
+
 for (const row of data.fishways) {
   field.exec("go('z"+row.zone+"')")
   assert.ok(detail.innerHTML.includes('#fishway-'+row.id))

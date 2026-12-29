@@ -49,6 +49,8 @@ func draw(panel):
 	elif link.has("omen"):
 		var o=db.d.omens[link.omen]
 		subtitle="%s    %s    Lv.%d"%[o.name,o.condition,o.level]
+	elif link.has("watch"):
+		subtitle="望镜 · %s · Lv.%d    %s"%[db.d.slopes[link.watch].condition,link.low,"山友已完成" if g.monsoon.jobs[link.watch]==3 else "先完成山友委托"]
 	elif link.has("fossil"):
 		var side=db.d.relics[link.fossil]
 		subtitle="复原    %s · %s    Lv.%d"%[side.landmark,side.condition,side.level]
@@ -75,8 +77,8 @@ func draw(panel):
 		var x=box_rect.position.x
 		var y=box_rect.position.y
 		var hover=box_rect.has_point(g.ui.pointer)
-		r(x,y,105,14,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
-		chip(skill.element,x+2,y,14,type_color(skill.element))
+		r(x,y,105,box_rect.size.y,GOLD if i==current else "c2e7cb" if hover else "dbe7d9" if i%4 in [0,1] else "ede8cf")
+		chip(skill.element,x+2,y,13,type_color(skill.element))
 		fit(skill.name,x+19,y+11,48,9)
 		var source="工坊" if b.id in db.restricted else "商店"
 		right("×%d"%mini(999,g.bag[b.id]) if g.bag[b.id] else source,x+100,y+11,8,TEAL)
@@ -84,7 +86,7 @@ func draw(panel):
 		var item=books[current]
 		var skill=db.d.skills[db.d.items[item].value]
 		var level=g.Inventory.natural_level(db,{"id":f.family},skill.id)
-		if books.size()<=7:
+		if books.size()<=8:
 			fit("技能书可教给同属性的伙伴",243,153,206,9,SLATE)
 			fit("进入来源按 V 试配，最多携带四招",243,168,206,9,SLATE)
 		fit("Lv.%d 自学"%level if level else "书本限定",301,79,57,8,RUST)

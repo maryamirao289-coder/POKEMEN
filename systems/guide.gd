@@ -12,6 +12,7 @@ var rail_page=false
 var river_page=false
 var sand_page=false
 var tour_page=false
+var south_page=false
 var zoom=100
 var pan=Vector2.ZERO
 var drag=false
@@ -73,18 +74,20 @@ func follow_goal(g):
 	else:track(g,tracked)
 
 func cycle_chart(g):
-	if tour_page:open_chart(g,false)
+	if south_page:open_chart(g,false)
+	elif tour_page:open_chart(g,true,false,false,false,false,true)
 	elif sand_page:open_chart(g,true,false,false,false,true)
 	elif river_page:open_chart(g,true,false,false,true)
 	elif rail_page:open_chart(g,true,true,true)
 	elif mail_page:open_chart(g,true,true)
 	else:open_chart(g,true)
 
-func open_chart(g,mail,train=false,water=false,desert=false,polar=false):
-	tour_page=polar
-	sand_page=desert and not polar
-	river_page=water and not (desert or polar)
-	rail_page=train and not (water or desert or polar)
+func open_chart(g,mail,train=false,water=false,desert=false,polar=false,south=false):
+	south_page=south
+	tour_page=polar and not south
+	sand_page=desert and not (polar or south)
+	river_page=water and not (desert or polar or south)
+	rail_page=train and not (water or desert or polar or south)
 	mail_page=mail
 	pan=Vector2.ZERO
 	zoom=100
@@ -92,7 +95,8 @@ func open_chart(g,mail,train=false,water=false,desert=false,polar=false):
 	g.note=""
 
 func chart_ids(g):
-	if tour_page:return range(g.db.tour.origin,g.db.d.zones.size())
+	if south_page:return range(g.db.monsoon.origin,g.db.d.zones.size())
+	if tour_page:return range(g.db.tour.origin,g.db.monsoon.origin)
 	if sand_page:return range(g.db.sand.origin,g.db.tour.origin)
 	if river_page:return range(g.db.river.origin,g.db.sand.origin)
 	if rail_page:return range(g.db.rail.origin,g.db.river.origin)
@@ -118,6 +122,18 @@ func chart_island(g):
 	return g.db.mail.origin+mini(g.post.stamps,g.db.d.isles.size()-1)
 
 func chart_stop(g,i):
+	if south_page:
+		match i:
+			0:
+				if not g.badges:g.note="取得第一枚徽章后可从竹溪林乘筏。"
+				else:start(g,[g.db.monsoon.entry,"J"])
+			1:g.menu("tracking");g.choice=g.db.monsoon.task
+			2:
+				g.menu("dex")
+				g.panels.tab=g.panels.FILTERS.dex.find("南麓")
+				g.panels.rebuild(g)
+			3:open_south_log(g)
+		return
 	if tour_page:
 		match i:
 			0:
@@ -237,6 +253,23 @@ func water_trip(g,goal):
 		g.note="需要 %d 枚徽章，先在 V 第一页追踪主线。"%g.db.d.zones[z].badges
 		stop()
 		return
+	if z>=g.db.monsoon.origin:
+		var index=z-g.db.monsoon.origin
+		var mark=goal[1] if goal[1] is String else ""
+		var needs_road=mark in ["K","W"] and goal[0]>0 or mark=="D" and goal[0]<0
+		var step=[]
+		if g.monsoon.missing(g,index)!=index or (needs_road and not g.monsoon.open(index)):
+			step=g.monsoon.target(g,index)
+		elif mark=="K" and g.monsoon.jobs[index]<3:
+			step=g.monsoon.objective(g,g.db.monsoon.task+1+index)
+		if step:
+			if follow_id==WATER_ROUTE and destination==step:stop();return
+			start(g,step,WATER_ROUTE)
+			if destination:water_goal=goal
+			return
+		if follow_id==WATER_ROUTE and destination[0]==z and destination[1]==mark:stop();return
+		start(g,goal)
+		return
 	if z>=g.db.tour.origin:
 		var index=z-g.db.tour.origin
 		var show=goal[0]>=0 and goal[1] is String and goal[1] in ["W","K"]
@@ -276,13 +309,17 @@ func water_trip(g,goal):
 func track(g,i):
 	g.omen=-1
 	if next(g,i).is_empty():
-		if i==LEAGUE:g.menu("quests");g.choice=g.db.d.itinerary[i].ref;g.panels.center(g)
+		if i==LEAGUE or g.db.d.itinerary[i].kind=="钟塔":g.menu("quests");g.choice=g.db.d.itinerary[i].ref;g.panels.center(g)
 		else:g.menu("tracking");g.choice=i
 		return
 	tracked=i
 	g.mode="map"
 	g.save_game()
 	var a=next(g,i)
+	if a[1] is String and a[1]=="tower":
+		g.tower.open(g)
+		g.tower.choose(g,a[3])
+		return
 	start(g,a,i)
 func start(g,a,task=-1):
 	stop()
@@ -300,7 +337,7 @@ func start(g,a,task=-1):
 	if absi(a[0])>=g.db.mail.origin:
 		var why=g.post.gate(g,absi(a[0]))
 		if why:
-			g.msg(why+("   ·   V 追踪巡演" if absi(a[0])>=g.db.tour.origin else "   ·   V 追踪沙海" if absi(a[0])>=g.db.sand.origin else "   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
+			g.msg(why+("   ·   V 追踪织雨" if absi(a[0])>=g.db.monsoon.origin else "   ·   V 追踪巡演" if absi(a[0])>=g.db.tour.origin else "   ·   V 追踪沙海" if absi(a[0])>=g.db.sand.origin else "   ·   V 追踪云岭线" if a[0]>=g.db.rail.origin and a[0]<g.db.river.origin else "   ·   V 追踪洄游" if a[0]>=g.db.river.origin else "   ·   V 追踪邮路"))
 			stop()
 			return
 	if a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:
@@ -380,13 +417,24 @@ func finish(g,old):
 		g.msg("按 R 恢复遇敌，尝试与指定家族结缘。" if g.story.quiet else "在草丛中寻找目标家族，I 图鉴可标记寻踪。")
 		stop()
 		return
-	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish","dig","sand_prompt","revive","score_desk","concert_prompt","identify"]:
+	# Crafting is a step in a tea errand. Leave the recipe and item amount to
+	# the player, then recompute the quest. A cancelled craft must stop here.
+	if g.mode=="workshop" and old>=g.db.monsoon.origin and destination[1]=="Q":
+		arrived=true
+		waiting=true
+		return
+	if g.mode in ["dialog","battle","tune","map","lamps","shipping","fishway","river_prompt","cast","fish","dig","sand_prompt","revive","score_desk","concert_prompt","loom","rain_prompt","identify"]:
 		arrived=true
 		waiting=true
 	else:stop()
 
-const LOG_PAGES=["旅人档案","风铃航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记","发掘手册","节目单"]
+const LOG_PAGES=["旅人档案","风铃航图","古铃曲谱","海港见闻","野外手册","对战技巧","灯下书简","河岸钓记","发掘手册","节目单","南麓图"]
 const TOUR_LOG=9
+const SOUTH_LOG=10
+func open_south_log(g):
+	g.menu("journal")
+	g.choice=SOUTH_LOG
+	g.monsoon.page=clampi(g.zone-g.db.monsoon.origin,0,g.db.d.slopes.size()-1)
 func open_tour_log(g):
 	g.menu("journal")
 	g.choice=TOUR_LOG
@@ -428,6 +476,16 @@ func mouse(g,p):
 		if layout.SEAL_LOG.has_point(p):return KEY_O
 		for i in LOG_PAGES.size():
 			if layout.log_tab(i).has_point(p):g.choice=i;g.note="";return 0
+		if g.choice==SOUTH_LOG:
+			if layout.SOUTH_TRAIL.has_point(p):return KEY_I
+			if layout.SAND_VISIT.has_point(p):return KEY_K
+			for i in g.db.d.slopes.size():
+				if layout.river_row(i).has_point(p):
+					g.monsoon.page=i
+					g.note=""
+					return 0
+			for i in 4:
+				if layout.river_action(i).has_point(p):return [KEY_E,KEY_B,KEY_F,KEY_Q][i]
 		if g.choice==TOUR_LOG:
 			if layout.SAND_VISIT.has_point(p):return KEY_K
 			for i in g.db.d.venues.size():
@@ -492,6 +550,28 @@ func log_input(g,k,ok,x,y):
 	if k==KEY_V:g.menu("tracking");g.choice=tracked;return
 	if journal:
 		g.note=""
+		if g.choice==SOUTH_LOG:
+			if y:
+				g.monsoon.page=wrapi(g.monsoon.page+y,0,g.db.d.slopes.size())
+				return
+			var i=g.monsoon.page
+			var z=g.db.monsoon.origin+i
+			if k==KEY_I:
+				if not g.monsoon.open(i):
+					g.note="先接通这段兽径，再来观察过境的伙伴。"
+					return
+				var row=g.monsoon.Migration.current(g.db,i,g.realm.night())
+				g.menu("dex")
+				g.panels.move_to(g,g.db.form_start[row.species]-1)
+				g.note=row.condition+"过境 · "+g.db.d.spirits[row.species].name+"    T 标记    G 前往栖息地"
+				return
+			if k==KEY_Q:
+				g.menu("tracking")
+				g.choice=g.db.monsoon.task+1+i
+				return
+			if ok or k in [KEY_B,KEY_F,KEY_K]:
+				water_trip(g,[-z,"D"] if k==KEY_B else [z,"W" if ok else "K" if k==KEY_K else "T"])
+				return
 		if g.choice==TOUR_LOG:
 			if y:
 				g.tour.page=wrapi(g.tour.page+y,0,g.db.d.venues.size())

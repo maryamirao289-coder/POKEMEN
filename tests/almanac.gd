@@ -21,7 +21,9 @@ func go():
 	for size in rules.sizes:
 		rules.size=size
 		for group in g.db.d.lineups:data.codes.append(rules.team_code(rules.create_team(group.id)))
-	for family in [2,131,273,277,336,337,352,363,388,399,403,408,409,416,436,456,457,464,465,515,556]:
+	g.units.append(g.db.create(620,20,g.next_uid))
+	g.next_uid+=1
+	for family in [2,131,273,277,336,337,352,363,388,399,403,408,409,416,436,456,457,464,465,515,556,557,564,571,589,610,620]:
 		g.encounter(family,23)
 		var target=g.db.number(g.enemy)
 		var limit=g.db.stat(g.enemy,0)
@@ -34,7 +36,9 @@ func go():
 			g.enemy.sky=g.db.d.climates[mode%g.db.d.climates.size()].condition
 			g.enemy.state="毒" if active else ""
 			g.enemy.mark="火" if mode%5==4 else ""
-			g.lead().id=[0,273,277,336][mode%4]
+			g.lead().id=[0,273,277,336,620][mode%5]
+			g.lead().lv=5 if mode%3 else 50
+			g.units[1].id=family if mode%4 else 1
 			g.enemy.energy=mode%(g.db.rules.energy_max+1)
 			var affinities=g.db.types(g.enemy.id).split("/")
 			var water="水" in affinities
@@ -46,7 +50,11 @@ func go():
 			g.enemy.hp=[1,limit,g.db.tech.low_hp*limit/100,randi_range(1,limit)][mode%4]
 			var values=[]
 			for id in g.db.balls:values.append(g.Combat.chance(g,id))
-			data.capture.append([g.enemy.hp,limit,g.turn,g.enemy.sky,g.realm.night(),active,fresh,g.db.rare(family),water,charged,shared,"草" in affinities,"影" in affinities,"火" in affinities or "岩" in affinities,g.db.evolved(g.enemy),"冰" in affinities or "星" in affinities,g.enemy.mark!="",values])
+			var lead_type=g.db.types(g.lead().id)
+			var second_type=g.db.types(g.units[1].id)
+			var twin=affinities.size()==2 and ((affinities[0] in lead_type and affinities[1] in second_type) or (affinities[0] in second_type and affinities[1] in lead_type))
+			var faster=g.db.stat(g.enemy,5)>g.db.stat(g.lead(),5)
+			data.capture.append([g.enemy.hp,limit,g.turn,g.enemy.sky,g.realm.night(),active,fresh,g.db.rare(family) or family in g.db.watchers,water,charged,shared,"草" in affinities,"影" in affinities,"火" in affinities or "岩" in affinities,g.db.evolved(g.enemy),"冰" in affinities or "星" in affinities,g.enemy.mark!="",faster,twin,values])
 	for zone in g.db.d.zones.size():
 		g.realm.room=0
 		g.zone=zone

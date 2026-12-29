@@ -16,19 +16,34 @@ CASES = """
 baseline badges tower v4 story realm harbor cave ocean interface guide journey omens storage
 controls terrain combat paths campaign menus collection objectives postgame trials
 remedies calendar hud bake survey targets techniques workshop postal chart portraits
-folio history optics mailguard capture firststeps audio reserve prepare transfer boxes
-rail manuals river fishways update8 museum finder league link sand update9 online socket pool tour update20
+folio album history optics mailguard capture firststeps audio reserve prepare refit transfer boxes
+rail manuals river fishways update8 museum finder league link sand update9 online socket pool tour update20 south bindings south_route
 """.split()
-UI_CASES = ["visual", "league_ui", "sand_ui", "online_ui", "tour_ui"]
+UI_CASES = ["visual", "league_ui", "sand_ui", "online_ui", "tour_ui", "south_ui"]
 # Schedule the longest jobs first. Include arguments in the log names so
 # both voyage routes can run together without deleting one another's logs.
+SIM_CASES = tuple(("simulate", "--part=" + str(i)) for i in range(4))
+# Keep one continuous same-save route while running independent parties in
+# separate processes. This also makes the report identify the failed starter.
+UPSTREAM_CASES = (
+    ("upstream", "tour"), ("upstream", "0", "1", "2"),
+    ("upstream", "desert0", "desert1", "desert2"),
+    ("upstream", "north0", "north1", "north2"),
+)
+VALLEY_CASES = tuple(
+    ("valley", *party, *style)
+    for party in ((), ("--starter=1",), ("--starter=2",))
+    for style in ((), ("--plain",), ("--tactical",), ("--scout",), ("--stories",))
+)
 LONG_CASES = (
-    ("upstream",), ("championship",), ("simulate",), ("trials", "200", "--tactics"),
-    ("voyage",), ("voyage", "alternate"), ("pool", "capacity"),
+    *SIM_CASES, *UPSTREAM_CASES,
+    ("voyage",), ("voyage", "alternate"), ("championship",),
+    ("trials", "200", "--tactics"), ("pool", "capacity"), ("south", "--survey"),
     ("trials", "120"), ("large_save",), ("trials", "200", "--chain"), ("postgame", "--scenic"),
+    *VALLEY_CASES,
 )
 LOG_NAMES = set(CASES + UI_CASES) | {"-".join(case) for case in LONG_CASES} | {
-    "peer-host", "peer-guest", "network-host", "network-server", "network-guest",
+    "simulate", "upstream", "peer-host", "peer-guest", "network-host", "network-server", "network-guest",
 }
 # Only scratch outputs. A failed transaction's recovery files are NOT scratch.
 OUTPUTS = {
@@ -36,9 +51,9 @@ OUTPUTS = {
     "network-port.txt", "network-code.txt", "network-stop.txt", "network-host.json",
     "network-guest.json", "network-results.jsonl", "network-resume.json",
     "expected.json", "notices.txt", "upgrade-index.json", "upgrade.exe", "game.exe", "game.pck",
-    "game.tmp", "bundle.zip", "report.tmp", "receipt.tmp", "backup.tmp", "balance.json.tmp",
-} | {"godot-" + case + ".log" for case in LOG_NAMES}
-SAVE_CASES = "|".join(CASES + UI_CASES + ["package", "pointer", "hitboxes", "voyage", "upstream", "large_save", "almanac", "peers", "network"])
+    "game.tmp", "bundle.zip", "report.tmp", "receipt.tmp", "backup.tmp", "balance.json.tmp", "preview.csv.tmp",
+} | {"godot-" + case + ".log" for case in LOG_NAMES} | {"sim-%d.json" % i for i in range(4)}
+SAVE_CASES = "|".join(CASES + UI_CASES + ["package", "pointer", "hitboxes", "voyage", "upstream", "valley", "large_save", "almanac", "peers", "network"])
 PROFILE = re.compile(r"profile/Godot/app_userdata/[^/]+/(?:shader_cache/.+\.cache|logs/godot[^/]*\.log)")
 SUBDIR = re.compile(
     r"saves(?:/(?:storage|transfer|history)-\d+-\d+)?"

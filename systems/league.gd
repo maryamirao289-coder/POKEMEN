@@ -713,7 +713,7 @@ func resolve(pair,roll):
 		var values=[fight.turn,fight.winner]+fight.active+fight.charges
 		for team in fight.teams:
 			for u in team:
-				values.append_array([u.species,u.hp,u.energy,u.state,u.left,u.awake,u.buff,u.duration,u.fresh,u.barrier,u.mark,u.pass_guard])
+				values.append_array([u.species,u.hp,u.energy,u.state,u.left,u.awake,u.buff,u.duration,u.fresh,u.barrier,u.mark,u.pass_guard,u.get("spent",false)])
 		ticket=posmod(str(values).hash(),Rules.MAX_SEED)
 		link.send([Link.CHECK,seq,ticket])
 

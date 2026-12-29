@@ -15,6 +15,7 @@ var league=preload("res://systems/league.gd").new()
 var tower=preload("res://systems/tower.gd").new()
 var rail=preload("res://systems/rail.gd").new()
 var museum=preload("res://systems/museum.gd").new()
+var monsoon=preload("res://systems/monsoon.gd").new()
 var tour=preload("res://systems/tour.gd").new()
 var sand=preload("res://systems/sand.gd").new()
 var river=preload("res://systems/river.gd").new()
@@ -37,6 +38,7 @@ var records=preload("res://systems/records.gd").new()
 var slots=preload("res://systems/slots.gd").new()
 var trusted={}
 var save_cards={}
+var saved_box={}
 var recovery=""
 var save_notice=0.0
 var restraint=true
@@ -120,6 +122,7 @@ func _ready():
 	river.setup(db)
 	sand.setup(db)
 	tour.setup(db)
+	monsoon.setup(db)
 	museum.restore(db)
 	work.setup(db)
 	port.setup(db)
@@ -192,7 +195,7 @@ func menu(key):
 	member=active
 	panels.open(self)
 	if key=="omens":myths.open(self)
-	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin,zone>=db.sand.origin,zone>=db.tour.origin)
+	if key=="atlas":guide.open_chart(self,zone>=db.mail.origin,zone>=db.rail.origin,zone>=db.river.origin,zone>=db.sand.origin,zone>=db.tour.origin,zone>=db.monsoon.origin)
 func size_of():
 	match mode:
 		"team":return units.size()
@@ -216,8 +219,9 @@ func _input(e):
 	if prep.visible:
 		prep.input(self,e)
 		return
-	if mode in ["dialog","omens"] and prep.source(self):
-		var button=Layout.MYTH_PREPARE if mode=="omens" else Layout.DIALOG_PREPARE
+	# Tower buttons have their own hit areas and share the preparation sheet.
+	if mode!="tower" and prep.source(self):
+		var button=Layout.RAIN_PREPARE if mode=="rain_prompt" else Layout.MYTH_PREPARE if mode=="omens" else Layout.DIALOG_PREPARE
 		var clicked=e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT and button.has_point(e.position)
 		if clicked or (e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F):
 			prep.open(self)
@@ -239,6 +243,7 @@ func _input(e):
 		return
 	if mode=="tower":tower.input(self,e);return
 	if mode in ["album","identify"]:museum.input(self,e);return
+	if mode in ["loom","rain_prompt"]:monsoon.input(self,e);return
 	if mode in ["score_desk","concert_prompt"]:tour.input(self,e);return
 	if mode in ["dig","revive","sand_prompt"]:sand.input(self,e);return
 	if mode=="fishway":river.pool.input(self,e);return
@@ -286,6 +291,7 @@ func _input(e):
 		elif ok:audio.cue(self,"click")
 	var menus={KEY_H:"bag",KEY_G:"atlas",KEY_Q:"team",KEY_K:"skills",KEY_B:"shop",KEY_J:"quests",KEY_M:"travel",KEY_I:"dex"}
 	if mode=="atlas":
+		if k==KEY_L and guide.south_page:guide.open_south_log(self);return
 		if k==KEY_L and guide.tour_page:guide.open_tour_log(self);return
 		if k==KEY_L and guide.sand_page:guide.open_sand_log(self);return
 		if k==KEY_L and guide.river_page:guide.open_river_log(self);return
@@ -331,7 +337,8 @@ func _input(e):
 		elif k==KEY_ESCAPE:ui.settings(self)
 		elif k==KEY_T:realm.rest(self)
 		elif k==KEY_L:
-			if zone>=db.tour.origin:guide.open_tour_log(self)
+			if zone>=db.monsoon.origin:guide.open_south_log(self)
+			elif zone>=db.tour.origin:guide.open_tour_log(self)
 			elif zone>=db.sand.origin:guide.open_sand_log(self)
 			elif zone>=db.river.origin:guide.open_river_log(self)
 			else:menu("journal")

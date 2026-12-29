@@ -206,7 +206,7 @@ func advice(db):
 					if i==2:assert(key.effect in guide.STATUS and key.chance)
 					if i==3:
 						var follow=db.d.skills[idea.highlight[1]]
-						assert(key.effect=="印" and follow.element not in [key.element,"无"] and follow.power)
+						assert(key.effect in ["印","织"] and follow.element not in [key.element,"无"] and follow.power)
 						assert(key.cost+follow.cost<=rules.cfg.energy+db.d.cadence[0].energy)
 	assert(valid[0]==checked and valid[2]==checked and valid[1]>0 and valid[3]>0)
 	print("PASS ADVICE ",checked," legal entries, available plans ",valid)

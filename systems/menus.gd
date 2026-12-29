@@ -7,12 +7,13 @@ const FILTERS={
 	"bag":["持有","补给","收服","装备","技能书","素材","全部"],
 	"shop":["全部","补给","收服","装备","技能书","素材","可购买"],
 	"workshop":["全部","可制作","已制作","补给","收服","装备","技能书"],
-	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海","北岸","钟塔"],
+	"dex":["全部","本地","未收录","已收录","异闻","待育幼","初始形态","进化形态","邮路","云岭","水道","沙海","北岸","钟塔","南麓"],
 	"skills":["全部","攻击","辅助","已携带","零消耗"],
 	"quests":["全部","可领取","进行中","已完成"],
 	"travel":["全部","可前往","未到访"]
 }
 var boxes=preload("res://systems/boxes.gd").new()
+var album=preload("res://systems/album.gd").new()
 var finder=preload("res://systems/finder.gd").new()
 var folio=preload("res://systems/folio.gd").new()
 var order=[]
@@ -37,6 +38,7 @@ func open(g):
 	pending=""
 	from_folio=false
 	history=[]
+	if g.mode=="dex":album.ready=false
 	if not NAMES.has(g.mode):return
 	element=""
 	tab=0
@@ -135,6 +137,7 @@ func matches_filter(g,i,kind):
 				"邮路":return f.family in db.mail_families
 				"云岭":return f.family in db.rail_families
 				"水道":return f.family in db.river_families
+				"南麓":return f.family in db.south_families
 				"北岸":return f.family in db.tour_families
 				"沙海":return f.family in db.sand_families or f.family in db.fossils
 		"quests":
@@ -205,6 +208,9 @@ func walk_to_habitat(g,link):
 	if g.tower.menu_return:g.note="请先离开钟塔再寻路";return
 	if link.has("tower"):
 		g.tower.open(g,link.tower)
+		return
+	if link.has("watch"):
+		g.guide.water_trip(g,[link.node,"K","望镜找伙伴"])
 		return
 	if link.has("fossil"):
 		g.guide.track(g,g.db.sand.task+1+link.fossil)
@@ -356,6 +362,7 @@ func next_recipient(g,id=-1):
 	g.note="暂无适用的伙伴"
 
 func overlay_input(g,k,ok,x,y):
+	if pending=="album":album.input(g,k,ok,x,y);return
 	if pending=="finder":finder.input(g,k,ok,x,y);return
 	if pending=="box":boxes.handle(g,k,ok,x,y);return
 	if k==KEY_ESCAPE:back(g);return
@@ -368,11 +375,10 @@ func overlay_input(g,k,ok,x,y):
 		"recommend":
 			if k==KEY_R:back(g);return
 			if ok:
-				g.units[g.member].moves=proposal.duplicate()
+				g.note=g.Inventory.revise(g,g.member,proposal)
 				pending=""
-				g.note="已应用推荐组合，随时可以自行修改"
+				if not g.note:g.note="已应用推荐组合，随时可以自行修改"
 				rebuild(g)
-				g.save_game()
 		"nursery":
 			if k==KEY_C:back(g);return
 			if ok:
@@ -407,6 +413,7 @@ func input(g,k,ok,x,y,menus):
 		if (g.mode=="bag" and k==KEY_B) or (g.mode=="shop" and k==KEY_H):
 			locate(g,menus[k],g.choice)
 			return
+	if g.mode=="dex" and k==KEY_X:album.begin(g);return
 	if g.mode=="dex" and (k==KEY_SLASH or folio.digit(k)>=0):
 		folio.jump(g,k,false)
 		return
@@ -476,10 +483,11 @@ func input(g,k,ok,x,y,menus):
 			if k==KEY_R:proposal=db.suggested(u);pending="recommend"
 			elif ok:
 				var m=db.known(u)[i]
-				if db.equip(u,g.slot,m):
-					g.note=db.d.skills[m].name+" 已配备到第 %d 格"%(g.slot+1)
+				var sample=u.duplicate()
+				if db.equip(sample,g.slot,m):
+					g.note=g.Inventory.revise(g,g.member,sample.moves)
+					if not g.note:g.note=db.d.skills[m].name+" 已配备到第 %d 格"%(g.slot+1)
 					rebuild(g)
-					g.save_game()
 				else:g.note="请至少保留一招零消耗攻击"
 		"workshop":
 			if ok:
@@ -538,6 +546,8 @@ const ACTIONS={
 func mouse(g,p):
 	if pending=="box":return boxes.click(g,p)
 	if pending=="finder":return finder.mouse(g,p)
+	if pending=="album":return album.mouse(g,p)
+	if g.mode=="dex" and not pending and album.OPEN.has_point(p):return KEY_X
 	var layout=g.Layout
 	if layout.CLOSE.has_point(p):return KEY_ESCAPE
 	if pending!="":

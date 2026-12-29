@@ -18,7 +18,7 @@ footer{display:flex;justify-content:space-between;gap:8px;padding:11px 14px;font
 @media(max-width:540px){nav{position:static}input{flex-basis:100%}header{padding:14px 5%}select,button{padding:7px}}
 </style></head>
 <body><header><h1>星灵物语　/　形态图鉴</h1><small>V/*VERSION*/　·　点精灵可保存透明像素原图。每个形态都有独立编号。　<a href="野外手册.html">查栖息地与技能 →</a>　<a href="出发之前.html#squad">队伍搭配 →</a></small></header>
-<nav><input type="search" id="query" aria-label="搜索精灵" placeholder="名称、编号或进化名"><select id="kind" aria-label="属性"><option value="">全部属性</option></select><select id="group" aria-label="类别"><option value="">全部类型</option><option>成长</option><option>复原</option><option>神兽</option><option>珍稀</option></select><select id="region" aria-label="分区"><option value="">全地区</option><option value="old">风铃湾地区</option><option value="new">邮路群岛</option><option value="rail">云岭线</option><option value="river">洄声水道</option><option value="sand">逐星沙海</option><option value="tour">极光北岸</option><option value="clock">回声钟塔</option></select><select id="scale" aria-label="缩放"><option value="2">2 倍</option><option value="1">原始像素</option><option value="3">3 倍</option><option value="4">4 倍</option></select><button id="night">切换底色</button><span id="amount" aria-live="polite"></span></nav>
+<nav><input type="search" id="query" aria-label="搜索精灵" placeholder="名称、编号或进化名"><select id="kind" aria-label="属性"><option value="">全部属性</option></select><select id="group" aria-label="类别"><option value="">全部类型</option><option>成长</option><option>复原</option><option value="望镜">望镜来客</option><option>神兽</option><option>珍稀</option></select><select id="region" aria-label="分区"><option value="">全地区</option><option value="old">风铃湾地区</option><option value="new">邮路群岛</option><option value="rail">云岭线</option><option value="river">洄声水道</option><option value="sand">逐星沙海</option><option value="tour">极光北岸</option><option value="clock">回声钟塔</option><option value="south">南麓织雨谷</option></select><select id="scale" aria-label="缩放"><option value="2">2 倍</option><option value="1">原始像素</option><option value="3">3 倍</option><option value="4">4 倍</option></select><button id="night">切换底色</button><span id="amount" aria-live="polite"></span></nav>
 <main></main>
 <script>
 const rows=/*DATA*/, el=x=>document.getElementById(x), grid=document.querySelector('main')
@@ -37,7 +37,7 @@ function draw(){
      const png='data:image/png;base64,'+f.src
      return '<a download="'+num(f.id)+'_'+f.name+'.png" href="'+png+'"><img loading="lazy" width="'+f.w*k+'" height="'+f.h*k+'" src="'+png+'" alt="'+f.name+'"><b>'+num(f.id)+' '+f.name+'</b></a>'
    }).join('')
-   const label=s.lv?(s.kind.includes('复原')?'复原 · ':'')+'Lv.'+s.lv+' 进化':s.kind+' · 单一形态'
+   const label=s.lv?(s.kind.includes('复原')?'复原 · ':s.kind.includes('望镜')?'望镜 · ':'')+'Lv.'+s.lv+' 进化':s.kind+' · 单一形态'
    return '<article><h3><span>№ '+s.images.map(f=>num(f.id)).join(' / ')+'</span>'+s.type+'</h3><section>'+figures+'</section><footer>'+label+'<a href="野外手册.html#p'+s.id+'">查看野外手册 →</a></footer></article>'
  }).join('')||'<p>没有匹配的形态。试试减少筛选条件。</p>'
 }

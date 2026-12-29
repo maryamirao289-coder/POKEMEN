@@ -19,7 +19,7 @@ static func snapshot(g):
 		"version":VERSION,"bells":g.story.bells,"scores":g.story.scores,"chests":g.story.chests,"finished":g.story.finished,
 		"units":pack_units(g.units),"coins":g.coins,"bag":g.Inventory.totals(g),"active":g.active,"next_uid":g.next_uid,
 		"claimed":g.claimed,"zone":g.zone,"badges":g.badges,"pos":[g.pos.x,g.pos.y],
-		"tower":g.tower.serialize(),"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),"tour":g.tour.serialize(),
+		"monsoon":g.monsoon.serialize(),"tower":g.tower.serialize(),"exhibits":g.museum.stages.duplicate(),"sand":g.sand.serialize(),"tour":g.tour.serialize(),
 		"river":g.river.serialize(),"rail":g.rail.serialize(),"post":g.post.serialize(),"work":g.work.serialize(),
 		"records":g.records.serialize(g),"saved_at":int(Time.get_unix_time_from_system())
 	}
@@ -134,7 +134,8 @@ static func write(g,path,data):
 		var current=parse_text(original)
 		if current is Dictionary and current.get("version",VERSION)!=VERSION:return false
 		if validate(g,current)!=null:g.trusted[file]=original
-	var verified=validate(g,parse_text(encoded))
+	var box={}
+	var verified=validate(g,parse_text(encoded),box)
 	if verified==null:return false
 	var tmp=file+".tmp"
 	var f=FileAccess.open(tmp,FileAccess.WRITE)
@@ -149,6 +150,7 @@ static func write(g,path,data):
 		if DirAccess.rename_absolute(file+".bak.tmp",file+".bak")!=OK:return false
 	if DirAccess.rename_absolute(tmp,file)!=OK:return false
 	g.trusted[file]=encoded
+	g.saved_box=box
 	if path!=g.path:remember(g,file,encoded.sha256_text(),verified)
 	return true
 
@@ -249,8 +251,26 @@ static func postal_ok(g,a,info):
 static func read(g,file):
 	return validate(g,parse(file))
 
-static func validate(g,a):
+# Both earlier releases used v11. Only expand the complete old layout.
+# A truncated current file must fall through to recovery, never conjure data.
+static func expand_south(g,a):
+	if a.has("monsoon"):return true
+	if not a.get("work") is Dictionary:return false
+	var held=a.get("bag")
+	var beds=a.work.get("ready")
+	var seals=a.get("exhibits")
+	if not held is Array or held.size()!=184 or not beds is Array or beds.size()!=90 or not seals is Array or seals.size()!=30:return false
+	var state=preload("res://systems/monsoon_state.gd").new()
+	state.setup(g.db)
+	a.monsoon=state.serialize()
+	while held.size()<g.db.d.items.size():held.append(0)
+	while beds.size()<g.db.sources.size()*g.work.BEDS.length():beds.append(0)
+	while seals.size()<g.db.d.exhibits.size():seals.append(0)
+	return true
+
+static func validate(g,a,box=null):
 	if not a is Dictionary or a.get("version")!=VERSION:return null
+	if not expand_south(g,a):return null
 	if not a.get("saved_at",0) is int or a.get("saved_at",0)<0:return null
 	if not a.get("checkpoint_time",0) is int or a.get("checkpoint_time",0)<0 or a.get("checkpoint_time",0)>32503680000000:return null
 	if not a.get("units") is Array or a.units.is_empty():return null
@@ -265,6 +285,14 @@ static func validate(g,a):
 			if not u.get(k) is int:return null
 		if u.uid<1 or u.uid>=a.next_uid or seen.has(u.uid) or u.id<0 or u.id>=g.db.d.spirits.size() or u.lv<1 or u.lv>g.db.d.growth.size() or (u.gear!=-1 and u.gear not in g.db.gear) or u.hp<0 or u.xp<0:return null
 		seen[u.uid]=1
+		# Only the writer passes a fresh box. Compare the complete round-tripped
+		# row with the last successful write, after checking global UID bounds.
+		# The party, all disk reads and any changed row are always rebuilt.
+		if box!=null and seen.size()>g.db.rules.max_party:
+			if g.saved_box.get(u.uid)==u:
+				box[u.uid]=u
+				continue
+			box[u.uid]=u.duplicate(true)
 		if not ints(u.get("iv"),6,g.db.stats.iv_cap) or not ints(u.get("moves"),4,g.db.d.skills.size()-1):return null
 		# Check at the file's natural level, not the badges of the currently
 		# active slot. No runtime, override or league fields are trusted.
@@ -278,10 +306,12 @@ static func validate(g,a):
 		u.species=g.db.number(u)
 		g.db.reset(u)
 		var valid=true
+		var free=false
 		var known=g.db.known(u)
 		for mid in u.moves:
 			if mid not in known or u.moves.count(mid)>1:valid=false
-		if not valid or not g.db.equip(u,0,u.moves[0]):u.moves=g.db.known(u).slice(0,4)
+			elif not g.db.d.skills[mid].cost and g.db.d.skills[mid].power>0:free=true
+		if not valid or not free:u.moves=known.slice(0,4)
 		u.hp=mini(u.hp,g.db.stat(u,0))
 		u.xp=mini(u.xp,maxi(0,g.db.needed(u)-1))
 		u.erase("limit_override")
@@ -310,7 +340,7 @@ static func validate(g,a):
 	for id in stamps:
 		if not id is int or id not in g.realm.TRAINERS or stamps.count(id)>1:return null
 	if not g.tower.valid(g.db,a):return null
-	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.sand.valid(g.db,a) or not g.tour.valid(g.db,a) or not g.museum.valid(g.db,a):return null
+	if not postal_ok(g,a,info) or not g.rail.valid(g.db,a) or not g.river.valid(g.db,a) or not g.sand.valid(g.db,a) or not g.tour.valid(g.db,a) or not g.monsoon.valid(g.db,a) or not g.museum.valid(g.db,a):return null
 	var old_room=g.realm.room
 	g.realm.room=info.get("room",0)
 	var z=g.zone
@@ -400,6 +430,7 @@ static func restore(g,a):
 		g.rail.restore(a.get("rail",{}))
 		g.sand.restore(g.db,a.get("sand",{}))
 		g.tour.restore(g.db,a.get("tour",{}))
+		g.monsoon.restore(g.db,a.get("monsoon",{}))
 		g.river.restore(g,a.get("river",{}))
 		g.museum.restore(g.db,a.get("exhibits",[]))
 		g.post.setup(g.db)

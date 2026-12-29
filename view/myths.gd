@@ -81,6 +81,9 @@ func card(o):
 
 func prepare():
 	var book=g.prep
+	if book.refit.visible:
+		view.adjust.draw()
+		return
 	var target=book.target
 	var db=g.db
 	var title=db.title(target)
@@ -144,5 +147,6 @@ func prepare():
 			fit("%s   ×%.2f"%[row.best.element,row.factor],320,y+21,88,8,TEAL if row.factor>1 else RUST if row.factor<1 else SLATE)
 		right("×%.2f"%row.incoming,455,y+15,9,RUST if row.incoming>1 else TEAL)
 	fit(book.note if book.note else book.tip,15,238,316,10,GOLD if book.note else PAPER)
-	fit(book.key_item+"    ·    ↑ ↓ 选人",15,256,316,9,MINT)
+	fit(book.key_item+"  ·  ↑ ↓ 选人",15,256,210,9,MINT)
+	chip("K 配招  H 装备",233,246,93,GOLD if g.Layout.PREP_REFIT.has_point(g.ui.pointer) else MINT,INK,9)
 	chip("确认   设为首发",340,235,119,GOLD,INK,10)

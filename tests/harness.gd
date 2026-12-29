@@ -68,6 +68,21 @@ func open_tour():
 		g.tour.met|=1<<v.id
 		g.tour.played|=1<<v.id
 		g.tour.parts[v.id]=[0,0,0]
+func open_south():
+	for v in g.db.d.slopes:
+		if v.duel and v.zone not in g.realm.defeated:g.realm.defeated.append(v.zone)
+		g.monsoon.met|=1<<v.id
+		g.monsoon.woven|=1<<v.id
+		if v.id not in g.monsoon.order:g.monsoon.order.append(v.id)
+		g.monsoon.drafts[v.id]=g.monsoon.Weave.initial(g.db.d.weaves[v.id])
+func own_south():
+	open_south()
+	for v in g.db.d.slopes:
+		var job=g.db.d.rain_jobs[v.id]
+		g.monsoon.jobs[v.id]=3
+		if job.condition=="手艺":g.work.made.append(g.db.by_product[job.product].id)
+		if job.condition=="精绣":g.monsoon.master|=1<<v.id
+		if job.condition=="馆印":g.museum.stages[v.zone-g.db.rail.origin]=g.museum.SEALED
 func shot(name):
 	if DisplayServer.get_name()=="headless" or OS.get_cmdline_user_args().is_empty():return
 	g.timer=0
@@ -86,6 +101,43 @@ func clear_text():
 	for i in 25:
 		if g.mode not in ["result","dialog"]:break
 		key(KEY_SPACE)
+func prepare_starter(advance:Callable,counter=false):
+	var panel=g.prep
+	var kit=panel.refit
+	advance.call(KEY_F)
+	assert(panel.visible)
+	var chosen=g.active
+	var best=-1.0
+	for i in g.party().size():
+		var u=g.units[i]
+		if not u.hp:continue
+		if i!=panel.selected:
+			var cell=g.Layout.prep_slot(i).get_center()
+			click(cell.x,cell.y)
+		assert(panel.selected==i)
+		advance.call(KEY_K)
+		assert(kit.visible)
+		advance.call(KEY_T if counter else KEY_R)
+		assert(kit.confirm and kit.proposal.size()==4)
+		# Keep manuals if the recommendation would remove the only
+		# advantageous move already on the current bar.
+		var row=panel.lineup[i]
+		if row.factor>1 and not kit.proposal.any(func(mid):return g.db.d.skills[mid].power and g.db.factor(g.db.d.skills[mid].element,panel.target)>=row.factor):
+			assert(not counter,"A stronger type matchup was left out")
+			advance.call(KEY_ESCAPE)
+		else:advance.call(KEY_ENTER)
+		advance.call(KEY_ESCAPE)
+		row=panel.lineup[i]
+		var score=row.factor/row.incoming * float(u.hp)/g.db.stat(u,0)
+		if score>best:
+			chosen=i
+			best=score
+	var rect=g.Layout.prep_slot(chosen)
+	click(rect.get_center().x,rect.get_center().y)
+	advance.call(KEY_ENTER)
+	advance.call(KEY_ESCAPE)
+	assert(g.active==chosen and g.realm.pending>=0 and g.mode=="dialog" and not g.save_error)
+
 func resume_from_camp(task):
 	assert(g.mode=="map" and "营地恢复" in g.note and g.guide.tracked==task)
 	assert(g.party().all(func(u):return u.hp==g.db.stat(u,0)))

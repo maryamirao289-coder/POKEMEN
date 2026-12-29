@@ -8,6 +8,7 @@ var time:
 func cache(id):
 	if id in areas:return
 	var data=Ground.new()
+	data.south=id-g.db.monsoon.origin
 	data.setup(g.realm.ground_map[id],g.db.d.biomes[id])
 	textures[id]=ImageTexture.create_from_image(data.build())
 	data.img=null
@@ -115,6 +116,7 @@ func ruins(id,data):
 		var x=item[1]
 		var y=item[2]
 		match item[0]:
+			"J":view.south.entrance(x,y,Vector2i(x/16,y/16))
 			"P":view.tour_view.entrance(x,y,Vector2i(x/16,y/16))
 			"E":view.sand_view.entrance(x,y,Vector2i(x/16,y/16))
 			"R":

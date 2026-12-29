@@ -38,10 +38,14 @@ func controls():
 		"message":
 			keys[KEY_E]=Rect2(357,226,91,23)
 		"fight":
-			keys[KEY_Q]=Rect2(44,218,85,25)
-			if tower.cleared(tower.floor_id):keys[KEY_R]=Rect2(135,218,99,25)
-			keys[KEY_ESCAPE]=Rect2(252,218,82,25)
-			keys[KEY_E]=Rect2(340,218,96,25)
+			keys[KEY_Q]=Rect2(44,218,74,25)
+			keys[KEY_F]=Rect2(122,218,70,25)
+			if tower.cleared(tower.floor_id):keys[KEY_R]=Rect2(196,218,66,25)
+			else:
+				keys[KEY_Q]=Rect2(44,218,102,25)
+				keys[KEY_F]=Rect2(150,218,112,25)
+			keys[KEY_ESCAPE]=Rect2(266,218,76,25)
+			keys[KEY_E]=Rect2(346,218,90,25)
 		"wild":
 			for i in 5:keys[KEY_1+i]=Rect2(52+76*i,67,72,103)
 			keys[KEY_ESCAPE]=Rect2(225,212,96,24)
@@ -247,8 +251,9 @@ func duel(keys):
 	var reward="首胜   %d 金币   ·   %d 经验   ·   %s ×%d"%[f.coins,f.xp,g.db.d.items[f.item].name,f.amount]
 	if rematch:reward="本层首胜奖励已领取  ·  "+("已通过进阶" if tower.elite(f.id) else "可挑战进阶守卫")
 	fit(reward,47,177,386,10,INK)
-	fit(tower.notice if tower.notice else "留意属性和出场顺序。挑战前可以调整队伍。",47,200,387,9,RUST if tower.notice else SLATE)
-	button(keys[KEY_Q],"Q 调整队伍")
+	fit(tower.notice if tower.notice else "F 查看克制关系、配招和装备。对手按图示顺序上场。",47,200,387,9,RUST if tower.notice else SLATE)
+	button(keys[KEY_Q],"Q 队伍")
+	button(keys[KEY_F],"F 备战",MINT,INK)
 	if rematch:button(keys[KEY_R],"R 原级" if tower.hard else "R 进阶")
 	button(keys[KEY_ESCAPE],"Esc 返回")
 	button(keys[KEY_E],"E  挑战",GOLD,INK,10)

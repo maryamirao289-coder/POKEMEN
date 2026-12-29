@@ -26,7 +26,7 @@ func go():
 		var moves=rules.moves(f.family)
 		for mid in moves:
 			assert(mid in db.known(u) or db.book_ok(u,mid))
-	assert(seen.size()==db.d.spirits.size() and seen.size()==557)
+	assert(seen.size()==db.d.spirits.size() and seen.size()==621)
 	var bad=rules.create_team()
 	bad[0].moves[1]=bad[0].moves[0]
 	assert(not rules.valid_team(bad))

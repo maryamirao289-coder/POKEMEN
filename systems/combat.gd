@@ -8,6 +8,8 @@ static func speed(db,u):
 
 static func bonus(db,a,b,m):
 	match m.effect:
+		"绊":
+			if b.buff:return db.threads.unravel
 		"拍":
 			if a.energy==m.cost:return db.tech.exact_power
 		"振":
@@ -74,6 +76,30 @@ static func can_inflict(b,effect):
 static func roll(rng):
 	return rng.randi_range(1,100) if rng else randi_range(1,100)
 
+static func on_hit(db,a,b,m,amount):
+	var text=""
+	var item=db.passive(a)
+	if item!=null:
+		var label=db.d.items[a.gear].name
+		if item.trigger=="起梭" and m.cost==item.threshold and a.energy<db.rules.energy_max:
+			var before=a.energy
+			a.energy=mini(db.rules.energy_max,before+item.power)
+			a.spent=true
+			text=label+" +%d能"%(a.energy-before)
+		elif item.trigger=="含露" and m.cost>=item.threshold and a.hp<db.stat(a,0):
+			var before=a.hp
+			var cap=db.stat(a,0)
+			a.hp=mini(cap,a.hp+ceili(cap*item.power/100.0))
+			a.spent=true
+			text=label+" +%d"%(a.hp-before)
+	if amount>0 and b.hp>0:
+		item=db.passive(b)
+		if item!=null and item.trigger=="护心" and b.hp*100<=db.stat(b,0)*item.threshold:
+			b.barrier=true
+			b.spent=true
+			text+=" "+db.d.items[b.gear].name+"起盾"
+	return text.strip_edges()
+
 static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 	if a.state=="眠":return "熟睡中"
 	if a.state=="麻" and roll(rng)<=db.math.paralysis:return "麻痹"
@@ -82,6 +108,7 @@ static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 	var n=damage(db,a,b,m)
 	var boost=bonus(db,a,b,m)
 	var link=resonates(b,m)
+	var opening=a.fresh
 	a.fresh=false
 	var cfg=db.math
 	a.energy=clampi(a.energy-m.cost+(cfg.hit_energy if m.cost==0 else 0),0,db.rules.energy_max)
@@ -98,6 +125,29 @@ static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 	var extra=""
 	if m.chance and roll(rng)<=m.chance:
 		match m.effect:
+			"织":
+				if link:
+					var before=a.energy
+					a.energy=mini(db.rules.energy_max,a.energy+db.threads.link_return)
+					extra="回能 +%d"%(a.energy-before)
+				elif b.hp:
+					b.mark=m.element
+					extra=m.element+"印"
+			"绊":
+				if b.buff:
+					b.buff=""
+					b.duration=0
+					extra="解结"
+			"润":
+				if db.climate_factor(a,m.element)>1.0:
+					var before=a.hp
+					var cap=db.stat(a,0)
+					a.hp=mini(cap,a.hp+ceili(cap*db.threads.drizzle/100.0))
+					if a.hp>before:extra="润泽 +%d"%(a.hp-before)
+			"篷":
+				if opening:
+					a.barrier=true
+					extra="开篷护盾"
 			"合":
 				if link:
 					a.barrier=true
@@ -180,7 +230,14 @@ static func strike(db,a,b,m,safe=false,applied=null,rng=null):
 					b.state=m.effect
 					b.left=db.tactics.sleep_turns if m.effect=="眠" else cfg.ailment_turns
 					extra={"眠":"睡眠","灼":"灼伤","毒":"中毒","缓":"减速","麻":"麻痹","弱":"虚弱","破":"破防"}[m.effect]
-	if boost>100:extra="增伤"
+					if db.blocks_status(b):
+						b.spent=true
+						b.state=""
+						b.left=0
+						extra=db.d.items[b.gear].name+" 化解"+extra
+	if a.gear in db.bindings or b.gear in db.bindings:
+		extra=(extra+" "+on_hit(db,a,b,m,n)).strip_edges()
+	if boost>100:extra=("增伤 "+extra).strip_edges()
 	if link:extra=("接力 "+extra).strip_edges()
 	if spared:extra=("留手 "+extra).strip_edges()
 	return m.name+(" 暴击" if crit else "")+(" -"+str(n) if n else "")+(" "+extra if extra else "")
@@ -240,8 +297,15 @@ static func ai(db,u,v,rng=null):
 		elif not m.cost and u.energy<db.rules.energy_max:
 			bonus_score=cfg.charge+charge_value(db,u,v,hit,scale)
 		match m.effect:
-			"印":
+			"润":
+				if db.climate_factor(u,m.element)>1.0 and u.hp<db.stat(u,0):value=cfg.recover
+			"绊":
+				if v.buff:value=cfg.control
+			"篷":
+				if u.fresh and not u.barrier:value=cfg.shield_value
+			"印","织":
 				if v.mark!=m.element and u.moves.any(func(mid):return db.d.skills[mid].power and db.d.skills[mid].element not in [m.element,"无"]):value=cfg.combo
+				if m.effect=="织" and resonates(v,m):value=cfg.charge*db.threads.link_return
 			"倾":
 				if hit<v.hp:value=-minf(cfg.control,hit*db.tech.recoil/100.0/scale*100)
 			"盾":
@@ -272,14 +336,14 @@ static func ai(db,u,v,rng=null):
 			"愈":
 				if u.hp*100<db.stat(u,0)*db.math.restore:value=cfg.recover
 			"眠","麻","毒","灼","弱","破":
-				if can_inflict(v,m.effect):value=cfg.control+(cfg.combo if m.effect in ["眠","毒"] else 0)
+				if can_inflict(v,m.effect) and not db.blocks_status(v):value=cfg.control+(cfg.combo if m.effect in ["眠","毒"] else 0)
 			"缓":
-				if can_inflict(v,m.effect) and speed_delta<=0:value=cfg.control
+				if can_inflict(v,m.effect) and not db.blocks_status(v) and speed_delta<=0:value=cfg.control
 		# A guardian can plan around visible shields, buffs and energy.
 		# These decisions never use the player's pending action or loadout.
 		if u.boss and u.id in db.trials and hit<v.hp:
 			if m.effect=="离" and (v.barrier or v.buff):value+=cfg.shield_value
-			if m.effect=="弱" and not v.state and v.buff=="强":value+=cfg.control
+			if m.effect=="弱" and not v.state and v.buff=="强" and not db.blocks_status(v):value+=cfg.control
 			if m.effect=="汲" and speed_delta>0 and v.energy:value+=cfg.initiative
 			if m.effect in ["充","汲"] and (m.effect=="充" or v.energy):
 				var after=u.energy-m.cost
@@ -368,6 +432,16 @@ static func ball_active(g,id,hp=-1,turn=-1):
 		"始终":return true
 		"夜晚":return g.realm.night()
 		"白昼":return not g.realm.night()
+		"迅捷":return speed(g.db,g.enemy)>speed(g.db,g.lead())
+		"双属":
+			var target=g.db.d.spirits[g.enemy.id]
+			if target.secondary=="-":return false
+			var party=g.party()
+			for u in party:
+				if target.primary not in g.db.types(u.id):continue
+				for v in party:
+					if u.uid!=v.uid and target.secondary in g.db.types(v.id):return true
+			return false
 		"满能":return g.enemy.energy==g.db.rules.energy_max
 		"草木":return "草" in g.db.types(g.enemy.id)
 		"暗影":return "影" in g.db.types(g.enemy.id)
@@ -400,7 +474,7 @@ static func chance(g,id,hp=-1,turn=-1):
 	if hp<=0:return 0
 	var rate=cfg.base+roundi(cfg.weak*(1.0-float(hp)/g.db.stat(v,0)))
 	if not v.state.is_empty():rate+=cfg.status
-	if g.db.rare(v.id):rate-=cfg.rare
+	if g.db.rare(v.id) or v.id in g.db.watchers:rate-=cfg.rare
 	if ball_active(g,id,hp,turn):rate+=g.db.d.items[id].value
 	return clampi(rate,g.db.math.min_catch,cfg.ceiling)
 

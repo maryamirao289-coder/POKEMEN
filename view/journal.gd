@@ -29,7 +29,7 @@ func tracking():
 	var total=nav.count(g)
 	var pages=ceili(float(total)/nav.PAGE)
 	label("%d / %d"%[first/nav.PAGE+1,pages],121,22,10,MINT)
-	chip("Tab   "+["港口与秘境 ›","候风邮路 ›","云岭线 ›","洄声水道 ›","逐星沙海 ›","极光巡演 ›","主线与旅行 ›"][first/nav.PAGE],193,10,115,MINT,INK,9)
+	chip("Tab   "+["港口与秘境 ›","候风邮路 ›","云岭线 ›","洄声水道 ›","逐星沙海 ›","极光巡演 ›","南麓织雨谷 ›","主线与旅行 ›"][first/nav.PAGE],193,10,115,MINT,INK,9)
 	r(202,40,1,174,"bdc9b4")
 	for i in range(first,mini(first+nav.PAGE,total)):
 		var y=36+(i-first)*20
@@ -56,7 +56,7 @@ func tracking():
 	var complete=target.is_empty()
 	var verb="已完成" if complete else "下一站"
 	if selected==nav.LEAGUE and complete:verb="胜印齐全"
-	fit(verb+"   "+(nav.summary(g,selected) if not complete else "可前往调查委托" if selected==nav.LEAGUE else "奖励已到账"),215,133,236,10,TEAL)
+	fit(verb+"   "+(nav.summary(g,selected) if not complete else "可前往调查委托" if selected==nav.LEAGUE or row.kind=="钟塔" and row.ref not in g.claimed else "奖励已到账"),215,133,236,10,TEAL)
 	var clue="途中对话或战斗结束后会继续前往目标"
 	if condition:
 		clue=condition
@@ -66,6 +66,11 @@ func tracking():
 	elif complete:clue="点击其他任务可查看下一站和线索"
 	elif selected==nav.MAIN and not g.badges and target[1]==nav.data.start:clue="在草丛里移动，遇敌后按 B 选择收服球"
 	elif selected==nav.LEAGUE or (target[1] is String and target[1]=="T"):clue="挑战对话中按 F 看阵容或调整首发，Esc 暂离"
+	elif row.kind=="钟塔":clue="按 E 选择目标楼层，确认后进入。达成后到 J 领奖。"
+	elif selected>=db.monsoon.task:
+		if target[1] in ["W","D"] and not (target[0]<0 and target[1]=="W"):clue="走足步数接好同色线头。F 提示，Esc 暂存"
+		elif target[0]<0:clue="调查展品和笔记，找馆员辨认来访者"
+		elif target[1]=="O":clue="若时机未到，可就地等候"
 	elif selected>=db.tour.task:
 		if target[0]<0:clue="调查展品和笔记，找馆员辨认来访者"
 		elif target[1]=="W":clue="左右移动各行，按 F 提示一步，Esc 保留进度"
@@ -86,14 +91,18 @@ func tracking():
 	fit(clue,215,152,235,9,RUST if condition else MUTED)
 	var text="E    追踪并出发"
 	if condition in ["等待退潮","等待天亮"]:text="T    休整并出发"
+	elif row.kind=="钟塔":text="E    查看楼层奖励" if complete else "E    选择钟塔楼层"
 	elif condition:text="E    标记任务"
 	elif complete:text="E    查看胜印奖励" if selected==nav.LEAGUE else "已完成"
 	elif selected==nav.tracked:text="E    继续前往"
-	if target and target[0]>=0:
+	if target and row.kind=="钟塔":fit("回声钟塔   ·   "+target[2],215,173,236,9,TEAL)
+	elif target and target[0]>=0:
 		var z=target[0]
 		var info="当地 "+g.realm.weather(z)+"   推荐 Lv.%d"%db.d.regions[z].rank
 		var required=target[1] in ["T","trainer"]
-		if z>=db.tour.origin:
+		if z>=db.monsoon.origin:
+			if db.d.slopes[z-db.monsoon.origin].duel:required=true
+		elif z>=db.tour.origin:
 			if db.d.venues[z-db.tour.origin].duel:required=true
 		elif z>=db.sand.origin:
 			if db.d.ruins[z-db.sand.origin].duel:required=true
@@ -129,12 +138,52 @@ func journal():
 		7:river_page()
 		8:sand_page()
 		9:tour_page()
+		10:south_page()
 	r(19,213,440,1,"c5cdb5")
 	for i in 4:
 		var rect=Layout.log_button(i)
 		r(rect.position.x,225,106,25,"a4d7c3" if i else GOLD)
 		keycap(["V","J","Y","G"][i],rect.position.x+7,241)
 		label(["旅行任务","调查委托","异闻录","世界地图"][i],rect.position.x+62,241,10,INK,true)
+
+func south_page():
+	var book=g.monsoon
+	var index=book.page
+	var row=db.d.slopes[index]
+	for stop in db.d.slopes:
+		var i=stop.id
+		var y=Layout.river_row(i).position.y
+		r(20,y,128,17,GOLD if i==index else SOFT if i%2 else LINEN)
+		r(20,y,3,17,TEAL if book.open(i) else "bbae92")
+		fit(stop.name,26,y+12,48,9,INK)
+		for j in 4:
+			var ok=[book.open(i),book.expert(i),book.jobs[i]==3,book.bonded(g,i)][j]
+			chip(["路","绣","友","缘"][j],75+j*18,y+1,16,TEAL if ok else "e2d9bc",PAPER if ok else MUTED,8)
+	r(151,68,1,142,"bfcab2")
+	label(row.name+"  ·  "+row.landmark,158,82,11)
+	right("推荐 Lv.%d"%db.d.regions[row.zone].rank,454,82,9,TEAL)
+	r(157,89,299,53,"e1ebd5")
+	scenery(130,8+index,182,131)
+	fit("兽径   "+db.d.weaves[index].name,205,104,135,10,INK)
+	fit("馆内   "+db.d.weaves[index+book.jobs.size()].name,205,119,135,10,TEAL)
+	var trail=Layout.SOUTH_TRAIL
+	var migr=book.Migration.current(db,index,g.realm.night())
+	var known=book.open(index)
+	r(trail.position.x,trail.position.y,trail.size.x,trail.size.y,GOLD if trail.has_point(g.ui.pointer) else LINEN if known else "dedfc9")
+	if known:thumbnail(migr.species,358,105,0.325)
+	fit(("I  "+migr.condition+"过境") if known else "I  过境伙伴",376,103,74,9,TEAL if known else MUTED)
+	fit(db.d.spirits[migr.species].name if known else "织径后查看",376,115,74,9,INK if known else MUTED)
+	fit(db.d.items[row.material].name+"   "+db.d.rain_jobs[index].npc,205,134,133,9,MUTED)
+	var visit=Layout.SAND_VISIT
+	r(342,124,111,16,GOLD if visit.has_point(g.ui.pointer) else MINT)
+	fit("K  "+("已结缘" if book.bonded(g,index) else row.condition+"望镜" if book.jobs[index]==3 else "追踪望镜线索"),397,136,104,9,INK,true)
+	fit("山友  ·  "+db.d.itinerary[db.monsoon.task+1+index].name+"    "+["未接取","调查中","待交付","已完成"][book.jobs[index]],158,155,291,9,TEAL)
+	for j in 4:
+		var a=Layout.river_action(j)
+		r(a.position.x,a.position.y,72,24,GOLD if a.has_point(g.ui.pointer) or not j else SOFT)
+		fit(["E  织径","B  精绣","F  对战","Q  委托"][j],a.get_center().x,181,66,10,INK,true)
+	var hint=book.watch_hint(g,index) if book.jobs[index]==3 else "↑ ↓ 选地区   ·   完成山友委托可寻找稀有伙伴"
+	fit(g.note if g.note else hint,158,205,292,9,RUST if g.note else MUTED)
 
 func tour_page():
 	var book=g.tour

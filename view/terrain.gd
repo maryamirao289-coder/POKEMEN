@@ -1,6 +1,8 @@
 extends RefCounted
 # Deterministic pixel terrain. The computed tiles are also the collision map.
 # No calls to the gameplay RNG. A new frame only animates water and foliage.
+var south=-1
+const Groves=preload("res://view/groves.gd")
 const Snow=preload("res://view/snow.gd")
 const Dunes=preload("res://view/dunes.gd")
 var img:Image
@@ -47,7 +49,7 @@ func setup(rows,colors):
 					blades.append(Vector3i(i*16,j*16,s))
 				".":
 					if s%11==0:glints.append(Vector3i(i*16,j*16,s))
-				"H","L","N","B","R","E","P":landmarks.append([tile,i*16+8,j*16+12])
+				"H","L","N","B","R","E","P","J":landmarks.append([tile,i*16+8,j*16+12])
 
 func build():
 	img=Image.create(480,272,false,Image.FORMAT_RGB8)
@@ -58,6 +60,9 @@ func build():
 			var s=sample(i,j)
 			var x=i*16
 			var y=j*16
+			if south>=0:
+				Groves.build(self,i,j,s)
+				continue
 			if z>=46:
 				match tile:
 					"#":Snow.bluff(self,i,j,s)
@@ -192,6 +197,9 @@ func road(i,j,s):
 			var b=y+15*corner[2]+(1-2*corner[2])*k
 			rect(a,b,3-k,1,c.ground)
 			rect(a+(3-k if not corner[1] else -1),b,1,1,rim)
+	if south>=0:
+		Groves.path(self,i,j,s,paving)
+		return
 	if z>=46:
 		Snow.way(self,i,j,s,paving)
 		return
@@ -221,7 +229,8 @@ func water(i,j,s):
 	var left=code(i-1,j) not in ["~","=",""]
 	var right=code(i+1,j) not in ["~","=",""]
 	rect(x,y,16,16,c.water)
-	if z>=46:Snow.lagoon(self,i,j,s)
+	if south>=0:river_surface(i,j,s,top,bottom,left,right)
+	elif z>=46:Snow.lagoon(self,i,j,s)
 	elif z>=38:
 		Dunes.pool(self,i,j,s,top,bottom,left,right)
 		if z==42:

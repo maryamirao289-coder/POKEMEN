@@ -154,7 +154,7 @@ static func apply(g,id,index,slot=-1,play_cue=true):
 			"回复":u.hp=mini(db.stat(u,0),u.hp+a.value)
 			"复苏":
 				var sky=u.sky
-				db.reset(u)
+				db.reset(u,true)
 				u.sky=sky
 				u.hp=maxi(1,ceili(db.stat(u,0)*a.value/100.0))
 			"净化":
@@ -177,11 +177,28 @@ static func apply(g,id,index,slot=-1,play_cue=true):
 				for p in g.party():
 					if p.hp>0:p.hp=mini(db.stat(p,0),p.hp+a.value)
 			_:return false
+	if g.mode=="battle" and id in db.supply_rules and db.supply_rules[id].bonus_energy:
+		u.energy=mini(db.rules.energy_max,u.energy+db.supply_rules[id].bonus_energy)
 	spend(g,id,1)
 	if play_cue and g.mode!="battle":
 		var sound="chime" if id in db.gear or a.effect=="技能书" else "heal"
 		g.audio.cue(g,sound)
 	return true
+
+# Both the notebook and the pre-battle screen commit a whole legal set at once.
+static func revise(g,index,moves):
+	if index<0 or index>=g.units.size():return "请选择伙伴"
+	var u=g.units[index]
+	var known=g.db.known(u)
+	if moves.size()!=4 or moves.any(func(mid):return mid not in known or moves.count(mid)!=1):return "需要四个不同的已学招式"
+	if not moves.any(func(mid):return not g.db.d.skills[mid].cost and g.db.d.skills[mid].power>0):return "请至少保留一招零消耗攻击"
+	if u.moves==moves:return ""
+	var previous=u.moves
+	u.moves=moves.duplicate()
+	if not g.save_game():
+		u.moves=previous
+		return "保存失败，已保留原配招"
+	return ""
 
 static func remove(g,index):
 	var u=g.units[index]
@@ -220,8 +237,17 @@ static func trade(g,sell,qty=1):
 	return ("已出售 " if sell else "已购买 ")+a.name+" ×%d   金币 %s%d"%[qty,"+" if sell else "-",qty*(a.sell if sell else a.price)]
 
 static func details(g,a):
+	var desc=effect_details(g,a)
+	if a.id in g.db.supply_rules:
+		var row=g.db.supply_rules[a.id]
+		if row.bonus_energy:desc+=" · 战时 +%d 能"%row.bonus_energy
+		if row.per_effect:desc+=" · 同类共 %d 次/战"%row.per_effect
+	return desc
+
+static func effect_details(g,a):
 	if a.category=="装备":
 		var curve=g.db.outfit[a.id]
+		if a.id in g.db.bindings:return "%s +%d%% · 每场一次 · %s"%[a.effect,curve.percent,g.db.bindings[a.id].text]
 		return "%s +%d%%   最少 +%d   最高 +%d"%[a.effect,curve.percent,a.value,curve.cap]
 	if a.category=="收服":
 		var ball=g.db.ball_by_id[a.id]
@@ -247,10 +273,19 @@ static func details(g,a):
 
 # In battle an invalid item or target must never spend either an action or
 # stock. Charge the limit after application and share it across trainer waves.
+static func type_remaining(g,id):
+	var row=g.db.supply_rules[id]
+	var effect=g.db.d.items[id].effect
+	var left=row.per_effect
+	for used in g.used_items:
+		if g.db.d.items[used].effect==effect:left-=g.used_items[used]
+	return maxi(0,left)
+
 static func combat_reason(g,id,index):
 	if g.tower.fight=="guard" and not g.tower.supplies_left(g):return "本层补给已用完"
 	if not g.db.remedies.has(id):return "这件道具只能在战斗外使用"
 	if g.enemy and g.enemy.get("boss",false) and g.enemy.id in g.db.trials and g.Combat.Trial.supplies_left(g)<=0:return "试炼补给已用完"
+	if g.db.supply_rules[id].per_effect and not type_remaining(g,id):return g.db.d.items[id].effect+"类补给已用完"
 	var cap=g.db.remedies[id]
 	if cap and g.used_items.get(id,0)>=cap:return "本场已达使用次数上限"
 	if index<0 or index>=g.party().size():return "请选择同行伙伴"

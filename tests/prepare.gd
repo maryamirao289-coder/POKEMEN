@@ -30,6 +30,18 @@ func go():
 			var u=g.units[i]
 			assert(row.best.id in u.moves and row.incoming>0)
 			assert(is_equal_approx(g.db.factor(row.best.element,panel.target),row.factor))
+			var strategy=panel.refit.Matchup
+			var plan=strategy.build(g,u,panel)
+			var known=g.db.known(u)
+			var skills=g.db.d.skills
+			assert(plan.sky and plan.moves.size()==4 and plan.moves.all(func(mid):return known.has(mid)))
+			if panel.challenge!=null:
+				var rule=panel.challenge.answer
+				if known.any(func(mid):return strategy.answers(skills[mid].effect,rule)):
+					assert(plan.moves.any(func(mid):return strategy.answers(skills[mid].effect,rule)))
+				assert(g.Combat.Trial.response(panel.challenge) in plan.goal)
+			elif known.any(func(mid):return skills[mid].effect=="留"):
+				assert(plan.moves.any(func(mid):return skills[mid].effect=="留"))
 		if o.id in [0,8,12,15,16,31]:
 			await shot("prep"+str(o.id))
 			shots+=1
@@ -93,5 +105,5 @@ func go():
 	assert(g.mode=="battle" and g.enemy.id==o.species and g.active==2)
 	g.free()
 	await create_timer(.28).timeout
-	print("PASS PREP 32 previews, 192 affinity pairs, RNG, exact trial moves, hand-picked lead, trainer switch and dialog resume")
+	print("PASS PREP 32 previews, 192 affinity pairs and counterplans, RNG, exact trial moves, hand-picked lead, trainer switch and dialog resume")
 	quit()

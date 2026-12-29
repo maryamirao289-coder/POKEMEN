@@ -20,6 +20,7 @@ func go():
 			var allowed=row.element in [s.primary,s.secondary]
 			assert(g.db.book_ok({"id":s.id},row.id)==allowed)
 			tests+=1
+			if s.id in g.db.watchers:continue # recipient fixtures predate the southern story flags
 			if allowed and (right<0 or s.primary!=row.element):right=s.id
 			if not allowed:wrong=s.id
 		assert(right>=0 and wrong>=0)

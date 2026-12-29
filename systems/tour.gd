@@ -11,7 +11,7 @@ var when=[]
 
 func crossing(g,z,code):
 	for link in g.guide.data.links:
-		if int(link[1])<g.db.tour.origin:continue
+		if int(link[1])<g.db.tour.origin or int(link[1])>=g.db.monsoon.origin:continue
 		if z==int(link[0]) and code==link[2]:return [int(link[1]),link[3]]
 		if z==int(link[1]) and code==link[3]:return [int(link[0]),link[2]]
 	return []

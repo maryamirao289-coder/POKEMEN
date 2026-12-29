@@ -86,7 +86,7 @@ func balls():
 	key(KEY_B)
 	key(KEY_RIGHT)
 	key(KEY_RIGHT)
-	assert(g.cursor==12 and g.db.balls.size()==22)
+	assert(g.cursor==12 and g.db.balls.size()==24)
 	key(KEY_4)
 	assert(g.bag[111]==1 and g.picker=="")
 	g._process(2.5)
@@ -173,6 +173,7 @@ func ledger():
 func camps():
 	open_sand()
 	open_tour()
+	open_south()
 	g.sea.flags|=g.db.d.survey[0].flag
 	g.post.stamps=g.db.d.isles.size()
 	g.rail.stops=g.db.d.railstops.size()
@@ -205,5 +206,5 @@ func go():
 	camps()
 	g.free()
 	await create_timer(0.1).timeout
-	print("PASS UPDATE8 24 techniques, 4 conditional balls, 4 gear sets, 20 recipes, 16 timed fishing records, routed expedition, reward, 38 local rescues and reload")
+	print("PASS UPDATE8 24 techniques, 4 conditional balls, 4 gear sets, 20 recipes, 16 timed fishing records, routed expedition, reward, 46 local rescues and reload")
 	quit()

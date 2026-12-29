@@ -25,6 +25,9 @@ func title(g,i):return g.db.d.itinerary[i].name
 func prize(g,i):
 	var j=g.db.d.itinerary[i]
 	match j.kind:
+		"织雨":return g.db.monsoon
+		"山友":return g.db.d.rain_jobs[j.ref]
+		"钟塔":return g.db.d.quests[j.ref]
 		"巡演":return g.db.tour
 		"乐友":return g.db.d.credits[j.ref]
 		"沙海":return g.db.sand
@@ -59,7 +62,19 @@ func relic(g,z):
 	if z not in g.story.bells and z not in g.story.scores:return [z,"N",g.story.PEOPLE[z-2]+" · 听曲"]
 	return [z,"L",g.story.fields[z-2].land]
 
+func tower_floor(g,i):
+	var job=prize(g,i)
+	if job.condition=="登塔":return g.tower.best
+	for floor_id in g.db.d.clockfloors.size():
+		if not g.tower.tuned(floor_id):return floor_id
+	return g.db.d.clockfloors.size()
+
 func next(g,i):
+	if i>=g.db.monsoon.task:return g.monsoon.objective(g,i)
+	if g.db.d.itinerary[i].kind=="钟塔":
+		var floor_id=tower_floor(g,i)
+		if floor_id==g.db.d.clockfloors.size():return []
+		return [node(g),"tower","钟塔 %dF · "%(floor_id+1)+g.db.d.clockfloors[floor_id].name,floor_id]
 	if i>=g.db.tour.task:return g.tour.objective(g,i)
 	if i>=g.db.sand.task:return g.sand.objective(g,i)
 	if i>=g.db.river.task:return g.river.objective(g,i)
@@ -127,10 +142,12 @@ func next(g,i):
 
 func summary(g,i):
 	var a=next(g,i)
+	if a and a[1] is String and a[1]=="tower":return a[2]
 	return "已完成" if a.is_empty() else place(g,a[0])+" · "+a[2]
 
 func gate(g,i,a):
 	if a.is_empty():return ""
+	if a[1] is String and a[1]=="tower":return g.tower.gate(g,a[3])
 	if a[0]>=0 and g.db.d.zones[a[0]].badges>g.badges:return "需 %d 枚徽章"%g.db.d.zones[a[0]].badges
 	if a[0]>=g.db.mail.origin:
 		var issue=g.post.gate(g,a[0])
@@ -140,6 +157,10 @@ func gate(g,i,a):
 	return ""
 
 func progress(g,i):
+	if i>=g.db.monsoon.task:return g.monsoon.progress(g,i)
+	if g.db.d.itinerary[i].kind=="钟塔":
+		var job=prize(g,i)
+		return [g.Progress.goal(g,job),job.goal]
 	if i>=g.db.tour.task:return g.tour.progress(g,i)
 	if i>=g.db.sand.task:return g.sand.progress(g,i)
 	if i>=g.db.river.task:return g.river.progress(g,i)
@@ -167,6 +188,11 @@ func progress(g,i):
 	return [int(next(g,i).is_empty()),1]
 
 func detail(g,i):
+	if i>=g.db.monsoon.task:return g.monsoon.hint(g,i)
+	if g.db.d.itinerary[i].kind=="钟塔":
+		var job=prize(g,i)
+		if g.Progress.goal(g,job)>=job.goal:return job.ending if job.id in g.claimed else "所有楼层已达标。按 E 转到调查委托领取奖励。"
+		return g.db.d.itinerary[i].text
 	if i>=g.db.tour.task:return g.tour.hint(g,i)
 	if i>=g.db.sand.task:return g.sand.hint(g,i)
 	if i>=g.db.river.task:return g.river.hint(g,i)
